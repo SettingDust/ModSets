@@ -41,36 +41,20 @@ val id: String by rootProject.properties
 
 group = "settingdust.mod_sets"
 
-val preloadingTricks = multiversionDependencies.preloadingTricks
-
-val MultiversionDependencies.modmenu by modrinth(
-    artifact = "modmenu",
-    version = "11.0.3",
+val MultiversionDependencies.fzzyConfig by maven(
+    group = "me.fzzyhmstrs",
+    artifact = "fzzy_config",
+    version = "0.7.6",
 ) {
     resolve(version = { loader, mcVersion ->
         when (loader to mcVersion) {
-            MinecraftModLoader.fabric to MinecraftVersion.`20_1` -> "7.2.2"
-            MinecraftModLoader.fabric to MinecraftVersion.`21_1` -> "11.0.3"
-            MinecraftModLoader.fabric to MinecraftVersion.`26_1` -> "18.0.0-beta.1"
-            else -> error("No Mod Menu variant for $loader / $mcVersion")
-        }
-    })
-}
-
-val MultiversionDependencies.yacl by maven(
-    group = "dev.isxander",
-    artifact = "yet-another-config-lib",
-    version = "3.8.1+1.21.1",
-) {
-    resolve(version = { loader, mcVersion ->
-        when (loader to mcVersion) {
-            MinecraftModLoader.fabric to MinecraftVersion.`20_1` -> "3.6.6+1.20.1-fabric"
-            MinecraftModLoader.forge to MinecraftVersion.`20_1` -> "3.6.6+1.20.1-forge"
-            MinecraftModLoader.fabric to MinecraftVersion.`21_1` -> "3.8.1+1.21.1-fabric"
-            MinecraftModLoader.fabric to MinecraftVersion.`26_1` -> "3.9.3+26.1-fabric"
-            MinecraftModLoader.neoforge to MinecraftVersion.`21_1` -> "3.8.1+1.21.1-neoforge"
-            MinecraftModLoader.neoforge to MinecraftVersion.`26_1` -> "3.9.3+26.1-neoforge"
-            else -> error("No YACL variant for $loader / $mcVersion")
+            MinecraftModLoader.fabric to MinecraftVersion.`20_1` -> "$version+1.20.1"
+            MinecraftModLoader.forge to MinecraftVersion.`20_1` -> "$version+1.20.1+forge"
+            MinecraftModLoader.fabric to MinecraftVersion.`21_1` -> "$version+1.21"
+            MinecraftModLoader.fabric to MinecraftVersion.`26_1` -> "$version+26.1"
+            MinecraftModLoader.neoforge to MinecraftVersion.`21_1` -> "$version+1.21+neoforge"
+            MinecraftModLoader.neoforge to MinecraftVersion.`26_1` -> "$version+26.1+neoforge"
+            else -> error("No Fzzy Config variant for $loader / $mcVersion")
         }
     })
 }
@@ -78,14 +62,14 @@ val MultiversionDependencies.yacl by maven(
 // endregion
 
 repositories {
-    maven("https://maven.isxander.dev/releases") {
-        name = "Xander Maven"
+    maven("https://maven.fzzyhmstrs.me/") {
+        name = "FzzyMaven"
 
         content {
-            includeGroup("dev.isxander")
-            includeGroup("org.quiltmc.parsers")
+            includeGroup("me.fzzyhmstrs")
         }
     }
+    maven("https://thedarkcolour.github.io/KotlinForForge/")
 }
 
 cloche {
@@ -97,7 +81,7 @@ cloche {
 
         dependencies {
             compileOnly("org.spongepowered:mixin:0.8.7")
-            implementation(preloadingTricks.resolve(project))
+            implementation(multiversionDependencies.preloadingTricks.resolve(project))
         }
     }
 
@@ -155,8 +139,6 @@ cloche {
         minecraftVersion = "1.20.1"
 
         metadata {
-            custom("modmenu" to mapOf("parent" to id))
-
             dependency {
                 modId = "minecraft"
                 type = CommonMetadata.Dependency.Type.Required
@@ -168,8 +150,7 @@ cloche {
         }
 
         dependencies {
-            modImplementation(multiversionDependencies.yacl.resolve(this@fabric, project))
-            modImplementation(multiversionDependencies.modmenu.resolve(this@fabric, project))
+            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
         }
 
     }
@@ -179,8 +160,6 @@ cloche {
         minecraftVersion = "1.21.1"
 
         metadata {
-            custom("modmenu" to mapOf("parent" to id))
-
             dependency {
                 modId = "minecraft"
                 type = CommonMetadata.Dependency.Type.Required
@@ -191,8 +170,7 @@ cloche {
         }
 
         dependencies {
-            modImplementation(multiversionDependencies.yacl.resolve(this@fabric, project))
-            modImplementation(multiversionDependencies.modmenu.resolve(this@fabric, project))
+            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
         }
     }
 
@@ -211,8 +189,7 @@ cloche {
         }
 
         dependencies {
-            modImplementation(multiversionDependencies.yacl.resolve(this@fabric, project))
-            modImplementation(multiversionDependencies.modmenu.resolve(this@fabric, project))
+            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
         }
     }
 
@@ -265,8 +242,8 @@ cloche {
             implementation(
                 multiversionDependencies.mixinextras.resolve(this@forge, project)
             )
-            modImplementation(multiversionDependencies.yacl.resolve(this@forge, project))
-            compileOnly(preloadingTricks.resolve(MinecraftModLoader.forge, MinecraftVersion.`20_1`, project))
+            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@forge, project))
+            compileOnly(multiversionDependencies.preloadingTricks.resolve(MinecraftModLoader.forge, MinecraftVersion.`20_1`, project))
             implementation(target(forgeBootstrap))
         }
 
@@ -316,7 +293,7 @@ cloche {
         }
 
         dependencies {
-            modImplementation(multiversionDependencies.yacl.resolve(this@neoforge, project))
+            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@neoforge, project))
             implementation(target(neoforgeBootstrap211))
         }
 
@@ -346,7 +323,7 @@ cloche {
         }
 
         dependencies {
-            modImplementation(multiversionDependencies.yacl.resolve(this@neoforge, project))
+            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@neoforge, project))
             implementation(target(neoforgeBootstrap211))
         }
 
@@ -575,7 +552,7 @@ cloche {
             }
 
             legacyClasspath(
-                preloadingTricks.resolve(MinecraftModLoader.neoforge, MinecraftVersion.`21_1`, project)
+                multiversionDependencies.preloadingTricks.resolve(MinecraftModLoader.neoforge, MinecraftVersion.`21_1`, project)
                     .apply { isTransitive = false })
         }
     }
