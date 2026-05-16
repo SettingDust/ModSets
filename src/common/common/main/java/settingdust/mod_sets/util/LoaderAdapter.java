@@ -1,29 +1,38 @@
 package settingdust.mod_sets.util;
 
+import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
 
 import java.nio.file.Path;
-import java.util.ServiceLoader;
-import java.util.function.Supplier;
 
 public interface LoaderAdapter {
-    Supplier<LoaderAdapter> supplier =
-        Suppliers.memoize(() -> ServiceLoaderUtil.findService(
-            LoaderAdapter.class,
-            ServiceLoader.load(LoaderAdapter.class, LoaderAdapter.class.getClassLoader())
-        ));
+    Supplier<LoaderAdapter> INSTANCE = Suppliers.memoize(() -> ServiceLoaderUtil.findService(LoaderAdapter.class));
+
+    static LoaderAdapter getInstance() {
+        return INSTANCE.get();
+    }
 
     static LoaderAdapter get() {
-        return supplier.get();
+        return getInstance();
     }
 
     boolean isClient();
 
+    default Path gameDir() {
+        return getModsDirectory().getParent();
+    }
+
+    default Path getConfigDirectory() {
+        return gameDir().resolve("config").resolve(settingdust.mod_sets.ModSets.ID);
+    }
+
+    default Path getModsDirectory() {
+        return gameDir().resolve("mods");
+    }
+
+    default boolean isInGame() {
+        return true;
+    }
+
     boolean isModLoaded(String modId);
-
-    Path getConfigDirectory();
-
-    Path getModsDirectory();
-
-    boolean isInGame();
 }

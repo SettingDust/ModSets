@@ -1,15 +1,19 @@
 package settingdust.mod_sets;
 
-import net.minecraft.resources.ResourceLocation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import settingdust.mod_sets.util.MinecraftAdapter;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import settingdust.mod_sets.util.CommonIdentifier;
 import settingdust.mod_sets.util.SavingData;
 
-public class ModSets {
+public final class ModSets {
     public static final String ID = "mod_sets";
+    public static final Logger LOGGER = LogManager.getLogger();
 
-    public static final Logger LOGGER = LoggerFactory.getLogger("ModSets");
+    private ModSets() {}
+
+    public static CommonIdentifier id(String path) {
+        return CommonIdentifier.of(ID, path);
+    }
 
     public static void load() {
         SavingData.invoker.load();
@@ -17,9 +21,5 @@ public class ModSets {
 
     public static void save() {
         SavingData.invoker.save();
-    }
-
-    public static ResourceLocation id(String path) {
-        return MinecraftAdapter.get().id(ID, path);
     }
 }

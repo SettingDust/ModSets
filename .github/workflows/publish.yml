@@ -11,28 +11,27 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
-          cache: 'gradle'
+          java-version: 25
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
-        with:
-          cache-read-only: false
+        uses: gradle/actions/setup-gradle@v6
 
-      - uses: burrunan/gradle-cache-action@v3
-        name: Execute Gradle build
-        with:
-          arguments: build
+      - name: Execute Gradle build
+        run: gradle build
 
-      - name: Get CHANGELOG
+      - name: Git Status
+        run: |
+          git status --porcelain
+          ./gradlew printVersion
+
+      - name: Update CHANGELOG
         id: changelog
         uses: requarks/changelog-action@v1
         with:
-          writeToFile: false
           token: ${{ github.token }}
           tag: ${{ github.ref_name }}
 
-      - name: Upload jar
+      - name: Upload bundled jar
         uses: Kir-Antipov/mc-publish@v3.3.0
         with:
           changelog: ${{ steps.changelog.outputs.changes }}
@@ -43,38 +42,36 @@ jobs:
 
           # Only include this section if you wish to publish
           # your assets on CurseForge.
-          curseforge-id: 890349
+          curseforge-id: 000000
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
 
           files: |
-            build/libs/!(*-@(fabric*|neoforge*|forge*|sources)).jar
-            build/libs/*-@(fabric-*|neoforge-*|forge-*|sources).jar
+            build/libs/!(*-@(fabric*|neoforge*|forge*|sources|dev)).jar
+            build/libs/*-@(fabric-*|neoforge-*|forge-*|sources|dev).jar
 
           version: ${{ github.ref_name }}
 
           loaders: |
+            forge
             neoforge
             fabric
-            forge
 
           game-versions: |
             1.20.1
-            [1.21,)
+            1.21.1
+            [26.1,26.2)
 
           game-version-filter: releases
 
           dependencies: |
+            fabric-language-kotlin
+            kotlin-lang-forge{curseforge:1244682}
             preloading-tricks
 
           java: |
             17
             21
-
-      - name: Update CHANGELOG
-        uses: requarks/changelog-action@v1
-        with:
-          token: ${{ github.token }}
-          tag: ${{ github.ref_name }}
+            25
 
       - name: Commit CHANGELOG.md
         uses: stefanzweifel/git-auto-commit-action@v7

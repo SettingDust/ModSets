@@ -1,17 +1,16 @@
 package settingdust.mod_sets.util;
 
+import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
-import net.minecraft.resources.ResourceLocation;
-
-import java.util.function.Supplier;
 
 public interface MinecraftAdapter {
-    Supplier<MinecraftAdapter> supplier =
-        Suppliers.memoize(() -> ServiceLoaderUtil.findService(MinecraftAdapter.class));
+    Supplier<MinecraftAdapter> INSTANCE = Suppliers.memoize(() -> ServiceLoaderUtil.findService(MinecraftAdapter.class));
 
     static MinecraftAdapter get() {
-        return supplier.get();
+        return INSTANCE.get();
     }
 
-    ResourceLocation id(String namespace, String path);
+    default CommonIdentifier id(String namespace, String path) {
+        return CommonIdentifier.of(namespace, path);
+    }
 }
