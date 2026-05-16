@@ -1,8 +1,8 @@
 # Fzzy Dynamic Rules Implementation Plan
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 **Goal:** Replace the YACL-style rule controller runtime model with a Fzzy-compatible dynamic rule UI, direct JSON rule migration, and Fzzy-persisted common settings.
-**Architecture:** Fzzy persists common ModSets settings, while a transient dynamic `EntryCreator` renders the GUI. Rule files define dynamic groups and entries, and `disabled_mods.json` remains the only user state source. Old `controller` JSON is converted to the new `type/target/targets/entries` structure before runtime parsing.
-**Tech Stack:** Java, Minecraft multi-version sources, Gson, Fzzy Config `Config`, `EntryCreator`, `EntryTransient`, `ValidatedBoolean`, `ValidatedChoice`, Gradle/Cloche.
+**Architecture:** Fzzy persists common ModSets settings, while a transient dynamic `EntryCreator` renders the GUI. Rule files define dynamic groups and entries, and `disabled_mods.json` remains the only user state source. Old `controller` JSON is converted to the new `type/target/targets/entries` structure before runtime parsing, and the new rule model is serialized with Mojang `Codec` over `JsonOps`.
+**Tech Stack:** Java, Minecraft multi-version sources, Mojang `Codec`/`JsonOps`, Gson JSON tree/pretty printing only, Fzzy Config `Config`, `EntryCreator`, `EntryTransient`, `ValidatedBoolean`, `ValidatedChoice`, Gradle/Cloche.
 ---
 ## File Structure
 - Modify: `src/common/main/java/settingdust/mod_sets/data/ModSetsCommonConfig.java`
@@ -23,6 +23,12 @@
   - Nested dynamic rule group.
 - Create: `src/minecraft/main/java/settingdust/mod_sets/game/data/rule/RuleFileMigrator.java`
   - Converts old `controller` JSON to new JSON format and writes `.bak` backups.
+- Modify: `src/minecraft/main/java/settingdust/mod_sets/game/util/ComponentAdapter.java`
+    - Expose cross-version component JSON encode/decode or `Codec<Component>` access for rule codecs.
+- Modify: `src/minecraft/20.1/main/java/settingdust/mod_sets/v20_1/util/ComponentAdapter.java`
+    - Implement component JSON encode/decode using 1.20.1 `Component.Serializer`.
+- Modify: `src/minecraft/21.1/main/java/settingdust/mod_sets/v21_1/util/ComponentAdapter.java`
+    - Implement component JSON encode/decode using `ComponentSerialization.CODEC`.
 - Modify: `src/minecraft/main/java/settingdust/mod_sets/game/ModSetsIngameConfig.java`
   - Load/migrate new rule definitions instead of old `RuleSet`/`ControllerRegistrar` runtime model.
 - Modify: `src/minecraft/main/java/settingdust/mod_sets/game/ModSetsRulesEntryCreator.java`
@@ -63,7 +69,76 @@ git add src/common/main/java/settingdust/mod_sets/data/ModSetsCommonConfig.java
 git commit -m "feat: add ModSets developer config flags"
 ```
 ---
-### Task 2: Create New Rule Definition Model
+### Task 2: Add Component Codec Adapter Boundary
+**Files:**
+- Modify: `src/minecraft/main/java/settingdust/mod_sets/game/util/ComponentAdapter.java`
+- Modify: `src/minecraft/20.1/main/java/settingdust/mod_sets/v20_1/util/ComponentAdapter.java`
+- Modify: `src/minecraft/21.1/main/java/settingdust/mod_sets/v21_1/util/ComponentAdapter.java`
+- [ ] **Step 1: Extend common adapter interface**
+Add JSON encode/decode methods while keeping `getTypeAdapter()` for any existing Gson users:
+```java
+package settingdust.mod_sets.game.util;
+
+import com.google.common.base.Suppliers;
+import com.google.gson.JsonElement;
+import net.minecraft.network.chat.Component;
+import settingdust.mod_sets.util.ServiceLoaderUtil;
+
+import java.util.function.Supplier;
+
+public interface ComponentAdapter {
+    Supplier<ComponentAdapter> supplier =
+        Suppliers.memoize(() -> ServiceLoaderUtil.findService(ComponentAdapter.class));
+
+    static ComponentAdapter get() {
+        return supplier.get();
+    }
+
+    Object getTypeAdapter();
+
+    Component decode(JsonElement json);
+
+    JsonElement encode(Component component);
+}
+```
+- [ ] **Step 2: Implement 1.21+ adapter methods**
+In `src/minecraft/21.1/main/java/settingdust/mod_sets/v21_1/util/ComponentAdapter.java`, add:
+```java
+@Override
+public Component decode(final JsonElement json) {
+    return ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow(JsonParseException::new);
+}
+
+@Override
+public JsonElement encode(final Component component) {
+    return ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, component).getOrThrow(JsonParseException::new);
+}
+```
+Keep existing `JsonDeserializer`/`JsonSerializer` implementation delegating to these methods if desired.
+- [ ] **Step 3: Implement 1.20.1 adapter methods**
+In `src/minecraft/20.1/main/java/settingdust/mod_sets/v20_1/util/ComponentAdapter.java`, add Gson imports and:
+```java
+@Override
+public Component decode(final JsonElement json) {
+    return SERIALIZER.deserialize(json, Component.class, null);
+}
+
+@Override
+public JsonElement encode(final Component component) {
+    return SERIALIZER.serialize(component, Component.class, null);
+}
+```
+If the compiler rejects direct `deserialize`/`serialize` calls, use the exact public methods exposed by the mapped `Component.Serializer` in this source set and keep the same interface contract.
+- [ ] **Step 4: Verify diagnostics**
+Run diagnostics for all three component adapter files.
+Expected: no errors.
+- [ ] **Step 5: Commit**
+```bash
+git add src/minecraft/main/java/settingdust/mod_sets/game/util/ComponentAdapter.java src/minecraft/20.1/main/java/settingdust/mod_sets/v20_1/util/ComponentAdapter.java src/minecraft/21.1/main/java/settingdust/mod_sets/v21_1/util/ComponentAdapter.java
+git commit -m "feat: expose component json codec adapter"
+```
+---
+### Task 3: Create New Rule Definition Model with Codecs
 **Files:**
 - Create: `src/minecraft/main/java/settingdust/mod_sets/game/data/rule/RuleSetDefinition.java`
 - Create: `src/minecraft/main/java/settingdust/mod_sets/game/data/rule/RuleEntryDefinition.java`
@@ -72,31 +147,68 @@ git commit -m "feat: add ModSets developer config flags"
 - Create: `src/minecraft/main/java/settingdust/mod_sets/game/data/rule/ChoiceRuleEntryDefinition.java`
 - Create: `src/minecraft/main/java/settingdust/mod_sets/game/data/rule/ModSetGroupRuleEntryDefinition.java`
 - Create: `src/minecraft/main/java/settingdust/mod_sets/game/data/rule/GroupRuleEntryDefinition.java`
-- [ ] **Step 1: Create `RuleEntryDefinition`**
+- [ ] **Step 1: Create `RuleEntryDefinition` with dispatch codec**
 ```java
 package settingdust.mod_sets.game.data.rule;
-import settingdust.mod_sets.game.util.RuntimeTypeAdapterFactory;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
 public interface RuleEntryDefinition {
-    RuntimeTypeAdapterFactory<RuleEntryDefinition> SERIALIZER =
-        RuntimeTypeAdapterFactory
-            .of(RuleEntryDefinition.class, "type")
-            .registerSubtype(LabelRuleEntryDefinition.class, "label")
-            .registerSubtype(ToggleRuleEntryDefinition.class, "toggle")
-            .registerSubtype(ChoiceRuleEntryDefinition.class, "choice")
-            .registerSubtype(ModSetGroupRuleEntryDefinition.class, "mod_set_group")
-            .registerSubtype(GroupRuleEntryDefinition.class, "group");
+    Codec<RuleEntryDefinition> CODEC = Codec.STRING.dispatch(
+        "type",
+        RuleEntryDefinition::type,
+        type -> switch (type) {
+            case "label" -> LabelRuleEntryDefinition.CODEC;
+            case "toggle" -> ToggleRuleEntryDefinition.CODEC;
+            case "choice" -> ChoiceRuleEntryDefinition.CODEC;
+            case "mod_set_group" -> ModSetGroupRuleEntryDefinition.CODEC;
+            case "group" -> GroupRuleEntryDefinition.CODEC;
+            default -> Codec.error(() -> "Unknown rule entry type " + type);
+        }
+    );
+
+    String type();
 }
 ```
 - [ ] **Step 2: Create rule set root**
 ```java
 package settingdust.mod_sets.game.data.rule;
 import net.minecraft.network.chat.Component;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 public record RuleSetDefinition(
     Component text,
     Component description,
     List<RuleEntryDefinition> entries
-) {}
+) {
+    public static final Codec<RuleSetDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        RuleCodecs.COMPONENT.fieldOf("text").forGetter(RuleSetDefinition::text),
+        RuleCodecs.COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(RuleSetDefinition::description),
+        RuleEntryDefinition.CODEC.listOf().fieldOf("entries").forGetter(RuleSetDefinition::entries)
+    ).apply(instance, RuleSetDefinition::new));
+}
+```
+- [ ] **Step 3: Create shared rule codecs helper**
+Create `src/minecraft/main/java/settingdust/mod_sets/game/data/rule/RuleCodecs.java`:
+```java
+package settingdust.mod_sets.game.data.rule;
+
+import com.google.gson.JsonElement;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.network.chat.Component;
+import settingdust.mod_sets.game.util.ComponentAdapter;
+
+public final class RuleCodecs {
+    private RuleCodecs() {}
+
+    public static final Codec<Component> COMPONENT = Codec.PASSTHROUGH.xmap(
+        dynamic -> ComponentAdapter.get().decode(dynamic.convert(JsonOps.INSTANCE).getValue()),
+        component -> new com.mojang.serialization.Dynamic<>(JsonOps.INSTANCE, ComponentAdapter.get().encode(component))
+    );
+}
 ```
 - [ ] **Step 3: Create label entry**
 ```java
@@ -105,7 +217,17 @@ import net.minecraft.network.chat.Component;
 public record LabelRuleEntryDefinition(
     Component text,
     Component description
-) implements RuleEntryDefinition {}
+) implements RuleEntryDefinition {
+    public static final Codec<LabelRuleEntryDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        RuleCodecs.COMPONENT.fieldOf("text").forGetter(LabelRuleEntryDefinition::text),
+        RuleCodecs.COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(LabelRuleEntryDefinition::description)
+    ).apply(instance, LabelRuleEntryDefinition::new));
+
+    @Override
+    public String type() {
+        return "label";
+    }
+}
 ```
 - [ ] **Step 4: Create toggle entry**
 ```java
@@ -115,7 +237,18 @@ public record ToggleRuleEntryDefinition(
     Component text,
     Component description,
     String target
-) implements RuleEntryDefinition {}
+) implements RuleEntryDefinition {
+    public static final Codec<ToggleRuleEntryDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        RuleCodecs.COMPONENT.fieldOf("text").forGetter(ToggleRuleEntryDefinition::text),
+        RuleCodecs.COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(ToggleRuleEntryDefinition::description),
+        Codec.STRING.fieldOf("target").forGetter(ToggleRuleEntryDefinition::target)
+    ).apply(instance, ToggleRuleEntryDefinition::new));
+
+    @Override
+    public String type() {
+        return "toggle";
+    }
+}
 ```
 - [ ] **Step 5: Create choice entry**
 ```java
@@ -127,8 +260,19 @@ public record ChoiceRuleEntryDefinition(
     Component description,
     List<String> targets
 ) implements RuleEntryDefinition {
+    public static final Codec<ChoiceRuleEntryDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        RuleCodecs.COMPONENT.fieldOf("text").forGetter(ChoiceRuleEntryDefinition::text),
+        RuleCodecs.COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(ChoiceRuleEntryDefinition::description),
+        Codec.STRING.listOf().fieldOf("targets").forGetter(ChoiceRuleEntryDefinition::targets)
+    ).apply(instance, ChoiceRuleEntryDefinition::new));
+
     public ChoiceRuleEntryDefinition {
         if (targets.isEmpty()) throw new IllegalArgumentException("Choice rule entry must have at least one target");
+    }
+
+    @Override
+    public String type() {
+        return "choice";
     }
 }
 ```
@@ -144,8 +288,21 @@ public record ModSetGroupRuleEntryDefinition(
     boolean collapsed,
     boolean showMods
 ) implements RuleEntryDefinition {
+    public static final Codec<ModSetGroupRuleEntryDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        RuleCodecs.COMPONENT.fieldOf("text").forGetter(ModSetGroupRuleEntryDefinition::text),
+        RuleCodecs.COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(ModSetGroupRuleEntryDefinition::description),
+        Codec.STRING.listOf().fieldOf("targets").forGetter(ModSetGroupRuleEntryDefinition::targets),
+        Codec.BOOL.optionalFieldOf("collapsed", true).forGetter(ModSetGroupRuleEntryDefinition::collapsed),
+        Codec.BOOL.optionalFieldOf("showMods", true).forGetter(ModSetGroupRuleEntryDefinition::showMods)
+    ).apply(instance, ModSetGroupRuleEntryDefinition::new));
+
     public ModSetGroupRuleEntryDefinition {
         if (targets.isEmpty()) throw new IllegalArgumentException("Mod set group rule entry must have at least one target");
+    }
+
+    @Override
+    public String type() {
+        return "mod_set_group";
     }
 }
 ```
@@ -159,7 +316,19 @@ public record GroupRuleEntryDefinition(
     Component description,
     List<RuleEntryDefinition> entries,
     boolean collapsed
-) implements RuleEntryDefinition {}
+) implements RuleEntryDefinition {
+    public static final Codec<GroupRuleEntryDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        RuleCodecs.COMPONENT.fieldOf("text").forGetter(GroupRuleEntryDefinition::text),
+        RuleCodecs.COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(GroupRuleEntryDefinition::description),
+        RuleEntryDefinition.CODEC.listOf().fieldOf("entries").forGetter(GroupRuleEntryDefinition::entries),
+        Codec.BOOL.optionalFieldOf("collapsed", true).forGetter(GroupRuleEntryDefinition::collapsed)
+    ).apply(instance, GroupRuleEntryDefinition::new));
+
+    @Override
+    public String type() {
+        return "group";
+    }
+}
 ```
 - [ ] **Step 8: Verify diagnostics**
 Run diagnostics for all created files.
@@ -170,7 +339,7 @@ git add src/minecraft/main/java/settingdust/mod_sets/game/data/rule
 git commit -m "feat: add rule definition model"
 ```
 ---
-### Task 3: Add Direct JSON Rule Migrator
+### Task 4: Add Direct JSON Rule Migrator Using Codecs for Final Output
 **Files:**
 - Create: `src/minecraft/main/java/settingdust/mod_sets/game/data/rule/RuleFileMigrator.java`
 - [ ] **Step 1: Create migrator class**
@@ -180,7 +349,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.mojang.serialization.JsonOps;
 import settingdust.mod_sets.ModSets;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -188,7 +358,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 public final class RuleFileMigrator {
     private RuleFileMigrator() {}
-    public static void migrateIfNeeded(final Path path, final Gson gson) {
+    private static final com.google.gson.Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    public static void migrateIfNeeded(final Path path) {
         try {
             var source = Files.readString(path);
             var root = JsonParser.parseString(source).getAsJsonObject();
@@ -197,8 +369,12 @@ public final class RuleFileMigrator {
             if (!Files.exists(backup)) {
                 Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES);
             }
-            var migrated = migrateRuleSet(root);
-            Files.writeString(path, gson.toJson(migrated));
+            var migratedJson = migrateRuleSet(root);
+            var migrated = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, migratedJson)
+                .getOrThrow(message -> new IllegalStateException("Invalid migrated rule file: " + message));
+            var encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, migrated)
+                .getOrThrow(message -> new IllegalStateException("Failed to encode migrated rule file: " + message));
+            Files.writeString(path, GSON.toJson(encoded));
             ModSets.LOGGER.info("Migrated rule file {} to new format", path.getFileName());
         } catch (IOException | IllegalStateException e) {
             ModSets.LOGGER.error("Failed to migrate rule file {}", path.getFileName(), e);
@@ -290,25 +466,23 @@ git add src/minecraft/main/java/settingdust/mod_sets/game/data/rule/RuleFileMigr
 git commit -m "feat: migrate legacy rule json"
 ```
 ---
-### Task 4: Load New Rule Definitions
+### Task 5: Load New Rule Definitions with Codecs
 **Files:**
 - Modify: `src/minecraft/main/java/settingdust/mod_sets/game/ModSetsIngameConfig.java`
 - [ ] **Step 1: Update imports**
-Remove imports for old `ControllerRegistrar` and `RuleSet`. Add:
+Remove imports for old `ControllerRegistrar`, `RuleSet`, `GsonBuilder`, `Gson`, and `TypeToken` if no longer used for other data in this class. Add:
 ```java
-import settingdust.mod_sets.game.data.rule.RuleEntryDefinition;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import settingdust.mod_sets.game.data.rule.RuleFileMigrator;
 import settingdust.mod_sets.game.data.rule.RuleSetDefinition;
 ```
-- [ ] **Step 2: Update Gson setup**
-Replace:
+- [ ] **Step 2: Keep Gson only where still required**
+Keep the existing `GSON` instance only for `modsets.json` if `ModSet` still depends on the existing component Gson adapter. Remove the rule entry type adapter registration entirely:
 ```java
 .registerTypeAdapterFactory(ControllerRegistrar.SERIALIZER)
 ```
-with:
-```java
-.registerTypeAdapterFactory(RuleEntryDefinition.SERIALIZER)
-```
+Do not replace it with a new Gson rule adapter. New rules must use `RuleSetDefinition.CODEC`.
 - [ ] **Step 3: Update rule map type**
 Replace:
 ```java
@@ -325,13 +499,15 @@ public static Map<String, RuleSetDefinition> rules() {
 }
 ```
 - [ ] **Step 4: Call migrator before parsing**
-In the rule loading loop, before `GSON.fromJson`, add:
+In the rule loading loop, before parsing, add:
 ```java
-RuleFileMigrator.migrateIfNeeded(rulePath, GSON);
+RuleFileMigrator.migrateIfNeeded(rulePath);
 ```
-Then parse with:
+Then parse with the codec:
 ```java
-var rule = GSON.fromJson(Files.newBufferedReader(rulePath), TypeToken.get(RuleSetDefinition.class));
+var ruleJson = JsonParser.parseReader(Files.newBufferedReader(rulePath));
+var rule = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleJson)
+    .getOrThrow(message -> new IllegalStateException("Failed to parse rule file " + rulePath.getFileName() + ": " + message));
 ```
 - [ ] **Step 5: Verify diagnostics**
 Run diagnostics for `ModSetsIngameConfig.java`.
@@ -342,7 +518,7 @@ git add src/minecraft/main/java/settingdust/mod_sets/game/ModSetsIngameConfig.ja
 git commit -m "feat: load new rule definitions"
 ```
 ---
-### Task 5: Rewrite Dynamic Entry Creator for Common and Rule Set Groups
+### Task 6: Rewrite Dynamic Entry Creator for Common and Rule Set Groups
 **Files:**
 - Modify: `src/minecraft/main/java/settingdust/mod_sets/game/ModSetsRulesEntryCreator.java`
 - [ ] **Step 1: Replace old controller imports**
@@ -514,7 +690,7 @@ git add src/minecraft/main/java/settingdust/mod_sets/game/ModSetsRulesEntryCreat
 git commit -m "feat: render fzzy dynamic rule groups"
 ```
 ---
-### Task 6: Remove Old Runtime Controller Model
+### Task 7: Remove Old Runtime Controller Model
 **Files:**
 - Delete: `src/minecraft/main/java/settingdust/mod_sets/game/data/ControllerRegistrar.java`
 - Delete: `src/minecraft/main/java/settingdust/mod_sets/game/data/Rule.java`
@@ -530,7 +706,7 @@ Search for:
 ```text
 ControllerRegistrar|BooleanControllerRegistrar|CyclingControllerRegistrar|LabelControllerRegistrar|ModsGroupControllerRegistrar|RulesGroupControllerRegistrar|settingdust.mod_sets.game.data.Rule|RuleSet
 ```
-Expected: no references outside old files after Task 5, except documentation if not yet updated.
+Expected: no references outside old files after Task 6, except documentation if not yet updated.
 - [ ] **Step 2: Delete old files**
 Delete only files with no source references.
 - [ ] **Step 3: Verify diagnostics**
@@ -542,7 +718,7 @@ git add -u src/minecraft/main/java/settingdust/mod_sets/game/data
 git commit -m "refactor: remove legacy rule controllers"
 ```
 ---
-### Task 7: Update Example, Schema, and README
+### Task 8: Update Example, Schema, and README
 **Files:**
 - Modify: `example_rules.json`
 - Modify: `rules.schema.json`
@@ -633,7 +809,7 @@ git add example_rules.json rules.schema.json README.md
 git commit -m "docs: document new rule format"
 ```
 ---
-### Task 8: Full Verification
+### Task 9: Full Verification
 **Files:**
 - All modified source and docs files.
 - [ ] **Step 1: Run diagnostics**
@@ -662,12 +838,13 @@ git commit -m "feat: port dynamic rules to fzzy"
 ---
 ## Self-Review
 Spec coverage:
-- Direct JSON migration is covered by Task 3 and Task 4.
-- No long-term old runtime data classes is covered by Task 6.
-- Common group visible only in developer mode is covered by Task 5.
-- Dynamic rule-set groups based on rule files are covered by Task 5.
-- Edit mode affects each dynamic group's contents via diagnostics entries in Task 5.
-- Fzzy persists common settings while dynamic UI stays `EntryTransient` is covered by Task 1 and Task 5.
+- Codec-based rule model is covered by Task 2 and Task 3.
+- Direct JSON migration is covered by Task 4 and Task 5.
+- No long-term old runtime data classes is covered by Task 7.
+- Common group visible only in developer mode is covered by Task 6.
+- Dynamic rule-set groups based on rule files are covered by Task 6.
+- Edit mode affects each dynamic group's contents via diagnostics entries in Task 6.
+- Fzzy persists common settings while dynamic UI stays `EntryTransient` is covered by Task 1 and Task 6.
 Placeholder scan:
 - The plan intentionally leaves full add/remove/reorder editing out of scope, matching the design.
 - No task depends on an undefined function without a step defining it.
