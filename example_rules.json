@@ -5,71 +5,57 @@
     "bold": true,
     "color": "green"
   },
-  "description": "Awwww",
-  "rules": [
+  "description": "Aww",
+  "entries": [
     {
+      "type": "label",
       "text": "The label",
-      "description": "Text Text",
-      "controller": {
-        "type": "label"
-      }
+      "description": "Text Text"
     },
     {
-      "text": "The boolean",
+      "type": "toggle",
+      "text": "The toggle",
       "description": "Text Text",
-      "controller": {
-        "type": "boolean",
-        "id": "sodium"
-      }
+      "target": "sodium"
     },
     {
-      "text": "The cycling",
+      "type": "choice",
+      "text": "The choice",
       "description": "Text Text",
-      "controller": {
-        "type": "cycling",
-        "ids": [
-          "sodium",
-          "optifabric"
-        ]
-      }
+      "targets": [
+        "sodium",
+        "optifabric"
+      ]
     },
     {
-      "text": "The mods group",
+      "type": "mod_set_group",
+      "text": "The mod set group",
       "description": "Text Text",
-      "controller": {
-        "type": "mods_group",
-        "collapsed": false,
-        "show_mods": true,
-        "ids": [
-          "sodium",
-          "optifabric"
-        ]
-      }
+      "collapsed": false,
+      "showMods": true,
+      "targets": [
+        "sodium",
+        "optifabric"
+      ]
     },
     {
-      "text": "The rules group",
+      "type": "group",
+      "text": "The nested group",
       "description": "Text Text",
-      "controller": {
-        "type": "rules_group",
-        "collapsed": true,
-        "rules": [
-          {
-            "text": "text",
-            "description": "description",
-            "controller": {
-              "type": "label"
-            }
-          },
-          {
-            "text": "text",
-            "description": "description",
-            "controller": {
-              "type": "boolean",
-              "id": "sodium"
-            }
-          }
-        ]
-      }
+      "collapsed": true,
+      "entries": [
+        {
+          "type": "label",
+          "text": "text",
+          "description": "description"
+        },
+        {
+          "type": "toggle",
+          "text": "text",
+          "description": "description",
+          "target": "sodium"
+        }
+      ]
     }
   ]
 }

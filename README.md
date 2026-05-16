@@ -12,7 +12,7 @@ And useful for modpack developer
 ## Feature
 
 - Enable/Disable mods in game with defined mod sets/subdirectory name/mod id(Need restart)
-- Using https://github.com/isXander/YetAnotherConfigLib for config screen
+- Using https://github.com/fzzyhmstrs/fzzy_config for config screen
 - Custom mod loading rules for modpack developer to make the pack with more user defined options
 
 ## Usage
@@ -45,8 +45,8 @@ Example:
 
 ## Rule
 ![img_1.png](https://github.com/SettingDust/ModSets/raw/main/img_1.png)
-Every rule hold a text and description for displaying the info you want.
-And a controller for YACL user interface
+Every rule entry holds a `type`, `text`, and optional `description` for displaying the info you want.
+The rule files describe the generated config UI. User choices are stored separately in `config/modsets/disabled_mods.json`.
 Example:
 
 ```json
@@ -57,19 +57,20 @@ Example:
     "color": "green"
   },
   "description": "Awwww",
-  "rules": [
+  "entries": [
     {
+      "type": "toggle",
       "text": "text",
       "description": "description",
-      "controller": {
-        "type": "type" // Notice, this isn't valid type of controller. Take the type from controllers below
-      }
+      "target": "sodium"
     }
   ]
 }
 ```
 
-## Controllers
+Old `rules[].controller` files are migrated directly to the new `entries[]` format on load. A `.bak` is created before migration.
+
+## Rule Entries
 
 ### Label
 
@@ -78,101 +79,88 @@ Example:
 
 ```json
 {
+  "type": "label",
   "text": "The label",
-  "description": "Text Text",
-  "controller": {
-    "type": "label"
-  }
+  "description": "Text Text"
 }
 ```
 
-### Boolean
+### Toggle
 
 For switching a single mod set on/off
 Example:
 ```json
 {
-  "text": "The boolean",
+  "type": "toggle",
+  "text": "The toggle",
   "description": "Text Text",
-  "controller": {
-    "type": "boolean",
-      "id": "sodium"
-  }
+  "target": "sodium"
 }
 ```
 
-### Cycling
+### Choice
 
 For switching between mod sets in a list.
 Useful when there is conflicting mods such as sodium and optifabric. Or switching the pack difficult
 Example:
 ```json
 {
-  "text": "The cycling",
+  "type": "choice",
+  "text": "The choice",
   "description": "Text Text",
-  "controller": {
-    "type": "cycling",
-      "ids": [
-          // Don't empty
-      "sodium",
-      "optifabric"
-    ]
-  }
+  "targets": [
+    "sodium",
+    "optifabric"
+  ]
 }
 ```
 
-### Mods Group
+### Mod Set Group
 Assign a simple boolean controller option to every mods in the mod sets.
 Example:
 
 ```json
 {
-  "text": "The mods group",
+  "type": "mod_set_group",
+  "text": "The mod set group",
   "description": "Text Text",
-  "controller": {
-    "type": "mods_group",
-    // Default is true
-    "collapsed": false,
-      "ids": [
-          // Don't empty
-      "sodium",
-      "optifabric"
-    ]
-  }
+  "collapsed": false,
+  "showMods": true,
+  "targets": [
+    "sodium",
+    "optifabric"
+  ]
 }
 ```
-### Rules Group
+### Group
 Group the rules so that it's able to collapse the rules
 Example:
 
 ```json
 {
-  "text": "The rules group",
+  "type": "group",
+  "text": "The nested group",
   "description": "Text Text",
-  "controller": {
-    "type": "rules_group",
-    // Default is true
-    "collapsed": true,
-    "rules": [ // Don't empty
-      {
-        "text": "text",
-        "description": "description",
-        "controller": {
-          "type": "label"
-        }
-      },
-      {
-        "text": "text",
-        "description": "description",
-        "controller": {
-          "type": "boolean",
-            "id": "sodium"
-        }
-      }
-    ]
-  }
+  "collapsed": true,
+  "entries": [
+    {
+      "type": "label",
+      "text": "text",
+      "description": "description"
+    },
+    {
+      "type": "toggle",
+      "text": "text",
+      "description": "description",
+      "target": "sodium"
+    }
+  ]
 }
 ```
+
+## Developer Mode
+
+Developer mode and edit mode default to enabled so pack authors can see the `Common` group and rule diagnostics immediately. Disable developer mode to hide the common settings and show only the generated rule groups to players.
 
 Notice: Every text and description is text raw json.
 Using https://www.minecraftjson.com/ for generating text.

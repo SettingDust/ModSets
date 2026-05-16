@@ -1,6 +1,8 @@
 package settingdust.mod_sets.game.util;
 
 import com.google.common.base.Suppliers;
+import com.mojang.serialization.Codec;
+import net.minecraft.network.chat.Component;
 import settingdust.mod_sets.util.ServiceLoaderUtil;
 
 import java.util.function.Supplier;
@@ -13,5 +15,5 @@ public interface ComponentAdapter {
         return supplier.get();
     }
 
-    Object getTypeAdapter();
+    Codec<Component> codec();
 }

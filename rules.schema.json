@@ -1,180 +1,46 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "http://example.com/example.json",
+  "$id": "https://github.com/SettingDust/ModSets/raw/main/rules.schema.json",
+  "title": "Mod Sets Rule Set",
   "type": "object",
-  "default": {},
-  "title": "Rule Set",
   "required": [
     "text",
-    "rules"
+    "entries"
   ],
-  "$ref": "#/$defs/described",
+  "additionalProperties": false,
   "properties": {
-    "rules": {
+    "$schema": {
+      "type": "string"
+    },
+    "text": {
+      "$ref": "#/$defs/text"
+    },
+    "description": {
+      "$ref": "#/$defs/text"
+    },
+    "entries": {
       "type": "array",
-      "default": [],
-      "title": "The rules",
       "items": {
-        "$ref": "#/$defs/rule"
-      },
-      "examples": [
-        [
-          {
-            "text": "The label",
-            "description": "Text Text",
-            "controller": {
-              "type": "label"
-            }
-          },
-          {
-            "text": "The boolean",
-            "description": "Text Text",
-            "controller": {
-              "type": "boolean",
-              "id": "sodium"
-            }
-          },
-          {
-            "text": "The cycling",
-            "description": "Text Text",
-            "controller": {
-              "type": "cycling",
-              "ids": [
-                "sodium",
-                "optifabric"
-              ]
-            }
-          },
-          {
-            "text": "The mods group",
-            "description": "Text Text",
-            "controller": {
-              "type": "mods_group",
-              "collapsed": false,
-              "ids": [
-                "sodium",
-                "optifabric"
-              ]
-            }
-          },
-          {
-            "text": "The rules group",
-            "description": "Text Text",
-            "controller": {
-              "type": "rules_group",
-              "collapsed": true,
-              "rules": [
-                {
-                  "text": "text",
-                  "description": "description",
-                  "controller": {
-                    "type": "label"
-                  }
-                },
-                {
-                  "text": "text",
-                  "description": "description",
-                  "controller": {
-                    "type": "boolean",
-                    "id": "sodium"
-                  }
-                }
-              ]
-            }
-          }
-        ]
-      ]
+        "$ref": "#/$defs/entry"
+      }
     }
   },
-  "examples": [
-    {
-      "text": {
-        "text": "My first rule set",
-        "bold": true,
-        "color": "green"
-      },
-      "description": "Awwww",
-      "rules": [
-        {
-          "text": "The label",
-          "description": "Text Text",
-          "controller": {
-            "type": "label"
-          }
-        },
-        {
-          "text": "The boolean",
-          "description": "Text Text",
-          "controller": {
-            "type": "boolean",
-            "id": "sodium"
-          }
-        },
-        {
-          "text": "The cycling",
-          "description": "Text Text",
-          "controller": {
-            "type": "cycling",
-            "ids": [
-              "sodium",
-              "optifabric"
-            ]
-          }
-        },
-        {
-          "text": "The mods group",
-          "description": "Text Text",
-          "controller": {
-            "type": "mods_group",
-            "collapsed": false,
-            "ids": [
-              "sodium",
-              "optifabric"
-            ]
-          }
-        },
-        {
-          "text": "The rules group",
-          "description": "Text Text",
-          "controller": {
-            "type": "rules_group",
-            "collapsed": true,
-            "rules": [
-              {
-                "text": "text",
-                "description": "description",
-                "controller": {
-                  "type": "label"
-                }
-              },
-              {
-                "text": "text",
-                "description": "description",
-                "controller": {
-                  "type": "boolean",
-                  "id": "sodium"
-                }
-              }
-            ]
-          }
-        }
-      ]
-    }
-  ],
   "$defs": {
     "text": {
-      "description": "Minecraft Java Raw Json Text. Find a generator online",
+      "description": "Minecraft raw JSON text or a plain string.",
       "oneOf": [
+        {
+          "type": "string"
+        },
         {
           "type": "object"
         },
         {
-          "type": "string"
+          "type": "array"
         }
       ]
     },
     "described": {
-      "description": "Object with text and description",
       "type": "object",
       "required": [
         "text"
@@ -188,221 +54,188 @@
         }
       }
     },
-    "rule": {
-      "type": "object",
-      "title": "Rule",
-      "required": [
-        "text",
-        "controller"
-      ],
-      "$ref": "#/$defs/described",
-      "properties": {
-        "text": {
-          "$ref": "#/$defs/text"
+    "entry": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/label"
         },
-        "description": {
-          "$ref": "#/$defs/text"
+        {
+          "$ref": "#/$defs/toggle"
         },
-        "controller": {
+        {
+          "$ref": "#/$defs/choice"
+        },
+        {
+          "$ref": "#/$defs/modSetGroup"
+        },
+        {
+          "$ref": "#/$defs/group"
+        }
+      ]
+    },
+    "label": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/described"
+        },
+        {
           "type": "object",
-          "title": "The controllers",
           "required": [
             "type"
           ],
           "additionalProperties": false,
-          "allOf": [
-            {
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "label",
-                    "boolean",
-                    "cycling",
-                    "mods_group",
-                    "rules_group"
-                  ]
-                }
-              }
+          "properties": {
+            "type": {
+              "const": "label"
             },
-            {
-              "oneOf": [
-                {
-                  "properties": {
-                    "type": "label"
-                  }
-                },
-                {
-                  "properties": {
-                    "type": "boolean",
-                    "id": {
-                      "type": "string"
-                    }
-                  }
-                },
-                {
-                  "properties": {
-                    "type": "cycling",
-                    "ids": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                },
-                {
-                  "properties": {
-                    "type": "mods_group",
-                    "collapsed": {
-                      "description": "Default is false",
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "ids": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "show_mods": {
-                      "description": "For hiding mods of mod set in the mods",
-                      "type": "boolean",
-                      "default": true
-                    }
-                  }
-                },
-                {
-                  "properties": {
-                    "type": "rules_group",
-                    "collapsed": {
-                      "description": "Default is false",
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "rules": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/$defs/rule"
-                      }
-                    }
-                  }
-                }
-              ]
+            "text": {
+              "$ref": "#/$defs/text"
+            },
+            "description": {
+              "$ref": "#/$defs/text"
             }
-          ],
-          "examples": [
-            {
-              "type": "label"
-            },
-            {
-              "type": "boolean",
-              "id": "sodium"
-            },
-            {
-              "type": "cycling",
-              "ids": [
-                "sodium",
-                "optifabric"
-              ]
-            },
-            {
-              "type": "mods_group",
-              "collapsed": false,
-              "ids": [
-                "sodium",
-                "optifabric"
-              ]
-            },
-            {
-              "type": "rules_group",
-              "collapsed": true,
-              "rules": [
-                {
-                  "text": "text",
-                  "description": "description",
-                  "controller": {
-                    "type": "label"
-                  }
-                },
-                {
-                  "text": "text",
-                  "description": "description",
-                  "controller": {
-                    "type": "boolean",
-                    "id": "sodium"
-                  }
-                }
-              ]
-            }
-          ]
-        }
-      },
-      "examples": [
-        {
-          "text": "The label",
-          "description": "Text Text",
-          "controller": {
-            "type": "label"
-          }
-        },
-        {
-          "text": "The boolean",
-          "description": "Text Text",
-          "controller": {
-            "type": "boolean",
-            "id": "sodium"
-          }
-        },
-        {
-          "text": "The cycling",
-          "description": "Text Text",
-          "controller": {
-            "type": "cycling",
-            "ids": [
-              "sodium",
-              "optifabric"
-            ]
-          }
-        },
-        {
-          "text": "The mods group",
-          "description": "Text Text",
-          "controller": {
-            "type": "mods_group",
-            "collapsed": false,
-            "ids": [
-              "sodium",
-              "optifabric"
-            ]
-          }
-        },
-        {
-          "text": "The rules group",
-          "description": "Text Text",
-          "controller": {
-            "type": "rules_group",
-            "collapsed": true,
-            "rules": [
-              {
-                "text": "text",
-                "description": "description",
-                "controller": {
-                  "type": "label"
-                }
-              },
-              {
-                "text": "text",
-                "description": "description",
-                "controller": {
-                  "type": "boolean",
-                  "id": "sodium"
-                }
-              }
-            ]
           }
         }
       ]
+    },
+    "toggle": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/described"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "target"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "toggle"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            },
+            "description": {
+              "$ref": "#/$defs/text"
+            },
+            "target": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "choice": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/described"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "targets"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "choice"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            },
+            "description": {
+              "$ref": "#/$defs/text"
+            },
+            "targets": {
+              "$ref": "#/$defs/targets"
+            }
+          }
+        }
+      ]
+    },
+    "modSetGroup": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/described"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "targets"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "mod_set_group"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            },
+            "description": {
+              "$ref": "#/$defs/text"
+            },
+            "targets": {
+              "$ref": "#/$defs/targets"
+            },
+            "collapsed": {
+              "type": "boolean",
+              "default": true
+            },
+            "showMods": {
+              "description": "Also show toggles for mod sets matching each target's contained mod ids.",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
+      ]
+    },
+    "group": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/described"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "entries"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "group"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            },
+            "description": {
+              "$ref": "#/$defs/text"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/entry"
+              }
+            },
+            "collapsed": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
+      ]
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
     }
   }
 }

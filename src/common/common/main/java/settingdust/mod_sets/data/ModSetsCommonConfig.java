@@ -1,41 +1,34 @@
 package settingdust.mod_sets.data;
 
-import settingdust.mod_sets.util.LoaderAdapter;
+import me.fzzyhmstrs.fzzy_config.api.ConfigApiJava;
+import me.fzzyhmstrs.fzzy_config.api.FileType;
+import me.fzzyhmstrs.fzzy_config.api.RegisterType;
+import me.fzzyhmstrs.fzzy_config.config.Config;
+import net.minecraft.resources.ResourceLocation;
+import settingdust.mod_sets.ModSets;
 import settingdust.mod_sets.util.SavingData;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+public class ModSetsCommonConfig extends Config implements SavingData {
+    public static ModSetsCommonConfig data;
 
-public class ModSetsCommonConfig implements SavingData {
-    private static final Path configPath = LoaderAdapter.get().getConfigDirectory().resolve("common.json");
-    public static Data data = new Data(true);
+    public boolean badgeInModMenu = true;
+    public boolean developerMode = true;
+    public boolean editMode = true;
+    public boolean showInternalIds = true;
+    public boolean showMissingTargets = true;
+    public boolean backupRulesBeforeSave = true;
+
+    public ModSetsCommonConfig() {
+        super((ResourceLocation) ModSets.id("common"));
+    }
+
+    @Override
+    public FileType fileType() {
+        return FileType.JSON;
+    }
 
     @Override
     public void load() {
-        try {Files.createDirectories(configPath.getParent());} catch (IOException ignored) {}
-        try {
-            Files.createFile(configPath);
-            Files.writeString(configPath, "{}");
-        } catch (IOException ignored) {}
-        try {
-            data = GSON.fromJson(Files.newBufferedReader(configPath), Data.class);
-        } catch (IOException e) {
-            throw new RuntimeException("Fail to load common config", e);
-        }
-        save();
+        data = ConfigApiJava.registerAndLoadConfig(ModSetsCommonConfig::new, RegisterType.CLIENT);
     }
-
-    @Override
-    public void save() {
-        try {
-            GSON.toJson(data, Files.newBufferedWriter(configPath));
-        } catch (IOException e) {
-            throw new RuntimeException("Fail to save common config", e);
-        }
-    }
-
-    public record Data(
-        boolean badgeInModMenu
-    ) {}
 }
