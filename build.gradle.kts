@@ -119,9 +119,7 @@ cloche {
         // mixins.from(files("src/minecraft/main/resources/$id.minecraft.mixins.json"))
         // accessWideners.from(file("src/minecraft/main/resources/$id.minecraft.accessWidener"))
 
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
+        dependencies {
             implementation(target(commonMain))
         }
     }
@@ -130,36 +128,18 @@ cloche {
         dependsOn(minecraft)
 
         mixins.from(file("src/minecraft/20.1/main/resources/$id.minecraft.20_1.mixins.json"))
-
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
-            implementation(target(commonMain))
-        }
     }
 
     val minecraft211 = common("minecraft:21.1") {
         dependsOn(minecraft)
 
         mixins.from(file("src/minecraft/21.1/main/resources/$id.minecraft.21_1.mixins.json"))
-
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
-            implementation(target(commonMain))
-        }
     }
 
     val minecraft261 = common("minecraft:26.1") {
         dependsOn(minecraft)
 
         mixins.from(file("src/minecraft/26.1/main/resources/$id.minecraft.26_1.mixins.json"))
-
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
-            implementation(target(commonMain))
-        }
     }
     // endregion
 
@@ -277,12 +257,6 @@ cloche {
             }
         }
 
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
-            implementation(target(commonMain))
-        }
-
         dependencies {
             implementation("org.spongepowered:mixin:0.8.7")
             compileOnly(
@@ -325,12 +299,6 @@ cloche {
         dependsOn(minecraft)
 
         mixins.from(file("src/neoforge/minecraft/common/main/resources/$id.neoforge.mixins.json"))
-
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
-            implementation(target(commonMain))
-        }
     }
 
     val neoforgeMinecraft211 = neoforge("neoforge:minecraft:21.1") {
@@ -345,12 +313,6 @@ cloche {
                     start = "1.21"
                 }
             }
-        }
-
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
-            implementation(target(commonMain))
         }
 
         dependencies {
@@ -386,12 +348,6 @@ cloche {
         dependencies {
             modImplementation(multiversionDependencies.yacl.resolve(this@neoforge, project))
             implementation(target(neoforgeBootstrap211))
-        }
-
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
-            implementation(target(commonMain))
         }
 
         tasks {
