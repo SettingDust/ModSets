@@ -5,6 +5,9 @@ import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
 import me.fzzyhmstrs.fzzy_config.entry.EntryTransient
 import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
 import me.fzzyhmstrs.fzzy_config.util.Translatable
+import me.fzzyhmstrs.fzzy_config.validation.ValidatedField
+import me.fzzyhmstrs.fzzy_config.validation.ValidatedField.Companion.descriptionProvider
+import me.fzzyhmstrs.fzzy_config.validation.ValidatedField.Companion.translationProvider
 import me.fzzyhmstrs.fzzy_config.validation.misc.ChoiceValidator
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedBoolean
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedChoice
@@ -22,12 +25,12 @@ import settingdust.mod_sets.minecraft.data.rule.RuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.ToggleRuleEntryDefinition
 import settingdust.mod_sets.minecraft.util.ExtraCollectors
 import java.util.LinkedList
+import java.util.function.BiFunction
 
 class ModSetsRulesEntryCreator : EntryCreator, EntryTransient {
     override fun createEntry(context: EntryCreator.CreatorContext): List<EntryCreator.Creator> {
         val result = mutableListOf<EntryCreator.Creator>()
-        val common = ModSetsCommonConfig.data()
-        if (common.developerMode()) {
+        if (ModSetsCommonConfig.developerMode) {
             val scope = context.scope + ".common"
             addGroup(result, context, scope, Component.literal("Common"), Component.literal("ModSets developer settings"), false)
             addCommonBoolean(result, context, scope, "developerMode", Component.literal("Developer Mode"), Component.literal("Shows ModSets developer settings. If disabled, re-enable it from the common config file."))
@@ -77,13 +80,13 @@ class ModSetsRulesEntryCreator : EntryCreator, EntryTransient {
     }
 
     private fun addEditTarget(result: MutableList<EntryCreator.Creator>, context: EntryCreator.CreatorContext, scope: String, target: String) {
-        if (isEditMode() && ModSetsCommonConfig.data().showInternalIds()) addLabel(result, context, "$scope.target", Component.literal("Target: $target"), missingTargetDescription(target))
+        if (isEditMode() && ModSetsCommonConfig.showInternalIds) addLabel(result, context, "$scope.target", Component.literal("Target: $target"), missingTargetDescription(target))
     }
 
     private fun addEditTargets(result: MutableList<EntryCreator.Creator>, context: EntryCreator.CreatorContext, scope: String, targets: List<String>) {
-        if (!isEditMode() || !ModSetsCommonConfig.data().showInternalIds()) return
+        if (!isEditMode() || !ModSetsCommonConfig.showInternalIds) return
         addLabel(result, context, "$scope.targets", Component.literal("Targets: ${targets.joinToString() }"), Component.empty())
-        if (ModSetsCommonConfig.data().showMissingTargets()) targets.filter { it !in ModSetsIngameConfig.modSets() }.forEach { addLabel(result, context, "$scope.missing.${sanitize(it)}", Component.literal("Missing target: $it"), Component.literal("No mod set with this id is loaded.")) }
+        if (ModSetsCommonConfig.showMissingTargets) targets.filter { it !in ModSetsIngameConfig.modSets() }.forEach { addLabel(result, context, "$scope.missing.${sanitize(it)}", Component.literal("Missing target: $it"), Component.literal("No mod set with this id is loaded.")) }
     }
 
     private fun addLabel(result: MutableList<EntryCreator.Creator>, context: EntryCreator.CreatorContext, scope: String, text: Component, description: Component?) =
@@ -93,9 +96,9 @@ class ModSetsRulesEntryCreator : EntryCreator, EntryTransient {
         entry.createEntry(withText(context, scope, text, description)).forEach(result::add)
 
     private fun missingTargetDescription(target: String): Component? =
-        if (ModSetsCommonConfig.data().showMissingTargets() && target !in ModSetsIngameConfig.modSets()) Component.literal("No mod set with this id is loaded.") else null
+        if (ModSetsCommonConfig.showMissingTargets && target !in ModSetsIngameConfig.modSets()) Component.literal("No mod set with this id is loaded.") else null
 
-    private fun isEditMode() = ModSetsCommonConfig.data().editMode()
+    private fun isEditMode() = ModSetsCommonConfig.editMode
 
     private fun withText(context: EntryCreator.CreatorContext, scope: String, name: Component, description: Component?) = EntryCreator.CreatorContext(
         scope,
@@ -110,51 +113,52 @@ class ModSetsRulesEntryCreator : EntryCreator, EntryTransient {
     private fun sanitize(value: String) = value.replace(Regex("[^A-Za-z0-9_\\-]"), "_")
 
     private class LabelRuleEntry(private val text: Component, private val description: Component?) : ValidatedString(text.string) {
-        override fun provideTranslation(fallback: String?): MutableComponent = text.copy()
-        override fun provideDescription(fallback: String?): MutableComponent = description?.copy() ?: Component.empty()
+        init { applyText(text, description) }
         override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget = CustomButtonWidget.builder(Component.empty()) {}.width(110).active(false).build()
     }
 
-    private class CommonBooleanEntry(private val field: String, private val text: Component, private val description: Component?) : ValidatedBoolean(getCommon(field)) {
+    private class CommonBooleanEntry(private val field: String, text: Component, description: Component?) : ValidatedBoolean(getCommon(field)) {
+        init { applyText(text, description) }
         override fun get(): Boolean = getCommon(field)
-        override fun setAndUpdate(input: Boolean) { setCommon(field, input); ModSetsCommonConfig.data().save() }
-        override fun provideTranslation(fallback: String?): MutableComponent = text.copy()
-        override fun provideDescription(fallback: String?): MutableComponent = description?.copy() ?: Component.empty()
+        override fun setAndUpdate(input: Boolean) { setCommon(field, input); ModSetsCommonConfig.save() }
     }
 
-    private class BooleanRuleEntry(private val id: String, private val text: Component, private val description: Component?) : ValidatedBoolean(isEnabled(id)) {
+    private class BooleanRuleEntry(private val id: String, text: Component, description: Component?) : ValidatedBoolean(isEnabled(id)) {
+        init { applyText(text, description) }
         override fun get(): Boolean = isEnabled(id)
         override fun setAndUpdate(input: Boolean) { setEnabled(id, input); ModSetsDisabledMods.save() }
-        override fun provideTranslation(fallback: String?): MutableComponent = text.copy()
-        override fun provideDescription(fallback: String?): MutableComponent = description?.copy() ?: Component.empty()
     }
 
-    private class CyclingRuleEntry(private val targets: List<String>, private val text: Component, private val description: Component?) : ValidatedChoice<String>(getSelected(targets), targets, ValidatedString(), { value, _ -> Component.literal(value) }, { _, _ -> Component.empty() }, WidgetType.CYCLING) {
+    private class CyclingRuleEntry(private val targets: List<String>, text: Component, description: Component?) : ValidatedChoice<String>(getSelected(targets), targets, ValidatedString(), { value, _ -> Component.literal(value) }, { _, _ -> Component.empty() }, WidgetType.CYCLING) {
+        init { applyText(text, description) }
         override fun get(): String = getSelected(targets)
         override fun setAndUpdate(input: String) { if (input in targets) { setEnabled(input, true); targets.filter { it != input }.forEach { setEnabled(it, false) }; ModSetsDisabledMods.save() } }
-        override fun provideTranslation(fallback: String?): MutableComponent = text.copy()
-        override fun provideDescription(fallback: String?): MutableComponent = description?.copy() ?: Component.empty()
     }
 
     companion object {
         private fun getCommon(field: String): Boolean = when (field) {
-            "developerMode" -> ModSetsCommonConfig.data().developerMode()
-            "editMode" -> ModSetsCommonConfig.data().editMode()
-            "showInternalIds" -> ModSetsCommonConfig.data().showInternalIds()
-            "showMissingTargets" -> ModSetsCommonConfig.data().showMissingTargets()
-            "backupRulesBeforeSave" -> ModSetsCommonConfig.data().backupRulesBeforeSave()
-            "badgeInModMenu" -> ModSetsCommonConfig.data().badgeInModMenu()
+            "developerMode" -> ModSetsCommonConfig.developerMode
+            "editMode" -> ModSetsCommonConfig.editMode
+            "showInternalIds" -> ModSetsCommonConfig.showInternalIds
+            "showMissingTargets" -> ModSetsCommonConfig.showMissingTargets
+            "backupRulesBeforeSave" -> ModSetsCommonConfig.backupRulesBeforeSave
+            "badgeInModMenu" -> ModSetsCommonConfig.badgeInModMenu
             else -> throw IllegalArgumentException("Unknown common boolean field $field")
         }
 
         private fun setCommon(field: String, value: Boolean) = when (field) {
-            "developerMode" -> ModSetsCommonConfig.data().developerMode(value)
-            "editMode" -> ModSetsCommonConfig.data().editMode(value)
-            "showInternalIds" -> ModSetsCommonConfig.data().showInternalIds(value)
-            "showMissingTargets" -> ModSetsCommonConfig.data().showMissingTargets(value)
-            "backupRulesBeforeSave" -> ModSetsCommonConfig.data().backupRulesBeforeSave(value)
-            "badgeInModMenu" -> ModSetsCommonConfig.data().badgeInModMenu(value)
+            "developerMode" -> ModSetsCommonConfig.developerMode = value
+            "editMode" -> ModSetsCommonConfig.editMode = value
+            "showInternalIds" -> ModSetsCommonConfig.showInternalIds = value
+            "showMissingTargets" -> ModSetsCommonConfig.showMissingTargets = value
+            "backupRulesBeforeSave" -> ModSetsCommonConfig.backupRulesBeforeSave = value
+            "badgeInModMenu" -> ModSetsCommonConfig.badgeInModMenu = value
             else -> throw IllegalArgumentException("Unknown common boolean field $field")
+        }
+
+        private fun <T, F : ValidatedField<T>> F.applyText(text: Component, description: Component?): F = apply {
+            translationProvider { _, _ -> text.copy() }
+            descriptionProvider { _, _ -> description?.copy() ?: Component.empty() }
         }
 
         private fun isEnabled(id: String): Boolean = ModSetsIngameConfig.modSets()[id]?.mods?.any { it !in ModSetsDisabledMods.disabledMods() } ?: false

@@ -5,29 +5,24 @@ import me.fzzyhmstrs.fzzy_config.api.RegisterType
 import me.fzzyhmstrs.fzzy_config.config.Config
 import settingdust.mod_sets.util.ServiceLoaderUtil
 
+private object ModSetsCommonConfigHolder {
+    val config: Config = ConfigApiJava.registerAndLoadConfig(
+        { ServiceLoaderUtil.findService(ModSetsCommonConfig::class.java) as Config },
+        RegisterType.CLIENT,
+    )
+    val data = config as ModSetsCommonConfig
+}
+
 interface ModSetsCommonConfig {
-    fun badgeInModMenu(): Boolean
-    fun badgeInModMenu(value: Boolean)
-    fun developerMode(): Boolean
-    fun developerMode(value: Boolean)
-    fun editMode(): Boolean
-    fun editMode(value: Boolean)
-    fun showInternalIds(): Boolean
-    fun showInternalIds(value: Boolean)
-    fun showMissingTargets(): Boolean
-    fun showMissingTargets(value: Boolean)
-    fun backupRulesBeforeSave(): Boolean
-    fun backupRulesBeforeSave(value: Boolean)
+    var badgeInModMenu: Boolean
+    var developerMode: Boolean
+    var editMode: Boolean
+    var showInternalIds: Boolean
+    var showMissingTargets: Boolean
+    var backupRulesBeforeSave: Boolean
     fun save()
 
-    companion object {
-        private val config: Config = ConfigApiJava.registerAndLoadConfig(
-            { ServiceLoaderUtil.findService(ModSetsCommonConfig::class.java) as Config },
-            RegisterType.CLIENT,
-        )
-        private val data = config as ModSetsCommonConfig
-
-        @JvmStatic fun data(): ModSetsCommonConfig = data
+    companion object : ModSetsCommonConfig by ModSetsCommonConfigHolder.data {
         @JvmStatic fun load() {}
     }
 }

@@ -17,6 +17,8 @@ C12|Minecraft source-set classes live under settingdust.mod_sets.minecraft packa
 C13|Old settingdust.mod_sets.game package is renamed to settingdust.mod_sets.minecraft; other minecraft source-set classes keep relative paths under the minecraft package tree.
 C14|Minecraft source-set code is Kotlin except mixin classes, which may remain Java.
 C15|Rule validation uses Minecraft GameTest, not standalone JVM validation/test source sets.
+C16|Config interfaces follow RegistryBlocker style: val/var properties, companion object delegates to loaded Config service; no Java-style getter/setter pairs.
+C17|Fzzy generated rules UI treats rule JSON as view model input, not dynamic Config schema/properties.
 §I
 I1|config/modsets/modsets.json: map id -> mod set definition; parsed by ModSet.CODEC.
 I2|config/modsets/rules/*.json: rule set definitions; parsed by RuleSetDefinition.CODEC.
@@ -29,6 +31,9 @@ I8|Legacy rules[].controller JSON migrates to entries[] with .bak backup.
 I9|Copier config .copier-answers.yml controls template update answers, including language.
 I10|Kotlin source roots may exist under src/*/main/kotlin while Java source roots may keep project code that is not migrated.
 I11|META-INF/services files declare every ServiceLoader/SPI implementation used at runtime, including loader adapters, entrypoints, config adapters, rule codec adapters, and bootstrapper-related services.
+I12|RuleEntryDefinition exposes or registers a Fzzy entry factory; ModSetsRulesEntryCreator renders through registry, not type when chains.
+I13|Rule UI design: fixed transient rules Config field -> RuleUiBuilder -> RuleEntryDefinition factory registry -> EntryCreator.Creator list.
+I14|Rule UI state adapter maps rule targets to disabled_mods.json; Fzzy fields are transient views over adapter state.
 §V
 V1|Rules never store user enable/disable state; only disabled_mods.json does.
 V2|RuleEntryDefinition.CODECS is BiMap string id -> implementation MapCodec.
@@ -49,6 +54,13 @@ V16|Every SPI implementation package/class move updates matching META-INF/servic
 V17|Minecraft source-set packages avoid loader/module conflicts: game package is renamed to minecraft; other minecraft classes are under the same minecraft package tree by relative path.
 V18|No Java files remain under minecraft source sets except mixin classes.
 V19|Rule codec roundtrip and legacy controller migration validation runs as GameTest.
+V20|ModSetsCommonConfig API is property-based and delegated from companion object to the loaded Config implementation.
+V21|Rule entry UI dispatch is extensible: entry type -> Fzzy EntryCreator factory map/function; no hardcoded when over RuleEntryDefinition impl classes.
+V22|Dynamic rules config generation is based on researched Fzzy Config API for dynamic entries/groups, not ad-hoc string matching where API support exists.
+V23|Rules UI does not generate runtime Config subclasses/properties; Fzzy reflection sees one stable EntryTransient root.
+V24|Rule scopes are built by one scope builder; render logic does not parse/switch on scope strings.
+V25|Rule renderers emit native Fzzy EntryCreator.Creator via ConfigGroup and ValidatedField wrappers; no custom screen fork.
+V26|RuleEntryDefinition additions need only codec + renderer registration; central creator stays closed to new entry impl classes.
 §T
 id|status|task|cites
 T1|x|Add Fzzy Config dependency per loader/version|C1,C2,I4,I5
@@ -68,6 +80,8 @@ T14|x|Keep/migrate minecraft version adapters and config impls so Kotlin source 
 T15|x|Verify Copier update with git diff --check and ./gradlew.bat build|C8,V12,V14,V15
 T16|x|Rename game package to minecraft and move minecraft source-set classes under minecraft package tree; update services|C12,C13,I7,I11,V16,V17
 T17|x|Convert minecraft source-set Java to Kotlin except mixins|C10,C14,I7,V14,V18
-T18|.|Research Fzzy Config entry/group APIs and refactor ModSetsRulesEntryCreator to use native Fzzy constructs where available|C3,C6,I5,V6,V7,V8,V11
+T18|x|Research Fzzy Config dynamic entry/group APIs and choose native path for generated rules screen|C3,C6,C17,I5,I13,V6,V7,V8,V11,V22,V23,V25
+T19|x|Refactor ModSetsCommonConfig to RegistryBlocker-style property interface with delegated companion|C16,I4,I7,V20
+T20|.|Move rule entry rendering to RuleEntryDefinition factory/registry and remove type when dispatch from ModSetsRulesEntryCreator|I5,I6,I12,I13,I14,V6,V7,V8,V21,V22,V24,V25,V26
 §B
 id|date|cause|fix
