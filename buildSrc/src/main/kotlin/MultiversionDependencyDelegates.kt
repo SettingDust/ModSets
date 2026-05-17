@@ -74,7 +74,7 @@ val MultiversionDependencies.fabricLanguageKotlin: MultiversionDependencySpec by
 val MultiversionDependencies.klf: MultiversionDependencySpec by maven(
     group = "dev.nyon",
     artifact = "KotlinLangForge",
-    version = "2.11.2-k2.3.21",
+    version = "2.12.0-k2.3.21",
 ) {
     resolve(version = { loader, mcVersion ->
         when (loader to mcVersion) {

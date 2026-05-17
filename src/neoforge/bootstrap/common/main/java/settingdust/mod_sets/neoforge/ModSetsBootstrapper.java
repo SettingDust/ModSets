@@ -1,41 +1,35 @@
 package settingdust.mod_sets.neoforge;
 
-import cpw.mods.niofs.union.UnionPath;
 import net.neoforged.neoforgespi.earlywindow.GraphicsBootstrapper;
-import settingdust.mod_sets.ModSets;
 import settingdust.preloading_tricks.api.PreloadingTricksCallbacks;
-import settingdust.preloading_tricks.api.modlauncher.ModLauncherPreloadingCallbacks;
-import settingdust.preloading_tricks.neoforge.modlauncher.NeoForgeModManager;
-import settingdust.preloading_tricks.util.LoaderPredicates;
 
-import java.net.URISyntaxException;
-import java.nio.file.Path;
+import java.lang.reflect.InvocationTargetException;
+import java.util.function.Predicate;
 
 public class ModSetsBootstrapper implements GraphicsBootstrapper {
     public ModSetsBootstrapper() {
-        ModLauncherPreloadingCallbacks.COLLECT_ADDITIONAL_DEPENDENCY_SOURCES.register(manager -> {
-            if (!LoaderPredicates.NeoForgeModLauncher.test() && !LoaderPredicates.NeoForge.test()) return;
-            try {
-                var selfPath =
-                    ((UnionPath) Path.of(
-                        ModSetsBootstrapper.class
-                            .getProtectionDomain()
-                            .getCodeSource()
-                            .getLocation()
-                            .toURI()))
-                        .getFileSystem().getPrimaryPath();
-                manager.add(selfPath, ModSets.ID + "_service");
-            } catch (URISyntaxException e) {
-                throw new RuntimeException(e);
-            }
-        });
-
         PreloadingTricksCallbacks.SETUP_MODS.register(_manager -> {
-            if (_manager instanceof NeoForgeModManager manager) {
-                manager.removeIf(it -> it.getModFileInfo() != null &&
-                                       it.getModFileInfo().getFileProperties().containsKey("connector:placeholder"));
-            }
+            removeNeoForgePlaceholders(_manager);
         });
+    }
+
+    private static void removeNeoForgePlaceholders(final Object manager) {
+        try {
+            var removeIf = manager.getClass().getMethod("removeIf", Predicate.class);
+            removeIf.invoke(manager, (Predicate<Object>) it -> {
+                try {
+                    var modFileInfo = it.getClass().getMethod("getModFileInfo").invoke(it);
+                    if (modFileInfo == null) return false;
+                    var properties = modFileInfo.getClass().getMethod("getFileProperties").invoke(modFileInfo);
+                    return properties instanceof java.util.Map<?, ?> map && map.containsKey("connector:placeholder");
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Cannot inspect NeoForge mod file", e);
+                }
+            });
+        } catch (NoSuchMethodException ignored) {
+        } catch (IllegalAccessException | InvocationTargetException e) {
+            throw new IllegalStateException("Cannot remove NeoForge placeholder mods", e);
+        }
     }
 
     @Override

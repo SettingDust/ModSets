@@ -1,12 +1,12 @@
 # Changes here will be overwritten by Copier
-_commit: 0.1.8-113-g8fc3501
+_commit: 0.1.8-117-g2a45ebf
 _src_path: https://github.com/SettingDust/cloche-template
 author: SettingDust
 description: ModSets
 group: settingdust.mod_sets
 has_service: true
 id: mod_sets
-language: java
+language: kotlin
 license: Apache License 2.0
 name: ModSets
 slug: mod-sets

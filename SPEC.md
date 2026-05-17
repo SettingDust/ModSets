@@ -10,6 +10,9 @@ C5|Rule/model serialization uses Mojang Codec/MapCodec; Gson only for raw JSON I
 C6|Generated rule UI uses EntryTransient; Fzzy must not persist generated rule values.
 C7|Disabled mods state is separate from rules and stored in config/modsets/disabled_mods.json.
 C8|Full verification command is ./gradlew.bat build.
+C9|Copier update may overwrite matching local files; preserve local behavior by comparing against HEAD before accepting generated output.
+C10|Project language setting must move to Kotlin so minecraft source sets can compile Kotlin.
+C11|Template-owned files may adopt Copier output; project-specific topology, ids, dependencies, services, and runtime behavior must be merged intentionally.
 §I
 I1|config/modsets/modsets.json: map id -> mod set definition; parsed by ModSet.CODEC.
 I2|config/modsets/rules/*.json: rule set definitions; parsed by RuleSetDefinition.CODEC.
@@ -19,6 +22,9 @@ I5|Fzzy config id mod_sets:rules: transient generated rule screen.
 I6|Rule entry types: label,toggle,choice,mod_set_group,group.
 I7|ServiceLoader adapters: ComponentAdapter, RuleEntryCodecAdapter, IdentifierFactory, MinecraftAdapter, ModSetsCommonConfig, ModSetsRulesConfig.
 I8|Legacy rules[].controller JSON migrates to entries[] with .bak backup.
+I9|Copier config .copier-answers.yml controls template update answers, including language.
+I10|Kotlin source roots may exist under src/*/main/kotlin while Java source roots may keep project code that is not migrated.
+I11|META-INF/services files declare every ServiceLoader/SPI implementation used at runtime, including loader adapters, entrypoints, config adapters, rule codec adapters, and bootstrapper-related services.
 §V
 V1|Rules never store user enable/disable state; only disabled_mods.json does.
 V2|RuleEntryDefinition.CODECS is BiMap string id -> implementation MapCodec.
@@ -32,6 +38,10 @@ V9|SavingData abstraction is absent; load/save side effects are explicit entrypo
 V10|Common source set must not depend on net.minecraft ResourceLocation/Identifier classes.
 V11|Old controller/YACL runtime model is absent from rule rendering path.
 V12|./gradlew.bat build passes after structural changes.
+V13|Before resolving Copier output, conflicts are compared against HEAD so project-specific code is not lost.
+V14|Minecraft source sets support Kotlin after template update.
+V15|Generated Kotlin loader/bootstrap replacements preserve existing entrypoint registration, ServiceLoader contracts, and explicit config load side effects.
+V16|Every SPI implementation package/class move updates matching META-INF/services provider files; no service file points to a deleted or wrong package class.
 §T
 id|status|task|cites
 T1|x|Add Fzzy Config dependency per loader/version|C1,C2,I4,I5
@@ -45,5 +55,9 @@ T8|x|Remove SavingData and migrate load/save side effects|V9
 T9|x|Add RuleEntryCodecAdapter for DFU dispatch differences|V4,I7
 T10|.|Refactor ModSetsRulesEntryCreator rendering for simpler structure|V6,V7,V8
 T11|.|Add focused tests or sample validation for rule codec roundtrip and migration|V2,V3,V4,I8
+T12|x|Update Copier answers/template output to Kotlin language|C9,C10,I9,V14
+T13|x|Resolve Copier-overwritten files by preserving project-specific behavior against HEAD|C9,C11,I11,V13,V15,V16
+T14|x|Keep/migrate minecraft version adapters and config impls so Kotlin source sets compile|C3,C4,C10,I7,I10,I11,V10,V14,V16
+T15|x|Verify Copier update with git diff --check and ./gradlew.bat build|C8,V12,V14,V15
 §B
 id|date|cause|fix

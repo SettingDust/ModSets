@@ -2,7 +2,6 @@ package settingdust.mod_sets;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import settingdust.mod_sets.util.CommonIdentifier;
 
 public final class ModSets {
     public static final String ID = "mod_sets";
@@ -10,7 +9,4 @@ public final class ModSets {
 
     private ModSets() {}
 
-    public static CommonIdentifier id(String path) {
-        return CommonIdentifier.of(ID, path);
-    }
 }

@@ -1,7 +1,13 @@
 @file:Suppress("UnstableApiUsage")
 
+import com.github.jengelman.gradle.plugins.shadow.ShadowJavaPlugin.Companion.shadowRuntimeElements
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import com.github.jengelman.gradle.plugins.shadow.transformers.PreserveFirstFoundResourceTransformer
+import com.github.jengelman.gradle.plugins.shadow.transformers.ResourceTransformer
+import com.github.jengelman.gradle.plugins.shadow.transformers.TransformerContext
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import earth.terrarium.cloche.INCLUDE_TRANSFORMED_OUTPUT_ATTRIBUTE
 import earth.terrarium.cloche.REMAPPED_ATTRIBUTE
 import earth.terrarium.cloche.api.attributes.IncludeTransformationStateAttribute
@@ -10,29 +16,31 @@ import earth.terrarium.cloche.api.attributes.RemapNamespaceAttribute
 import earth.terrarium.cloche.api.attributes.TargetAttributes
 import earth.terrarium.cloche.api.metadata.CommonMetadata
 import earth.terrarium.cloche.api.metadata.FabricMetadata
+import earth.terrarium.cloche.api.target.FabricTarget
+import earth.terrarium.cloche.api.target.ForgeLikeTarget
+import earth.terrarium.cloche.api.target.ForgeTarget
+import earth.terrarium.cloche.api.target.MinecraftTarget
+import earth.terrarium.cloche.api.target.NeoforgeTarget
 import earth.terrarium.cloche.tasks.GenerateFabricModJson
 import earth.terrarium.cloche.util.fromJars
 import earth.terrarium.cloche.util.target
+import groovy.lang.Closure
 import net.msrandom.minecraftcodev.core.utils.lowerCamelCaseGradleName
+import net.msrandom.minecraftcodev.fabric.task.JarInJar
+import net.msrandom.minecraftcodev.forge.task.JarJar
+import net.msrandom.minecraftcodev.includes.IncludesJar
+import net.msrandom.minecraftcodev.runs.MinecraftRunConfiguration
+import org.apache.tools.zip.ZipEntry
+import org.apache.tools.zip.ZipOutputStream
+import org.gradle.api.component.AdhocComponentWithVariants
 import org.gradle.jvm.tasks.Jar
 import org.gradle.kotlin.dsl.support.serviceOf
-import settingdust.cloche_template.buildsrc.MinecraftVersion
-import settingdust.cloche_template.buildsrc.MultiversionDependencies
-import settingdust.cloche_template.buildsrc.bootstrapDefaults
-import settingdust.cloche_template.buildsrc.configureFinalJar
-import settingdust.cloche_template.buildsrc.container
-import settingdust.cloche_template.buildsrc.includeJarTaskName
-import settingdust.cloche_template.buildsrc.jarTaskName
-import settingdust.cloche_template.buildsrc.maven
-import settingdust.cloche_template.buildsrc.mixinextras
-import settingdust.cloche_template.buildsrc.modrinth
-import settingdust.cloche_template.buildsrc.multiversionDependencies
-import settingdust.cloche_template.buildsrc.preloadingTricks
-import settingdust.cloche_template.buildsrc.resolve
+import settingdust.cloche_template.buildsrc.*
+import java.nio.charset.StandardCharsets
 
 plugins {
     id("clocheTemplate.base")
-    id("clocheTemplate.language.java")
+    id("clocheTemplate.language.kotlin")
 }
 
 // region Project Properties
@@ -86,7 +94,7 @@ cloche {
 
         dependencies {
             compileOnly("org.spongepowered:mixin:0.8.7")
-            implementation(multiversionDependencies.preloadingTricks.resolve(project))
+            implementation("settingdust.preloading_tricks:PreloadingTricks:3.6.0")
         }
     }
 
@@ -103,32 +111,28 @@ cloche {
         // mixins.from("src/common/26.1/main/resources/$id.26_1.mixins.json")
     }
 
+    // endregion
+
     // region Minecraft Targets
     val minecraft = common("minecraft") {
         // mixins.from(files("src/minecraft/main/resources/$id.minecraft.mixins.json"))
         // accessWideners.from(file("src/minecraft/main/resources/$id.minecraft.accessWidener"))
 
-        dependencies {
+        project.dependencies {
+            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
+
             implementation(target(commonMain))
         }
     }
 
     val minecraft201 = common("minecraft:20.1") {
         dependsOn(minecraft)
-
-        mixins.from(file("src/minecraft/20.1/main/resources/$id.minecraft.20_1.mixins.json"))
     }
-
     val minecraft211 = common("minecraft:21.1") {
         dependsOn(minecraft)
-
-        mixins.from(file("src/minecraft/21.1/main/resources/$id.minecraft.21_1.mixins.json"))
     }
-
     val minecraft261 = common("minecraft:26.1") {
         dependsOn(minecraft)
-
-        mixins.from(file("src/minecraft/26.1/main/resources/$id.minecraft.26_1.mixins.json"))
     }
     // endregion
 
@@ -156,8 +160,8 @@ cloche {
 
         dependencies {
             modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
+            implementation(multiversionDependencies.preloadingTricks.resolve(this@fabric, project))
         }
-
     }
 
     val fabric211 = fabric("fabric:21.1") {
@@ -176,6 +180,7 @@ cloche {
 
         dependencies {
             modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
+            implementation(multiversionDependencies.preloadingTricks.resolve(this@fabric, project))
         }
     }
 
@@ -195,6 +200,7 @@ cloche {
 
         dependencies {
             modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
+            implementation(multiversionDependencies.preloadingTricks.resolve(this@fabric, project))
         }
     }
 
@@ -203,17 +209,12 @@ cloche {
     // region Main Targets - Forge
 
     val forgeBootstrap = forge("forge:bootstrap") {
-        dependsOn(commonMain)
+        dependsOn(common201)
         minecraftVersion = "1.20.1"
         bootstrapDefaults(project)
 
         dependencies {
-            modImplementation("org.sinytra:Connector:1.0.0-beta.47+1.20.1")
-            legacyClasspath("org.sinytra:Connector:1.0.0-beta.47+1.20.1") {
-                attributes {
-                    attribute(REMAPPED_ATTRIBUTE, true)
-                }
-            }
+            implementation(multiversionDependencies.preloadingTricks.resolve(this@forge, project))
         }
     }
     val forgeMinecraft = forge("forge:minecraft") {
@@ -247,8 +248,10 @@ cloche {
             implementation(
                 multiversionDependencies.mixinextras.resolve(this@forge, project)
             )
+            modImplementation(
+                multiversionDependencies.klf.resolve(this@forge, project)
+            )
             modImplementation(multiversionDependencies.fzzyConfig.resolve(this@forge, project))
-            compileOnly(multiversionDependencies.preloadingTricks.resolve(MinecraftModLoader.forge, MinecraftVersion.`20_1`, project))
             implementation(target(forgeBootstrap))
         }
 
@@ -272,9 +275,23 @@ cloche {
     }
 
     val neoforgeBootstrap211 = neoforge("neoforge:bootstrap:21.1") {
-        dependsOn(neoforgeBootstrapCommon)
+        dependsOn(common211, neoforgeBootstrapCommon)
         minecraftVersion = "1.21.1"
         bootstrapDefaults(project)
+
+        dependencies {
+            implementation(multiversionDependencies.preloadingTricks.resolve(this@neoforge, project))
+        }
+    }
+
+    val neoforgeBootstrap261 = neoforge("neoforge:bootstrap:26.1") {
+        dependsOn(common261, neoforgeBootstrapCommon)
+        minecraftVersion = "26.1.2"
+        bootstrapDefaults(project)
+
+        dependencies {
+            implementation(multiversionDependencies.preloadingTricks.resolve(this@neoforge, project))
+        }
     }
 
     val neoforgeMinecraftCommon = common("neoforge:minecraft:common") {
@@ -298,6 +315,9 @@ cloche {
         }
 
         dependencies {
+            modImplementation(
+                multiversionDependencies.klf.resolve(this@neoforge, project)
+            )
             modImplementation(multiversionDependencies.fzzyConfig.resolve(this@neoforge, project))
             implementation(target(neoforgeBootstrap211))
         }
@@ -328,8 +348,11 @@ cloche {
         }
 
         dependencies {
+            modImplementation(
+                multiversionDependencies.klf.resolve(this@neoforge, project)
+            )
             modImplementation(multiversionDependencies.fzzyConfig.resolve(this@neoforge, project))
-            implementation(target(neoforgeBootstrap211))
+            implementation(target(neoforgeBootstrap261))
         }
 
         tasks {
@@ -364,6 +387,7 @@ cloche {
             }
 
         dependencies {
+            includeTarget(fabric261)
             includeTarget(fabric211)
             includeTarget(fabric201)
         }
@@ -480,7 +504,7 @@ cloche {
             include(project(":", mergedRuntimeElements.name))
             includeDev(project(":", mergedDevRuntimeElements.name))
             embed(target(neoforgeBootstrap211))
-            embed(target(neoforgeBootstrap211))
+            embed(target(neoforgeBootstrap261))
         }
 
         jar {
@@ -524,6 +548,18 @@ cloche {
         }
     }
 
+    fabric("version:fabric:26.1") {
+        minecraftVersion = "26.1.2"
+
+        runs { client() }
+
+        dependencies {
+            modRuntimeOnly(skipIncludeTransformation(project(":"))) {
+                isTransitive = false
+            }
+        }
+    }
+
     // endregion
 
     // region Forge Version Targets
@@ -541,6 +577,7 @@ cloche {
             }
 
             legacyClasspath(multiversionDependencies.preloadingTricks.resolve(this@forge, project).apply { isTransitive = false })
+            legacyClasspath(this@forge, project, multiversionDependencies.klf)
         }
     }
 
@@ -556,9 +593,8 @@ cloche {
                 isTransitive = false
             }
 
-            legacyClasspath(
-                multiversionDependencies.preloadingTricks.resolve(MinecraftModLoader.neoforge, MinecraftVersion.`21_1`, project)
-                    .apply { isTransitive = false })
+            legacyClasspath(multiversionDependencies.preloadingTricks.resolve(this@neoforge, project).apply { isTransitive = false })
+            legacyClasspath(multiversionDependencies.klf.resolve(this@neoforge, project))
         }
     }
 
@@ -571,6 +607,7 @@ cloche {
             }
 
             legacyClasspath(multiversionDependencies.preloadingTricks.resolve(this@neoforge, project).apply { isTransitive = false })
+            legacyClasspath(multiversionDependencies.klf.resolve(this@neoforge, project))
         }
     }
 
