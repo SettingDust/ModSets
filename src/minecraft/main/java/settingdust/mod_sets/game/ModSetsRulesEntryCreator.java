@@ -10,10 +10,10 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedChoice;
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedString;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import settingdust.mod_sets.ModSets;
-import settingdust.mod_sets.data.ModSetsCommonConfig;
 import settingdust.mod_sets.data.ModSetsDisabledMods;
 import settingdust.mod_sets.game.data.rule.ChoiceRuleEntryDefinition;
 import settingdust.mod_sets.game.data.rule.GroupRuleEntryDefinition;
@@ -31,8 +31,8 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
     @Override
     public @NotNull List<Creator> createEntry(@NotNull CreatorContext context) {
         var result = new ArrayList<Creator>();
-        var common = ModSetsCommonConfig.data;
-        if (common != null && common.developerMode) {
+        var common = ModSetsCommonConfig.data();
+        if (common.developerMode()) {
             var scope = context.getScope() + ".common";
             addGroup(result, context, scope, Component.literal("Common"), Component.literal("ModSets developer settings"), false);
             addCommonBoolean(result, context, scope, "developerMode", Component.literal("Developer Mode"), Component.literal("Shows ModSets developer settings. If disabled, re-enable it from the common config file."));
@@ -137,17 +137,17 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
             .forEach(result::add);
     }
     private static void addEditTarget(final List<Creator> result, final CreatorContext context, final String scope, final String target) {
-        if (!isEditMode() || ModSetsCommonConfig.data == null || !ModSetsCommonConfig.data.showInternalIds) return;
+        if (!isEditMode() || !ModSetsCommonConfig.data().showInternalIds()) return;
         createLabel(Component.literal("Target: " + target), missingTargetDescription(target))
             .createEntry(withText(context, scope + ".target", Component.literal("Target: " + target), missingTargetDescription(target)))
             .forEach(result::add);
     }
     private static void addEditTargets(final List<Creator> result, final CreatorContext context, final String scope, final List<String> targets) {
-        if (!isEditMode() || ModSetsCommonConfig.data == null || !ModSetsCommonConfig.data.showInternalIds) return;
+        if (!isEditMode() || !ModSetsCommonConfig.data().showInternalIds()) return;
         createLabel(Component.literal("Targets: " + String.join(", ", targets)), Component.empty())
             .createEntry(withText(context, scope + ".targets", Component.literal("Targets: " + String.join(", ", targets)), Component.empty()))
             .forEach(result::add);
-        if (ModSetsCommonConfig.data.showMissingTargets) {
+        if (ModSetsCommonConfig.data().showMissingTargets()) {
             targets.stream().filter(target -> !ModSetsIngameConfig.modSets().containsKey(target)).forEach(target ->
                 createLabel(Component.literal("Missing target: " + target), Component.literal("No mod set with this id is loaded."))
                     .createEntry(withText(context, scope + ".missing." + sanitize(target), Component.literal("Missing target: " + target), Component.literal("No mod set with this id is loaded.")))
@@ -155,13 +155,13 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
         }
     }
     private static @Nullable Component missingTargetDescription(final String target) {
-        if (ModSetsCommonConfig.data != null && ModSetsCommonConfig.data.showMissingTargets && !ModSetsIngameConfig.modSets().containsKey(target)) {
+        if (ModSetsCommonConfig.data().showMissingTargets() && !ModSetsIngameConfig.modSets().containsKey(target)) {
             return Component.literal("No mod set with this id is loaded.");
         }
         return null;
     }
     private static boolean isEditMode() {
-        return ModSetsCommonConfig.data != null && ModSetsCommonConfig.data.editMode;
+        return ModSetsCommonConfig.data().editMode();
     }
     private static LabelRuleEntry createLabel(final Component text, final @Nullable Component description) {
         return new LabelRuleEntry(text, description);
@@ -194,11 +194,11 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
             this.description = description;
         }
         @Override
-        public @NotNull Component provideTranslation(@Nullable String fallback) {
+        public @NotNull MutableComponent provideTranslation(@Nullable String fallback) {
             return text.copy();
         }
         @Override
-        public @NotNull Component provideDescription(@Nullable String fallback) {
+        public @NotNull MutableComponent provideDescription(@Nullable String fallback) {
             return description == null ? Component.empty() : description.copy();
         }
         @Override
@@ -225,38 +225,36 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
         }
         @Override
         public void setAndUpdate(@NotNull Boolean input) {
-            var common = ModSetsCommonConfig.data;
-            if (common == null) return;
+            var common = ModSetsCommonConfig.data();
             switch (field) {
-                case "developerMode" -> common.developerMode = input;
-                case "editMode" -> common.editMode = input;
-                case "showInternalIds" -> common.showInternalIds = input;
-                case "showMissingTargets" -> common.showMissingTargets = input;
-                case "backupRulesBeforeSave" -> common.backupRulesBeforeSave = input;
-                case "badgeInModMenu" -> common.badgeInModMenu = input;
+                case "developerMode" -> common.developerMode(input);
+                case "editMode" -> common.editMode(input);
+                case "showInternalIds" -> common.showInternalIds(input);
+                case "showMissingTargets" -> common.showMissingTargets(input);
+                case "backupRulesBeforeSave" -> common.backupRulesBeforeSave(input);
+                case "badgeInModMenu" -> common.badgeInModMenu(input);
                 default -> throw new IllegalArgumentException("Unknown common boolean field " + field);
             }
             common.save();
         }
         @Override
-        public @NotNull Component provideTranslation(@Nullable String fallback) {
+        public @NotNull MutableComponent provideTranslation(@Nullable String fallback) {
             return text.copy();
         }
         @Override
-        public @NotNull Component provideDescription(@Nullable String fallback) {
+        public @NotNull MutableComponent provideDescription(@Nullable String fallback) {
             return description == null ? Component.empty() : description.copy();
         }
     }
     private static boolean getCommon(final String field) {
-        var common = ModSetsCommonConfig.data;
-        if (common == null) return false;
+        var common = ModSetsCommonConfig.data();
         return switch (field) {
-            case "developerMode" -> common.developerMode;
-            case "editMode" -> common.editMode;
-            case "showInternalIds" -> common.showInternalIds;
-            case "showMissingTargets" -> common.showMissingTargets;
-            case "backupRulesBeforeSave" -> common.backupRulesBeforeSave;
-            case "badgeInModMenu" -> common.badgeInModMenu;
+            case "developerMode" -> common.developerMode();
+            case "editMode" -> common.editMode();
+            case "showInternalIds" -> common.showInternalIds();
+            case "showMissingTargets" -> common.showMissingTargets();
+            case "backupRulesBeforeSave" -> common.backupRulesBeforeSave();
+            case "badgeInModMenu" -> common.badgeInModMenu();
             default -> throw new IllegalArgumentException("Unknown common boolean field " + field);
         };
     }
@@ -277,14 +275,14 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
         @Override
         public void setAndUpdate(@NotNull Boolean input) {
             setEnabled(id, input);
-            ModSets.save();
+            ModSetsDisabledMods.save();
         }
         @Override
-        public @NotNull Component provideTranslation(@Nullable String fallback) {
+        public @NotNull MutableComponent provideTranslation(@Nullable String fallback) {
             return text.copy();
         }
         @Override
-        public @NotNull Component provideDescription(@Nullable String fallback) {
+        public @NotNull MutableComponent provideDescription(@Nullable String fallback) {
             return description == null ? Component.empty() : description.copy();
         }
     }
@@ -307,15 +305,15 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
             if (targets.contains(input)) {
                 setEnabled(input, true);
                 targets.stream().filter(target -> !target.equals(input)).forEach(target -> setEnabled(target, false));
-                ModSets.save();
+                ModSetsDisabledMods.save();
             }
         }
         @Override
-        public @NotNull Component provideTranslation(@Nullable String fallback) {
+        public @NotNull MutableComponent provideTranslation(@Nullable String fallback) {
             return text.copy();
         }
         @Override
-        public @NotNull Component provideDescription(@Nullable String fallback) {
+        public @NotNull MutableComponent provideDescription(@Nullable String fallback) {
             return description == null ? Component.empty() : description.copy();
         }
     }

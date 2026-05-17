@@ -1,6 +1,7 @@
 package settingdust.mod_sets.game.data.rule;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
 import settingdust.mod_sets.game.util.ComponentAdapter;
@@ -14,7 +15,7 @@ public record ChoiceRuleEntryDefinition(
 ) implements RuleEntryDefinition {
     private static final Codec<Component> COMPONENT = ComponentAdapter.get().codec();
 
-    public static final Codec<ChoiceRuleEntryDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<ChoiceRuleEntryDefinition> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
         COMPONENT.fieldOf("text").forGetter(ChoiceRuleEntryDefinition::text),
         COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(ChoiceRuleEntryDefinition::description),
         Codec.STRING.listOf().fieldOf("targets").forGetter(ChoiceRuleEntryDefinition::targets)
@@ -22,5 +23,10 @@ public record ChoiceRuleEntryDefinition(
 
     public ChoiceRuleEntryDefinition {
         if (targets.isEmpty()) throw new IllegalArgumentException("Choice rule entry must have at least one target");
+    }
+
+    @Override
+    public MapCodec<ChoiceRuleEntryDefinition> codec() {
+        return CODEC;
     }
 }

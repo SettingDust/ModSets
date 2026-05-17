@@ -1,19 +1,15 @@
 package settingdust.mod_sets.game;
 
-import me.fzzyhmstrs.fzzy_config.api.FileType;
+import me.fzzyhmstrs.fzzy_config.api.ConfigApiJava;
+import me.fzzyhmstrs.fzzy_config.api.RegisterType;
 import me.fzzyhmstrs.fzzy_config.config.Config;
-import net.minecraft.resources.ResourceLocation;
-import settingdust.mod_sets.ModSets;
+import settingdust.mod_sets.util.ServiceLoaderUtil;
 
-public class ModSetsRulesConfig extends Config {
-    public ModSetsRulesEntryCreator rules = new ModSetsRulesEntryCreator();
-
-    public ModSetsRulesConfig() {
-        super((ResourceLocation) ModSets.id("rules"));
-    }
-
-    @Override
-    public FileType fileType() {
-        return FileType.JSON;
-    }
+public interface ModSetsRulesConfig {
+	static ModSetsRulesConfig load() {
+		return (ModSetsRulesConfig) ConfigApiJava.registerAndLoadConfig(
+			() -> (Config) ServiceLoaderUtil.findService(ModSetsRulesConfig.class),
+			RegisterType.CLIENT
+		);
+	}
 }

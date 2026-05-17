@@ -62,6 +62,11 @@ val MultiversionDependencies.fzzyConfig by maven(
 // endregion
 
 repositories {
+    maven("https://maven.terraformersmc.com/") {
+        content {
+            includeGroup("com.terraformersmc")
+        }
+    }
     maven("https://maven.fzzyhmstrs.me/") {
         name = "FzzyMaven"
 

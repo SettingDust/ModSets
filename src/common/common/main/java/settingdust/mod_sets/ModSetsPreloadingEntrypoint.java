@@ -19,7 +19,7 @@ public class ModSetsPreloadingEntrypoint implements PreloadingEntrypoint {
     public ModSetsPreloadingEntrypoint() {
         var oldClassLoader = Thread.currentThread().getContextClassLoader();
         Thread.currentThread().setContextClassLoader(ModSets.class.getClassLoader());
-        ModSets.load();
+        ModSetsDisabledMods.load();
         Thread.currentThread().setContextClassLoader(oldClassLoader);
 
         PreloadingTricksCallbacks.COLLECT_MOD_CANDIDATES.register(manager -> {

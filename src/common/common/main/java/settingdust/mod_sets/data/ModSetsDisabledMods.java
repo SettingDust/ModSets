@@ -1,8 +1,9 @@
 package settingdust.mod_sets.data;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import settingdust.mod_sets.util.LoaderAdapter;
-import settingdust.mod_sets.util.SavingData;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,10 +11,15 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 
-public class ModSetsDisabledMods implements SavingData {
+public final class ModSetsDisabledMods {
+    private static final Gson GSON = new GsonBuilder()
+        .setPrettyPrinting()
+        .create();
     private static final Path configPath = LoaderAdapter.get().getConfigDirectory().resolve("disabled_mods.json");
     private static Set<String> disabledMods = null;
     private static Set<String> disablingMods = null;
+
+    private ModSetsDisabledMods() {}
 
     public static Set<String> disabledMods() {
         return disabledMods;
@@ -23,8 +29,7 @@ public class ModSetsDisabledMods implements SavingData {
         return disablingMods;
     }
 
-    @Override
-    public void load() {
+    public static void load() {
         try {Files.createDirectories(configPath.getParent());} catch (IOException ignored) {}
         try {
             Files.createFile(configPath);
@@ -44,8 +49,7 @@ public class ModSetsDisabledMods implements SavingData {
         save();
     }
 
-    @Override
-    public void save() {
+    public static void save() {
         try (var writer = Files.newBufferedWriter(configPath)) {
             GSON.toJson(disabledMods, writer);
         } catch (IOException e) {

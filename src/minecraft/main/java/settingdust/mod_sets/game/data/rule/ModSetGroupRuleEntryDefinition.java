@@ -1,6 +1,7 @@
 package settingdust.mod_sets.game.data.rule;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
 import settingdust.mod_sets.game.util.ComponentAdapter;
@@ -16,7 +17,7 @@ public record ModSetGroupRuleEntryDefinition(
 ) implements RuleEntryDefinition {
     private static final Codec<Component> COMPONENT = ComponentAdapter.get().codec();
 
-    public static final Codec<ModSetGroupRuleEntryDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final MapCodec<ModSetGroupRuleEntryDefinition> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
         COMPONENT.fieldOf("text").forGetter(ModSetGroupRuleEntryDefinition::text),
         COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(ModSetGroupRuleEntryDefinition::description),
         Codec.STRING.listOf().fieldOf("targets").forGetter(ModSetGroupRuleEntryDefinition::targets),
@@ -26,5 +27,10 @@ public record ModSetGroupRuleEntryDefinition(
 
     public ModSetGroupRuleEntryDefinition {
         if (targets.isEmpty()) throw new IllegalArgumentException("Mod set group rule entry must have at least one target");
+    }
+
+    @Override
+    public MapCodec<ModSetGroupRuleEntryDefinition> codec() {
+        return CODEC;
     }
 }

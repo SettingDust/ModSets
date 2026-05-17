@@ -5,8 +5,6 @@ import com.google.common.collect.Multimap;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import me.fzzyhmstrs.fzzy_config.api.ConfigApiJava;
-import me.fzzyhmstrs.fzzy_config.api.RegisterType;
 import org.apache.commons.io.FilenameUtils;
 import settingdust.mod_sets.ModSets;
 import settingdust.mod_sets.game.data.ModSet;
@@ -14,7 +12,6 @@ import settingdust.mod_sets.game.data.rule.RuleFileMigrator;
 import settingdust.mod_sets.game.data.rule.RuleSetDefinition;
 import settingdust.mod_sets.game.util.ModSetLoadCallback;
 import settingdust.mod_sets.util.LoaderAdapter;
-import settingdust.mod_sets.util.SavingData;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,7 +19,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
-public class ModSetsIngameConfig implements SavingData {
+public final class ModSetsIngameConfig {
     private static final Codec<Map<String, ModSet>> MOD_SETS_CODEC = Codec.unboundedMap(Codec.STRING, ModSet.CODEC);
 
     private static final Path modSetsPath = LoaderAdapter.get().getConfigDirectory().resolve("modsets.json");
@@ -32,6 +29,8 @@ public class ModSetsIngameConfig implements SavingData {
     private static Map<String, ModSet> definedModSets = new HashMap<>();
     private static Map<String, RuleSetDefinition> rules = new HashMap<>();
     private static ModSetsRulesConfig rulesConfig = null;
+
+    private ModSetsIngameConfig() {}
 
     public static Map<String, ModSet> modSets() {
         return modSets;
@@ -53,8 +52,8 @@ public class ModSetsIngameConfig implements SavingData {
         return result;
     }
 
-    @Override
-    public void load() {
+    public static void load() {
+        if (!LoaderAdapter.get().isInGame()) return;
         try {Files.createDirectories(modSetsPath.getParent());} catch (IOException ignored) {}
         try {
             Files.createFile(modSetsPath);
@@ -63,7 +62,8 @@ public class ModSetsIngameConfig implements SavingData {
         try {
             var modSetsJson = JsonParser.parseReader(Files.newBufferedReader(modSetsPath));
             definedModSets = MOD_SETS_CODEC.parse(JsonOps.INSTANCE, modSetsJson)
-                .getOrThrow(message -> new IllegalStateException("Failed to parse mod sets: " + message));
+                .result()
+                .orElseThrow(() -> new IllegalStateException("Failed to parse mod sets"));
         } catch (IOException | IllegalStateException e) {
             ModSets.LOGGER.error("Fail to load mod sets", e);
         }
@@ -86,8 +86,8 @@ public class ModSetsIngameConfig implements SavingData {
                     RuleFileMigrator.migrateIfNeeded(rulePath);
                     var ruleJson = JsonParser.parseReader(Files.newBufferedReader(rulePath));
                     var rule = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleJson)
-                        .getOrThrow(message -> new IllegalStateException(
-                            "Failed to parse rule file " + rulePath.getFileName() + ": " + message));
+                        .result()
+                        .orElseThrow(() -> new IllegalStateException("Failed to parse rule file " + rulePath.getFileName()));
                     rules.put(FilenameUtils.getBaseName(rulePath.getFileName().toString()), rule);
                 } catch (IOException | IllegalStateException e) {
                     ModSets.LOGGER.error("Fail to load rule {}", rulePath.getFileName(), e);
@@ -98,15 +98,8 @@ public class ModSetsIngameConfig implements SavingData {
         }
 
         if (rulesConfig == null) {
-            rulesConfig = ConfigApiJava.registerAndLoadConfig(ModSetsRulesConfig::new, RegisterType.CLIENT);
+            rulesConfig = ModSetsRulesConfig.load();
         }
     }
 
-    @Override
-    public void save() {}
-
-    @Override
-    public boolean shouldLoad() {
-        return LoaderAdapter.get().isInGame();
-    }
 }

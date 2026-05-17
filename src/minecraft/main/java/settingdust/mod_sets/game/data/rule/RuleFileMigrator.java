@@ -25,9 +25,11 @@ public final class RuleFileMigrator {
             }
             var migratedJson = migrateRuleSet(root);
             var migrated = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, migratedJson)
-                .getOrThrow(message -> new IllegalStateException("Invalid migrated rule file: " + message));
+                .result()
+                .orElseThrow(() -> new IllegalStateException("Invalid migrated rule file"));
             var encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, migrated)
-                .getOrThrow(message -> new IllegalStateException("Failed to encode migrated rule file: " + message));
+                .result()
+                .orElseThrow(() -> new IllegalStateException("Failed to encode migrated rule file"));
             Files.writeString(path, GSON.toJson(encoded));
             ModSets.LOGGER.info("Migrated rule file {} to new format", path.getFileName());
         } catch (IOException | IllegalStateException e) {

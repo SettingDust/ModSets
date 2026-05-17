@@ -524,7 +524,7 @@ git commit -m "feat: load new rule definitions"
 - [ ] **Step 1: Replace old controller imports**
 Remove imports for old controller classes and `Rule`. Add imports for:
 ```java
-import settingdust.mod_sets.data.ModSetsCommonConfig;
+import settingdust.mod_sets.game.ModSetsCommonConfig;
 import settingdust.mod_sets.game.data.rule.ChoiceRuleEntryDefinition;
 import settingdust.mod_sets.game.data.rule.GroupRuleEntryDefinition;
 import settingdust.mod_sets.game.data.rule.LabelRuleEntryDefinition;

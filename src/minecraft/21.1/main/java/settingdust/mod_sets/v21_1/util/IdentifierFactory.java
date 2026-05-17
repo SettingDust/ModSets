@@ -1,10 +1,10 @@
 package settingdust.mod_sets.v21_1.util;
 
 import net.minecraft.resources.ResourceLocation;
-import settingdust.mod_sets.util.CommonIdentifier;
+import settingdust.mod_sets.game.util.CommonIdentifier;
 import settingdust.mod_sets.util.MinecraftVersion;
 
-public class IdentifierFactory implements settingdust.mod_sets.util.IdentifierFactory {
+public class IdentifierFactory implements settingdust.mod_sets.game.util.IdentifierFactory {
     public IdentifierFactory() {
         MinecraftVersion.V1211.requireCurrent();
     }
