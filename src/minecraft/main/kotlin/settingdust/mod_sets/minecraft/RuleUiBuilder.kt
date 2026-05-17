@@ -105,9 +105,17 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     }
 }
 class RuleUiScope private constructor(val value: String, val segment: String) {
-    fun child(segment: String): RuleUiScope = RuleUiScope("$value.${sanitize(segment)}", sanitize(segment))
+    private val childSegments = linkedMapOf<String, Int>()
+    fun child(segment: String): RuleUiScope {
+        val uniqueSegment = uniqueSegment(sanitize(segment))
+        return RuleUiScope("$value.$uniqueSegment", uniqueSegment)
+    }
+    private fun uniqueSegment(segment: String): String {
+        val index = childSegments.merge(segment, 1, Int::plus) ?: 1
+        return if (index == 1) segment else "${segment}_$index"
+    }
     companion object {
         fun root(value: String): RuleUiScope = RuleUiScope(value, "")
-        private fun sanitize(value: String) = value.replace(Regex("[^A-Za-z0-9_\\-]"), "_")
+        private fun sanitize(value: String) = value.replace(Regex("[^A-Za-z0-9_\\-]"), "_").ifEmpty { "entry" }
     }
 }

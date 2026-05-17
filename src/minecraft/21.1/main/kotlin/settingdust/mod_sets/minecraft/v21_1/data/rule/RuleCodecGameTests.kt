@@ -6,6 +6,7 @@ import com.mojang.serialization.JsonOps
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
+import settingdust.mod_sets.minecraft.RuleUiScope
 import settingdust.mod_sets.minecraft.data.rule.ChoiceRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
@@ -40,6 +41,19 @@ object RuleCodecGameTests {
         val choice = group.entries.singleOrNull() as? ChoiceRuleEntryDefinition
             ?: throw GameTestAssertException("Legacy cycling controller did not become choice entry")
         if ("addon" !in choice.targets) throw GameTestAssertException("Legacy cycling controller did not preserve targets")
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiScopeSanitizesAndDisambiguatesSiblings(helper: GameTestHelper) {
+        val root = RuleUiScope.root("root")
+        val first = root.child("a:b")
+        val second = root.child("a/b")
+        val third = root.child("")
+        if (first.value != "root.a_b") throw GameTestAssertException("First scope segment was not sanitized")
+        if (second.value != "root.a_b_2") throw GameTestAssertException("Sibling scope collision was not disambiguated")
+        if (third.value != "root.entry") throw GameTestAssertException("Blank scope segment was not stabilized")
         helper.succeed()
     }
 

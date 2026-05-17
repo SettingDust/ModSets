@@ -94,6 +94,6 @@ T20|x|Move rule entry rendering to RuleEntryDefinition factory/registry and remo
 T21|x|Extract RuleUiState and move disabled_mods/common config mutation out of RuleUiBuilder|C7,C18,I14,I16,V1,V5,V27
 T22|x|Replace anonymous renderer map casts with typed renderer registrations colocated with rule entry definitions|I12,I17,V21,V26,V28
 T23|x|Replace common config field-name when chains with metadata-driven common boolean descriptors|I4,I15,V7,V8,V30
-T24|.|Harden RuleUiScope for deterministic sibling collision handling and add GameTest/compile-time validation path where practical|I13,I15,V6,V24,V29
+T24|x|Harden RuleUiScope for deterministic sibling collision handling and add GameTest/compile-time validation path where practical|I13,I15,V6,V24,V29
 §B
 id|date|cause|fix
