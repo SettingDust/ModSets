@@ -597,6 +597,21 @@ cloche {
             }
 
             when {
+                isVersionTarget() && this@all is FabricTarget -> {
+                    modRuntimeOnly(multiversionDependencies.fzzyConfig)
+                    modRuntimeOnly(multiversionDependencies.preloadingTricks) { isTransitive = false }
+                }
+
+                isVersionTarget() && this@all is ForgeLikeTarget -> {
+                    modRuntimeOnly(multiversionDependencies.fzzyConfig)
+                    when {
+                        this@all is NeoforgeTarget && name.contains("26.1") ->
+                            runtimeOnly(multiversionDependencies.preloadingTricks) { isTransitive = false }
+
+                        else -> legacyClasspath(multiversionDependencies.preloadingTricks) { isTransitive = false }
+                    }
+                }
+
                 this@all is FabricTarget && !isVersionTarget() -> {
                     modImplementation(multiversionDependencies.fzzyConfig)
                     implementation(multiversionDependencies.preloadingTricks)
@@ -607,9 +622,6 @@ cloche {
 
                 name.contains(":minecraft") && !name.contains(":common") ->
                     modImplementation(multiversionDependencies.fzzyConfig)
-
-                isVersionTarget() && this@all is ForgeLikeTarget ->
-                    legacyClasspath(multiversionDependencies.preloadingTricks) { isTransitive = false }
             }
         }
     }
