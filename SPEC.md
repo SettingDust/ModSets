@@ -61,7 +61,7 @@ T7|x|Move Minecraft API adapters to minecraft source sets|C4,V10
 T8|x|Remove SavingData and migrate load/save side effects|V9
 T9|x|Add RuleEntryCodecAdapter for DFU dispatch differences|V4,I7
 T10|x|Refactor ModSetsRulesEntryCreator rendering for simpler structure|V6,V7,V8
-T11|.|Add GameTest validation for rule codec roundtrip and legacy controller migration|C15,V2,V3,V4,V19,I8
+T11|x|Add GameTest validation for rule codec roundtrip and legacy controller migration|C15,V2,V3,V4,V19,I8
 T12|x|Update Copier answers/template output to Kotlin language|C9,C10,I9,V14
 T13|x|Resolve Copier-overwritten files by preserving project-specific behavior against HEAD|C9,C11,I11,V13,V15,V16
 T14|x|Keep/migrate minecraft version adapters and config impls so Kotlin source sets compile|C3,C4,C10,I7,I10,I11,V10,V14,V16

@@ -32,7 +32,7 @@ object RuleFileMigrator {
     }
 
     @JvmStatic
-    internal fun migrateRuleSetForTest(oldRoot: JsonObject): JsonObject = migrateRuleSet(oldRoot)
+    fun migrateRuleSetForTest(oldRoot: JsonObject): JsonObject = migrateRuleSet(oldRoot)
 
     private fun containsLegacyController(root: JsonObject): Boolean =
         root.array("rules").any(::containsLegacyControllerInRule) || root.array("entries").any(::containsLegacyControllerInRule)
