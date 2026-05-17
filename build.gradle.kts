@@ -505,32 +505,14 @@ cloche {
 
     fabric("version:fabric:20.1") {
         minecraftVersion = "1.20.1"
-
-        dependencies {
-            modRuntimeOnly(skipIncludeTransformation(project(":"))) {
-                isTransitive = false
-            }
-        }
     }
 
     fabric("version:fabric:21.1") {
         minecraftVersion = "1.21.1"
-
-        dependencies {
-            modRuntimeOnly(skipIncludeTransformation(project(":"))) {
-                isTransitive = false
-            }
-        }
     }
 
     fabric("version:fabric:26.1") {
         minecraftVersion = "26.1.2"
-
-        dependencies {
-            modRuntimeOnly(skipIncludeTransformation(project(":"))) {
-                isTransitive = false
-            }
-        }
     }
 
     // endregion
@@ -545,10 +527,6 @@ cloche {
         }
 
         dependencies {
-            modRuntimeOnly(project(":")) {
-                isTransitive = false
-            }
-
             legacyClasspath(this@forge, project, multiversionDependencies.klf)
         }
     }
@@ -561,10 +539,6 @@ cloche {
         minecraftVersion = "1.21.1"
 
         dependencies {
-            modRuntimeOnly(project(":")) {
-                isTransitive = false
-            }
-
             legacyClasspath(multiversionDependencies.klf.resolve(this@neoforge, project))
         }
     }
@@ -573,10 +547,6 @@ cloche {
         minecraftVersion = "26.1.2"
 
         dependencies {
-            modRuntimeOnly(project(":")) {
-                isTransitive = false
-            }
-
             legacyClasspath(multiversionDependencies.klf.resolve(this@neoforge, project))
         }
     }
@@ -598,11 +568,13 @@ cloche {
 
             when {
                 isVersionTarget() && this@all is FabricTarget -> {
+                    modRuntimeOnly(skipIncludeTransformation(project(":"))) { isTransitive = false }
                     modRuntimeOnly(multiversionDependencies.fzzyConfig)
-                    modRuntimeOnly(multiversionDependencies.preloadingTricks) { isTransitive = false }
+                    modRuntimeOnly(multiversionDependencies.preloadingTricks)
                 }
 
                 isVersionTarget() && this@all is ForgeLikeTarget -> {
+                    modRuntimeOnly(project(":")) { isTransitive = false }
                     modRuntimeOnly(multiversionDependencies.fzzyConfig)
                     when {
                         this@all is NeoforgeTarget && name.contains("26.1") ->
