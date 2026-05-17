@@ -20,12 +20,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     fun commonGroup(scope: RuleUiScope) {
         if (!ModSetsCommonConfig.developerMode) return
         group(scope, Component.literal("Common"), Component.literal("ModSets developer settings"), false)
-        commonBoolean(scope.child("developerMode"), "developerMode", Component.literal("Developer Mode"), Component.literal("Shows ModSets developer settings. If disabled, re-enable it from the common config file."))
-        commonBoolean(scope.child("editMode"), "editMode", Component.literal("Edit Mode"), Component.literal("Shows rule diagnostics and editing affordances in rule groups."))
-        commonBoolean(scope.child("badgeInModMenu"), "badgeInModMenu", Component.literal("Badge in Mod Menu"), Component.literal("Shows mod set badges in Mod Menu when supported."))
-        commonBoolean(scope.child("showInternalIds"), "showInternalIds", Component.literal("Show Internal Ids"), Component.literal("Shows target ids in edit mode."))
-        commonBoolean(scope.child("showMissingTargets"), "showMissingTargets", Component.literal("Show Missing Targets"), Component.literal("Shows missing target diagnostics in edit mode."))
-        commonBoolean(scope.child("backupRulesBeforeSave"), "backupRulesBeforeSave", Component.literal("Backup Rules Before Save"), Component.literal("Creates backups before rule editor saves rule files."))
+        RuleUiState.commonBooleans.forEach { commonBoolean(scope.child(it.key), it) }
     }
     fun ruleSet(scope: RuleUiScope, id: String, text: Component, description: Component?, entries: List<RuleEntryDefinition>) {
         group(scope, text, description, false)
@@ -51,8 +46,8 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     }
     fun group(scope: RuleUiScope, text: Component, description: Component?, collapsed: Boolean) =
         entry(scope, ConfigGroup(scope.segment, collapsed), text, description)
-    private fun commonBoolean(scope: RuleUiScope, field: String, text: Component, description: Component?) =
-        entry(scope, CommonBooleanEntry(field, text, description), text, description)
+    private fun commonBoolean(scope: RuleUiScope, descriptor: RuleUiState.CommonBooleanDescriptor) =
+        entry(scope, CommonBooleanEntry(descriptor), descriptor.text, descriptor.description)
     private fun modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
         modSetToggle(scope, target)
         if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }?.forEach { modSetToggle(scope, it) }
@@ -87,10 +82,10 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
         init { applyText(text, description) }
         override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget = CustomButtonWidget.builder(Component.empty()) {}.width(110).active(false).build()
     }
-    private class CommonBooleanEntry(private val field: String, text: Component, description: Component?) : ValidatedBoolean(RuleUiState.common(field)) {
-        init { applyText(text, description) }
-        override fun get(): Boolean = RuleUiState.common(field)
-        override fun setAndUpdate(input: Boolean) { RuleUiState.common(field, input) }
+    private class CommonBooleanEntry(private val descriptor: RuleUiState.CommonBooleanDescriptor) : ValidatedBoolean(RuleUiState.common(descriptor)) {
+        init { applyText(descriptor.text, descriptor.description) }
+        override fun get(): Boolean = RuleUiState.common(descriptor)
+        override fun setAndUpdate(input: Boolean) { RuleUiState.common(descriptor, input) }
     }
     private class BooleanRuleEntry(private val id: String, text: Component, description: Component?) : ValidatedBoolean(RuleUiState.targetEnabled(id)) {
         init { applyText(text, description) }
