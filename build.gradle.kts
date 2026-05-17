@@ -94,7 +94,6 @@ cloche {
 
         dependencies {
             compileOnly("org.spongepowered:mixin:0.8.7")
-            implementation("settingdust.preloading_tricks:PreloadingTricks:3.6.0")
         }
     }
 
@@ -527,8 +526,6 @@ cloche {
     fabric("version:fabric:20.1") {
         minecraftVersion = "1.20.1"
 
-        runs { client() }
-
         dependencies {
             modRuntimeOnly(skipIncludeTransformation(project(":"))) {
                 isTransitive = false
@@ -539,8 +536,6 @@ cloche {
     fabric("version:fabric:21.1") {
         minecraftVersion = "1.21.1"
 
-        runs { client() }
-
         dependencies {
             modRuntimeOnly(skipIncludeTransformation(project(":"))) {
                 isTransitive = false
@@ -550,8 +545,6 @@ cloche {
 
     fabric("version:fabric:26.1") {
         minecraftVersion = "26.1.2"
-
-        runs { client() }
 
         dependencies {
             modRuntimeOnly(skipIncludeTransformation(project(":"))) {
