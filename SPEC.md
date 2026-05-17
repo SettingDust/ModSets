@@ -61,12 +61,13 @@ T7|x|Move Minecraft API adapters to minecraft source sets|C4,V10
 T8|x|Remove SavingData and migrate load/save side effects|V9
 T9|x|Add RuleEntryCodecAdapter for DFU dispatch differences|V4,I7
 T10|x|Refactor ModSetsRulesEntryCreator rendering for simpler structure|V6,V7,V8
-T11|~|Add GameTest validation for rule codec roundtrip and legacy controller migration|C15,V2,V3,V4,V19,I8
+T11|.|Add GameTest validation for rule codec roundtrip and legacy controller migration|C15,V2,V3,V4,V19,I8
 T12|x|Update Copier answers/template output to Kotlin language|C9,C10,I9,V14
 T13|x|Resolve Copier-overwritten files by preserving project-specific behavior against HEAD|C9,C11,I11,V13,V15,V16
 T14|x|Keep/migrate minecraft version adapters and config impls so Kotlin source sets compile|C3,C4,C10,I7,I10,I11,V10,V14,V16
 T15|x|Verify Copier update with git diff --check and ./gradlew.bat build|C8,V12,V14,V15
 T16|x|Rename game package to minecraft and move minecraft source-set classes under minecraft package tree; update services|C12,C13,I7,I11,V16,V17
 T17|x|Convert minecraft source-set Java to Kotlin except mixins|C10,C14,I7,V14,V18
+T18|.|Research Fzzy Config entry/group APIs and refactor ModSetsRulesEntryCreator to use native Fzzy constructs where available|C3,C6,I5,V6,V7,V8,V11
 §B
 id|date|cause|fix
