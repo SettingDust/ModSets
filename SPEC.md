@@ -91,7 +91,7 @@ T17|x|Convert minecraft source-set Java to Kotlin except mixins|C10,C14,I7,V14,V
 T18|x|Research Fzzy Config dynamic entry/group APIs and choose native path for generated rules screen|C3,C6,C17,I5,I13,V6,V7,V8,V11,V22,V23,V25
 T19|x|Refactor ModSetsCommonConfig to RegistryBlocker-style property interface with delegated companion|C16,I4,I7,V20
 T20|x|Move rule entry rendering to RuleEntryDefinition factory/registry and remove type when dispatch from ModSetsRulesEntryCreator|I5,I6,I12,I13,I14,V6,V7,V8,V21,V22,V24,V25,V26
-T21|.|Extract RuleUiState and move disabled_mods/common config mutation out of RuleUiBuilder|C7,C18,I14,I16,V1,V5,V27
+T21|x|Extract RuleUiState and move disabled_mods/common config mutation out of RuleUiBuilder|C7,C18,I14,I16,V1,V5,V27
 T22|.|Replace anonymous renderer map casts with typed renderer registrations colocated with rule entry definitions|I12,I17,V21,V26,V28
 T23|.|Replace common config field-name when chains with metadata-driven common boolean descriptors|I4,I15,V7,V8,V30
 T24|.|Harden RuleUiScope for deterministic sibling collision handling and add GameTest/compile-time validation path where practical|I13,I15,V6,V24,V29

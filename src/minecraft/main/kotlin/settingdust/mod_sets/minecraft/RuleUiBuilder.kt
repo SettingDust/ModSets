@@ -12,9 +12,7 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedChoice
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedString
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.network.chat.Component
-import settingdust.mod_sets.data.ModSetsDisabledMods
 import settingdust.mod_sets.minecraft.data.rule.RuleEntryDefinition
-import settingdust.mod_sets.minecraft.util.ExtraCollectors
 import java.util.LinkedList
 class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     private val result = mutableListOf<EntryCreator.Creator>()
@@ -89,54 +87,25 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
         init { applyText(text, description) }
         override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget = CustomButtonWidget.builder(Component.empty()) {}.width(110).active(false).build()
     }
-    private class CommonBooleanEntry(private val field: String, text: Component, description: Component?) : ValidatedBoolean(getCommon(field)) {
+    private class CommonBooleanEntry(private val field: String, text: Component, description: Component?) : ValidatedBoolean(RuleUiState.common(field)) {
         init { applyText(text, description) }
-        override fun get(): Boolean = getCommon(field)
-        override fun setAndUpdate(input: Boolean) { setCommon(field, input); ModSetsCommonConfig.save() }
+        override fun get(): Boolean = RuleUiState.common(field)
+        override fun setAndUpdate(input: Boolean) { RuleUiState.common(field, input) }
     }
-    private class BooleanRuleEntry(private val id: String, text: Component, description: Component?) : ValidatedBoolean(isEnabled(id)) {
+    private class BooleanRuleEntry(private val id: String, text: Component, description: Component?) : ValidatedBoolean(RuleUiState.targetEnabled(id)) {
         init { applyText(text, description) }
-        override fun get(): Boolean = isEnabled(id)
-        override fun setAndUpdate(input: Boolean) { setEnabled(id, input); ModSetsDisabledMods.save() }
+        override fun get(): Boolean = RuleUiState.targetEnabled(id)
+        override fun setAndUpdate(input: Boolean) { RuleUiState.targetEnabled(id, input) }
     }
-    private class CyclingRuleEntry(private val targets: List<String>, text: Component, description: Component?) : ValidatedChoice<String>(getSelected(targets), targets, ValidatedString(), { value, _ -> Component.literal(value) }, { _, _ -> Component.empty() }, WidgetType.CYCLING) {
+    private class CyclingRuleEntry(private val targets: List<String>, text: Component, description: Component?) : ValidatedChoice<String>(RuleUiState.selectedTarget(targets), targets, ValidatedString(), { value, _ -> Component.literal(value) }, { _, _ -> Component.empty() }, WidgetType.CYCLING) {
         init { applyText(text, description) }
-        override fun get(): String = getSelected(targets)
-        override fun setAndUpdate(input: String) { if (input in targets) { setEnabled(input, true); targets.filter { it != input }.forEach { setEnabled(it, false) }; ModSetsDisabledMods.save() } }
+        override fun get(): String = RuleUiState.selectedTarget(targets)
+        override fun setAndUpdate(input: String) { RuleUiState.selectedTarget(targets, input) }
     }
     companion object {
-        private fun getCommon(field: String): Boolean = when (field) {
-            "developerMode" -> ModSetsCommonConfig.developerMode
-            "editMode" -> ModSetsCommonConfig.editMode
-            "showInternalIds" -> ModSetsCommonConfig.showInternalIds
-            "showMissingTargets" -> ModSetsCommonConfig.showMissingTargets
-            "backupRulesBeforeSave" -> ModSetsCommonConfig.backupRulesBeforeSave
-            "badgeInModMenu" -> ModSetsCommonConfig.badgeInModMenu
-            else -> throw IllegalArgumentException("Unknown common boolean field $field")
-        }
-        private fun setCommon(field: String, value: Boolean) = when (field) {
-            "developerMode" -> ModSetsCommonConfig.developerMode = value
-            "editMode" -> ModSetsCommonConfig.editMode = value
-            "showInternalIds" -> ModSetsCommonConfig.showInternalIds = value
-            "showMissingTargets" -> ModSetsCommonConfig.showMissingTargets = value
-            "backupRulesBeforeSave" -> ModSetsCommonConfig.backupRulesBeforeSave = value
-            "badgeInModMenu" -> ModSetsCommonConfig.badgeInModMenu = value
-            else -> throw IllegalArgumentException("Unknown common boolean field $field")
-        }
         private fun <T, F : ValidatedField<T>> F.applyText(text: Component, description: Component?): F = apply {
             translationProvider { _, _ -> text.copy() }
             descriptionProvider { _, _ -> description?.copy() ?: Component.empty() }
-        }
-        private fun isEnabled(id: String): Boolean = ModSetsIngameConfig.modSets()[id]?.mods?.any { it !in ModSetsDisabledMods.disabledMods() } ?: false
-        private fun setEnabled(id: String, enabled: Boolean) { ModSetsIngameConfig.modSets()[id]?.mods?.let { if (enabled) ModSetsDisabledMods.disabledMods().removeAll(it) else ModSetsDisabledMods.disabledMods().addAll(it) } }
-        private fun getSelected(targets: List<String>): String {
-            val enabledTargets = targets.filter(::isEnabled)
-            if (enabledTargets.size > 1) enabledTargets.drop(1).forEach { setEnabled(it, false) }
-            val firstNonEmptyTarget = targets.firstOrNull { !ModSetsIngameConfig.modSets()[it]?.mods.isNullOrEmpty() }
-            val enabledTarget = enabledTargets.filter { ModSetsIngameConfig.modSets()[it]?.isDisabled() == false }.stream().collect(ExtraCollectors.singleOrNull())
-            val selected = enabledTarget ?: firstNonEmptyTarget ?: targets.first()
-            setEnabled(selected, true)
-            return selected
         }
     }
 }
