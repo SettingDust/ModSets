@@ -1,6 +1,9 @@
 package settingdust.mod_sets.neoforge.util;
 
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
+
+import java.nio.file.Path;
 
 public class LoaderAdapter implements settingdust.mod_sets.util.LoaderAdapter {
     @Override
@@ -9,8 +12,8 @@ public class LoaderAdapter implements settingdust.mod_sets.util.LoaderAdapter {
     }
 
     @Override
-    public java.nio.file.Path gameDir() {
-        return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get();
+    public Path gameDir() {
+        return FMLPaths.GAMEDIR.get();
     }
 
     @Override

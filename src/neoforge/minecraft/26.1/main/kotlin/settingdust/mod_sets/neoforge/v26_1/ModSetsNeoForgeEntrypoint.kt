@@ -12,9 +12,4 @@ class ModSetsNeoForgeEntrypoint : Entrypoint {
         @Suppress("RedundantRequireNotNullCall")
         requireNotNull(MOD_BUS)
     }
-
-    override fun onConstruct() {
-        ModSetsCommonConfig.load()
-        ModSetsIngameConfig.load()
-    }
 }
