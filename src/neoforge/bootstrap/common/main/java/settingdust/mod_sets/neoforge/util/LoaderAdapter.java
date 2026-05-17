@@ -1,6 +1,5 @@
 package settingdust.mod_sets.neoforge.util;
 
-import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.LoadingModList;
 
 public class LoaderAdapter implements settingdust.mod_sets.util.LoaderAdapter {

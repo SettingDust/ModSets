@@ -1,8 +1,8 @@
 package settingdust.mod_sets.neoforge.v26_1
 
 import dev.nyon.klf.MOD_BUS
-import settingdust.mod_sets.game.ModSetsCommonConfig
-import settingdust.mod_sets.game.ModSetsIngameConfig
+import settingdust.mod_sets.minecraft.ModSetsCommonConfig
+import settingdust.mod_sets.minecraft.ModSetsIngameConfig
 import settingdust.mod_sets.util.Entrypoint
 import settingdust.mod_sets.util.MinecraftVersion
 

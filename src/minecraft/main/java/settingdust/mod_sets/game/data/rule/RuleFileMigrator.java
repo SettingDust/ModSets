@@ -1,4 +1,4 @@
-package settingdust.mod_sets.game.data.rule;
+package settingdust.mod_sets.minecraft.data.rule;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -72,6 +72,9 @@ public final class RuleFileMigrator {
         }
         root.add("entries", entries);
         return root;
+    }
+    static JsonObject migrateRuleSetForTest(final JsonObject oldRoot) {
+        return migrateRuleSet(oldRoot);
     }
     private static JsonObject migrateRule(final JsonObject oldRule) {
         if (!oldRule.has("controller")) return oldRule;

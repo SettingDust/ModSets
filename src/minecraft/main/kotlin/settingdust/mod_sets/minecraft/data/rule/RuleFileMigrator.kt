@@ -1,0 +1,81 @@
+package settingdust.mod_sets.minecraft.data.rule
+
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.mojang.serialization.JsonOps
+import settingdust.mod_sets.ModSets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+
+object RuleFileMigrator {
+    private val gson = GsonBuilder().setPrettyPrinting().create()
+
+    @JvmStatic
+    fun migrateIfNeeded(path: Path) {
+        try {
+            val root = JsonParser.parseString(Files.readString(path)).asJsonObject
+            if (!containsLegacyController(root)) return
+            val backup = path.resolveSibling(path.fileName.toString() + ".bak")
+            if (!Files.exists(backup)) Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES)
+            val migrated = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, migrateRuleSet(root)).result()
+                .orElseThrow { IllegalStateException("Invalid migrated rule file") }
+            val encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, migrated).result()
+                .orElseThrow { IllegalStateException("Failed to encode migrated rule file") }
+            Files.writeString(path, gson.toJson(encoded))
+            ModSets.LOGGER.info("Migrated rule file {} to new format", path.fileName)
+        } catch (e: Exception) {
+            ModSets.LOGGER.error("Failed to migrate rule file {}", path.fileName, e)
+        }
+    }
+
+    @JvmStatic
+    internal fun migrateRuleSetForTest(oldRoot: JsonObject): JsonObject = migrateRuleSet(oldRoot)
+
+    private fun containsLegacyController(root: JsonObject): Boolean =
+        root.array("rules").any(::containsLegacyControllerInRule) || root.array("entries").any(::containsLegacyControllerInRule)
+
+    private fun containsLegacyControllerInRule(rule: JsonObject): Boolean =
+        rule.has("controller") || rule.array("entries").any(::containsLegacyControllerInRule)
+
+    private fun migrateRuleSet(oldRoot: JsonObject): JsonObject = copyDescription(oldRoot).apply {
+        add("entries", JsonArray().also { entries ->
+            val source = if (oldRoot.has("rules")) oldRoot.array("rules") else oldRoot.array("entries")
+            source.forEach { entries.add(migrateRule(it)) }
+        })
+    }
+
+    private fun migrateRule(oldRule: JsonObject): JsonObject {
+        if (!oldRule.has("controller")) return oldRule
+        val result = copyDescription(oldRule)
+        val controller = oldRule.getAsJsonObject("controller")
+        when (val type = controller.get("type").asString) {
+            "label" -> result.addProperty("type", "label")
+            "boolean" -> { result.addProperty("type", "toggle"); result.add("target", controller.get("id")) }
+            "cycling" -> { result.addProperty("type", "choice"); result.add("targets", controller.getAsJsonArray("ids")) }
+            "mods_group" -> {
+                result.addProperty("type", "mod_set_group")
+                result.add("targets", controller.getAsJsonArray("ids"))
+                if (controller.has("collapsed")) result.add("collapsed", controller.get("collapsed"))
+                if (controller.has("show_mods")) result.add("showMods", controller.get("show_mods"))
+            }
+            "rules_group" -> {
+                result.addProperty("type", "group")
+                if (controller.has("collapsed")) result.add("collapsed", controller.get("collapsed"))
+                result.add("entries", JsonArray().also { entries -> controller.array("rules").forEach { entries.add(migrateRule(it)) } })
+            }
+            else -> throw IllegalArgumentException("Unsupported legacy controller type $type")
+        }
+        return result
+    }
+
+    private fun copyDescription(source: JsonObject): JsonObject = JsonObject().apply {
+        if (source.has("text")) add("text", source.get("text"))
+        if (source.has("description")) add("description", source.get("description"))
+    }
+
+    private fun JsonObject.array(name: String): List<JsonObject> =
+        if (has(name) && get(name).isJsonArray) getAsJsonArray(name).map { it.asJsonObject } else emptyList()
+}

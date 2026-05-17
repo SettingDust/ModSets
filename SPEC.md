@@ -13,6 +13,10 @@ C8|Full verification command is ./gradlew.bat build.
 C9|Copier update may overwrite matching local files; preserve local behavior by comparing against HEAD before accepting generated output.
 C10|Project language setting must move to Kotlin so minecraft source sets can compile Kotlin.
 C11|Template-owned files may adopt Copier output; project-specific topology, ids, dependencies, services, and runtime behavior must be merged intentionally.
+C12|Minecraft source-set classes live under settingdust.mod_sets.minecraft package tree to avoid module classloader conflicts.
+C13|Old settingdust.mod_sets.game package is renamed to settingdust.mod_sets.minecraft; other minecraft source-set classes keep relative paths under the minecraft package tree.
+C14|Minecraft source-set code is Kotlin except mixin classes, which may remain Java.
+C15|Rule validation uses Minecraft GameTest, not standalone JVM validation/test source sets.
 §I
 I1|config/modsets/modsets.json: map id -> mod set definition; parsed by ModSet.CODEC.
 I2|config/modsets/rules/*.json: rule set definitions; parsed by RuleSetDefinition.CODEC.
@@ -42,6 +46,9 @@ V13|Before resolving Copier output, conflicts are compared against HEAD so proje
 V14|Minecraft source sets support Kotlin after template update.
 V15|Generated Kotlin loader/bootstrap replacements preserve existing entrypoint registration, ServiceLoader contracts, and explicit config load side effects.
 V16|Every SPI implementation package/class move updates matching META-INF/services provider files; no service file points to a deleted or wrong package class.
+V17|Minecraft source-set packages avoid loader/module conflicts: game package is renamed to minecraft; other minecraft classes are under the same minecraft package tree by relative path.
+V18|No Java files remain under minecraft source sets except mixin classes.
+V19|Rule codec roundtrip and legacy controller migration validation runs as GameTest.
 §T
 id|status|task|cites
 T1|x|Add Fzzy Config dependency per loader/version|C1,C2,I4,I5
@@ -54,10 +61,12 @@ T7|x|Move Minecraft API adapters to minecraft source sets|C4,V10
 T8|x|Remove SavingData and migrate load/save side effects|V9
 T9|x|Add RuleEntryCodecAdapter for DFU dispatch differences|V4,I7
 T10|x|Refactor ModSetsRulesEntryCreator rendering for simpler structure|V6,V7,V8
-T11|.|Add focused tests or sample validation for rule codec roundtrip and migration|V2,V3,V4,I8
+T11|~|Add GameTest validation for rule codec roundtrip and legacy controller migration|C15,V2,V3,V4,V19,I8
 T12|x|Update Copier answers/template output to Kotlin language|C9,C10,I9,V14
 T13|x|Resolve Copier-overwritten files by preserving project-specific behavior against HEAD|C9,C11,I11,V13,V15,V16
 T14|x|Keep/migrate minecraft version adapters and config impls so Kotlin source sets compile|C3,C4,C10,I7,I10,I11,V10,V14,V16
 T15|x|Verify Copier update with git diff --check and ./gradlew.bat build|C8,V12,V14,V15
+T16|x|Rename game package to minecraft and move minecraft source-set classes under minecraft package tree; update services|C12,C13,I7,I11,V16,V17
+T17|x|Convert minecraft source-set Java to Kotlin except mixins|C10,C14,I7,V14,V18
 §B
 id|date|cause|fix

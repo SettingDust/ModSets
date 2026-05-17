@@ -1,0 +1,22 @@
+package settingdust.mod_sets.minecraft.data.rule
+
+import com.google.common.collect.BiMap
+import com.google.common.collect.HashBiMap
+import com.mojang.serialization.Codec
+import com.mojang.serialization.MapCodec
+import settingdust.mod_sets.minecraft.util.RuleEntryCodecAdapter
+
+interface RuleEntryDefinition {
+    fun codec(): MapCodec<out RuleEntryDefinition>
+
+    companion object {
+        @JvmField val CODECS: BiMap<String, MapCodec<out RuleEntryDefinition>> = HashBiMap.create<String, MapCodec<out RuleEntryDefinition>>().apply {
+            put("label", LabelRuleEntryDefinition.CODEC)
+            put("toggle", ToggleRuleEntryDefinition.CODEC)
+            put("choice", ChoiceRuleEntryDefinition.CODEC)
+            put("mod_set_group", ModSetGroupRuleEntryDefinition.CODEC)
+            put("group", GroupRuleEntryDefinition.CODEC)
+        }
+        @JvmField val CODEC: Codec<RuleEntryDefinition> = RuleEntryCodecAdapter.get().codec()
+    }
+}
