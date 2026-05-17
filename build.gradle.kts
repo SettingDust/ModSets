@@ -32,6 +32,8 @@ import net.msrandom.minecraftcodev.includes.IncludesJar
 import net.msrandom.minecraftcodev.runs.MinecraftRunConfiguration
 import org.apache.tools.zip.ZipEntry
 import org.apache.tools.zip.ZipOutputStream
+import org.gradle.api.artifacts.ExternalModuleDependency
+import org.gradle.api.artifacts.dsl.DependencyCollector
 import org.gradle.api.component.AdhocComponentWithVariants
 import org.gradle.jvm.tasks.Jar
 import org.gradle.kotlin.dsl.support.serviceOf
@@ -86,6 +88,8 @@ repositories {
 }
 
 cloche {
+    fun MinecraftTarget.isCommonDependencyTarget(): Boolean = this !is FabricTarget && this !is ForgeLikeTarget
+
     // region Common Targets
 
     val commonMain = common("common:common") {
@@ -157,10 +161,6 @@ cloche {
             }
         }
 
-        dependencies {
-            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
-            implementation(multiversionDependencies.preloadingTricks.resolve(this@fabric, project))
-        }
     }
 
     val fabric211 = fabric("fabric:21.1") {
@@ -177,10 +177,6 @@ cloche {
             }
         }
 
-        dependencies {
-            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
-            implementation(multiversionDependencies.preloadingTricks.resolve(this@fabric, project))
-        }
     }
 
     val fabric261 = fabric("fabric:26.1") {
@@ -197,10 +193,6 @@ cloche {
             }
         }
 
-        dependencies {
-            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@fabric, project))
-            implementation(multiversionDependencies.preloadingTricks.resolve(this@fabric, project))
-        }
     }
 
     // endregion
@@ -212,9 +204,6 @@ cloche {
         minecraftVersion = "1.20.1"
         bootstrapDefaults(project)
 
-        dependencies {
-            implementation(multiversionDependencies.preloadingTricks.resolve(this@forge, project))
-        }
     }
     val forgeMinecraft = forge("forge:minecraft") {
         dependsOn(minecraft201)
@@ -250,7 +239,6 @@ cloche {
             modImplementation(
                 multiversionDependencies.klf.resolve(this@forge, project)
             )
-            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@forge, project))
             implementation(target(forgeBootstrap))
         }
 
@@ -278,9 +266,6 @@ cloche {
         minecraftVersion = "1.21.1"
         bootstrapDefaults(project)
 
-        dependencies {
-            implementation(multiversionDependencies.preloadingTricks.resolve(this@neoforge, project))
-        }
     }
 
     val neoforgeBootstrap261 = neoforge("neoforge:bootstrap:26.1") {
@@ -288,9 +273,6 @@ cloche {
         minecraftVersion = "26.1.2"
         bootstrapDefaults(project)
 
-        dependencies {
-            implementation(multiversionDependencies.preloadingTricks.resolve(this@neoforge, project))
-        }
     }
 
     val neoforgeMinecraftCommon = common("neoforge:minecraft:common") {
@@ -317,7 +299,6 @@ cloche {
             modImplementation(
                 multiversionDependencies.klf.resolve(this@neoforge, project)
             )
-            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@neoforge, project))
             implementation(target(neoforgeBootstrap211))
         }
 
@@ -350,7 +331,6 @@ cloche {
             modImplementation(
                 multiversionDependencies.klf.resolve(this@neoforge, project)
             )
-            modImplementation(multiversionDependencies.fzzyConfig.resolve(this@neoforge, project))
             implementation(target(neoforgeBootstrap261))
         }
 
@@ -569,7 +549,6 @@ cloche {
                 isTransitive = false
             }
 
-            legacyClasspath(multiversionDependencies.preloadingTricks.resolve(this@forge, project).apply { isTransitive = false })
             legacyClasspath(this@forge, project, multiversionDependencies.klf)
         }
     }
@@ -586,7 +565,6 @@ cloche {
                 isTransitive = false
             }
 
-            legacyClasspath(multiversionDependencies.preloadingTricks.resolve(this@neoforge, project).apply { isTransitive = false })
             legacyClasspath(multiversionDependencies.klf.resolve(this@neoforge, project))
         }
     }
@@ -599,7 +577,6 @@ cloche {
                 isTransitive = false
             }
 
-            legacyClasspath(multiversionDependencies.preloadingTricks.resolve(this@neoforge, project).apply { isTransitive = false })
             legacyClasspath(multiversionDependencies.klf.resolve(this@neoforge, project))
         }
     }
@@ -607,6 +584,35 @@ cloche {
     // endregion
 
     // endregion
+
+    targets.all {
+        if (isCommonDependencyTarget()) return@all
+
+        dependencies {
+            operator fun DependencyCollector.invoke(
+                spec: MultiversionDependencySpec,
+                configure: ExternalModuleDependency.() -> Unit = {},
+            ) {
+                add(spec.resolve(this@all, project).apply(configure))
+            }
+
+            when {
+                this@all is FabricTarget && !isVersionTarget() -> {
+                    modImplementation(multiversionDependencies.fzzyConfig)
+                    implementation(multiversionDependencies.preloadingTricks)
+                }
+
+                name.contains(":bootstrap") && !name.contains(":common") ->
+                    implementation(multiversionDependencies.preloadingTricks)
+
+                name.contains(":minecraft") && !name.contains(":common") ->
+                    modImplementation(multiversionDependencies.fzzyConfig)
+
+                isVersionTarget() && this@all is ForgeLikeTarget ->
+                    legacyClasspath(multiversionDependencies.preloadingTricks) { isTransitive = false }
+            }
+        }
+    }
 
     project.configureFinalJar(
         containers = listOf(fabricContainer, forgeContainer, neoforgeContainer),
