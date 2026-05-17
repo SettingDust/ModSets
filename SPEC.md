@@ -53,7 +53,7 @@ T6|x|Split Fzzy Config impls by MC version|C3,I7
 T7|x|Move Minecraft API adapters to minecraft source sets|C4,V10
 T8|x|Remove SavingData and migrate load/save side effects|V9
 T9|x|Add RuleEntryCodecAdapter for DFU dispatch differences|V4,I7
-T10|.|Refactor ModSetsRulesEntryCreator rendering for simpler structure|V6,V7,V8
+T10|x|Refactor ModSetsRulesEntryCreator rendering for simpler structure|V6,V7,V8
 T11|.|Add focused tests or sample validation for rule codec roundtrip and migration|V2,V3,V4,I8
 T12|x|Update Copier answers/template output to Kotlin language|C9,C10,I9,V14
 T13|x|Resolve Copier-overwritten files by preserving project-specific behavior against HEAD|C9,C11,I11,V13,V15,V16

@@ -62,9 +62,7 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
         final Component text,
         final @Nullable Component description
     ) {
-        new CommonBooleanEntry(field, text, description)
-            .createEntry(withText(context, parentScope + "." + field, text, description))
-            .forEach(result::add);
+        addEntry(result, context, parentScope + "." + field, new CommonBooleanEntry(field, text, description), text, description);
     }
     private static void addGroup(
         final List<Creator> result,
@@ -75,9 +73,7 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
         final boolean collapsed
     ) {
         var group = sanitize(scope.substring(scope.lastIndexOf('.') + 1));
-        new ConfigGroup(group, collapsed)
-            .createEntry(withText(context, scope, name, description))
-            .forEach(result::add);
+        addEntry(result, context, scope, new ConfigGroup(group, collapsed), name, description);
     }
     private static void addEntries(
         final List<Creator> result,
@@ -86,43 +82,72 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
         final List<RuleEntryDefinition> entries
     ) {
         for (var index = 0; index < entries.size(); index++) {
-            var entry = entries.get(index);
-            var scope = parentScope + ".entry_" + index;
-            if (entry instanceof LabelRuleEntryDefinition label) {
-                createLabel(label.text(), label.description())
-                    .createEntry(withText(parentContext, scope, label.text(), label.description()))
-                    .forEach(result::add);
-            } else if (entry instanceof ToggleRuleEntryDefinition toggle) {
-                new BooleanRuleEntry(toggle.target(), toggle.text(), toggle.description())
-                    .createEntry(withText(parentContext, scope, toggle.text(), toggle.description()))
-                    .forEach(result::add);
-                addEditTarget(result, parentContext, scope, toggle.target());
-            } else if (entry instanceof ChoiceRuleEntryDefinition choice) {
-                new CyclingRuleEntry(choice.targets(), choice.text(), choice.description())
-                    .createEntry(withText(parentContext, scope, choice.text(), choice.description()))
-                    .forEach(result::add);
-                addEditTargets(result, parentContext, scope, choice.targets());
-            } else if (entry instanceof ModSetGroupRuleEntryDefinition group) {
-                addGroup(result, parentContext, scope, group.text(), group.description(), group.collapsed());
-                for (var target : group.targets()) {
-                    addModSetToggle(result, parentContext, scope, target);
-                    if (group.showMods()) {
-                        var modSet = ModSetsIngameConfig.modSets().get(target);
-                        if (modSet == null) continue;
-                        for (var nestedTarget : modSet.mods()) {
-                            if (nestedTarget.equals(target)) continue;
-                            addModSetToggle(result, parentContext, scope, nestedTarget);
-                        }
-                    }
-                }
-                addEditTargets(result, parentContext, scope, group.targets());
-            } else if (entry instanceof GroupRuleEntryDefinition group) {
-                addGroup(result, parentContext, scope, group.text(), group.description(), group.collapsed());
-                addEntries(result, parentContext, scope, group.entries());
-            } else {
-                ModSets.LOGGER.warn("Unsupported rule entry {}", entry.getClass().getName());
-            }
+            addEntry(result, parentContext, parentScope + ".entry_" + index, entries.get(index));
         }
+    }
+    private static void addEntry(
+        final List<Creator> result,
+        final CreatorContext context,
+        final String scope,
+        final RuleEntryDefinition entry
+    ) {
+        if (entry instanceof LabelRuleEntryDefinition label) {
+            addLabel(result, context, scope, label.text(), label.description());
+        } else if (entry instanceof ToggleRuleEntryDefinition toggle) {
+            addToggle(result, context, scope, toggle);
+        } else if (entry instanceof ChoiceRuleEntryDefinition choice) {
+            addChoice(result, context, scope, choice);
+        } else if (entry instanceof ModSetGroupRuleEntryDefinition group) {
+            addModSetGroup(result, context, scope, group);
+        } else if (entry instanceof GroupRuleEntryDefinition group) {
+            addGroup(result, context, scope, group.text(), group.description(), group.collapsed());
+            addEntries(result, context, scope, group.entries());
+        } else {
+            ModSets.LOGGER.warn("Unsupported rule entry {}", entry.getClass().getName());
+        }
+    }
+    private static void addToggle(
+        final List<Creator> result,
+        final CreatorContext context,
+        final String scope,
+        final ToggleRuleEntryDefinition toggle
+    ) {
+        addEntry(result, context, scope, new BooleanRuleEntry(toggle.target(), toggle.text(), toggle.description()), toggle.text(), toggle.description());
+        addEditTarget(result, context, scope, toggle.target());
+    }
+    private static void addChoice(
+        final List<Creator> result,
+        final CreatorContext context,
+        final String scope,
+        final ChoiceRuleEntryDefinition choice
+    ) {
+        addEntry(result, context, scope, new CyclingRuleEntry(choice.targets(), choice.text(), choice.description()), choice.text(), choice.description());
+        addEditTargets(result, context, scope, choice.targets());
+    }
+    private static void addModSetGroup(
+        final List<Creator> result,
+        final CreatorContext context,
+        final String scope,
+        final ModSetGroupRuleEntryDefinition group
+    ) {
+        addGroup(result, context, scope, group.text(), group.description(), group.collapsed());
+        group.targets().forEach(target -> addModSetGroupTarget(result, context, scope, target, group.showMods()));
+        addEditTargets(result, context, scope, group.targets());
+    }
+    private static void addModSetGroupTarget(
+        final List<Creator> result,
+        final CreatorContext context,
+        final String scope,
+        final String target,
+        final boolean showMods
+    ) {
+        addModSetToggle(result, context, scope, target);
+        if (!showMods) return;
+        var modSet = ModSetsIngameConfig.modSets().get(target);
+        if (modSet == null) return;
+        modSet.mods().stream()
+            .filter(nestedTarget -> !nestedTarget.equals(target))
+            .forEach(nestedTarget -> addModSetToggle(result, context, scope, nestedTarget));
     }
     private static void addModSetToggle(
         final List<Creator> result,
@@ -132,27 +157,38 @@ public class ModSetsRulesEntryCreator implements EntryCreator, EntryTransient {
     ) {
         var modSet = ModSetsIngameConfig.modSets().get(target);
         if (modSet == null) return;
-        new BooleanRuleEntry(target, modSet.text(), modSet.description())
-            .createEntry(withText(context, scope + "." + sanitize(target), modSet.text(), modSet.description()))
-            .forEach(result::add);
+        addEntry(result, context, scope + "." + sanitize(target), new BooleanRuleEntry(target, modSet.text(), modSet.description()), modSet.text(), modSet.description());
     }
     private static void addEditTarget(final List<Creator> result, final CreatorContext context, final String scope, final String target) {
         if (!isEditMode() || !ModSetsCommonConfig.data().showInternalIds()) return;
-        createLabel(Component.literal("Target: " + target), missingTargetDescription(target))
-            .createEntry(withText(context, scope + ".target", Component.literal("Target: " + target), missingTargetDescription(target)))
-            .forEach(result::add);
+        addLabel(result, context, scope + ".target", Component.literal("Target: " + target), missingTargetDescription(target));
     }
     private static void addEditTargets(final List<Creator> result, final CreatorContext context, final String scope, final List<String> targets) {
         if (!isEditMode() || !ModSetsCommonConfig.data().showInternalIds()) return;
-        createLabel(Component.literal("Targets: " + String.join(", ", targets)), Component.empty())
-            .createEntry(withText(context, scope + ".targets", Component.literal("Targets: " + String.join(", ", targets)), Component.empty()))
-            .forEach(result::add);
+        addLabel(result, context, scope + ".targets", Component.literal("Targets: " + String.join(", ", targets)), Component.empty());
         if (ModSetsCommonConfig.data().showMissingTargets()) {
             targets.stream().filter(target -> !ModSetsIngameConfig.modSets().containsKey(target)).forEach(target ->
-                createLabel(Component.literal("Missing target: " + target), Component.literal("No mod set with this id is loaded."))
-                    .createEntry(withText(context, scope + ".missing." + sanitize(target), Component.literal("Missing target: " + target), Component.literal("No mod set with this id is loaded.")))
-                    .forEach(result::add));
+                addLabel(result, context, scope + ".missing." + sanitize(target), Component.literal("Missing target: " + target), Component.literal("No mod set with this id is loaded.")));
         }
+    }
+    private static void addLabel(
+        final List<Creator> result,
+        final CreatorContext context,
+        final String scope,
+        final Component text,
+        final @Nullable Component description
+    ) {
+        addEntry(result, context, scope, createLabel(text, description), text, description);
+    }
+    private static void addEntry(
+        final List<Creator> result,
+        final CreatorContext context,
+        final String scope,
+        final EntryCreator entry,
+        final Component text,
+        final @Nullable Component description
+    ) {
+        entry.createEntry(withText(context, scope, text, description)).forEach(result::add);
     }
     private static @Nullable Component missingTargetDescription(final String target) {
         if (ModSetsCommonConfig.data().showMissingTargets() && !ModSetsIngameConfig.modSets().containsKey(target)) {
