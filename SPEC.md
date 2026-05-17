@@ -82,6 +82,6 @@ T16|x|Rename game package to minecraft and move minecraft source-set classes und
 T17|x|Convert minecraft source-set Java to Kotlin except mixins|C10,C14,I7,V14,V18
 T18|x|Research Fzzy Config dynamic entry/group APIs and choose native path for generated rules screen|C3,C6,C17,I5,I13,V6,V7,V8,V11,V22,V23,V25
 T19|x|Refactor ModSetsCommonConfig to RegistryBlocker-style property interface with delegated companion|C16,I4,I7,V20
-T20|.|Move rule entry rendering to RuleEntryDefinition factory/registry and remove type when dispatch from ModSetsRulesEntryCreator|I5,I6,I12,I13,I14,V6,V7,V8,V21,V22,V24,V25,V26
+T20|x|Move rule entry rendering to RuleEntryDefinition factory/registry and remove type when dispatch from ModSetsRulesEntryCreator|I5,I6,I12,I13,I14,V6,V7,V8,V21,V22,V24,V25,V26
 §B
 id|date|cause|fix
