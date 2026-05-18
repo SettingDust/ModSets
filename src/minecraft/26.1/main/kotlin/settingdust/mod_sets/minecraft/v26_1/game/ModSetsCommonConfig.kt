@@ -17,6 +17,5 @@ class ModSetsCommonConfig : Config(Identifier.fromNamespaceAndPath(ModSets.ID, "
     override var editMode = true
     override var showInternalIds = true
     override var showMissingTargets = true
-    override var backupRulesBeforeSave = true
     override fun fileType(): FileType = FileType.JSON
 }

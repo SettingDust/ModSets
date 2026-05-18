@@ -10,6 +10,7 @@ import settingdust.mod_sets.minecraft.util.getOrThrow
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import kotlin.io.path.reader
 
 object RuleFileMigrator {
     private val gson = GsonBuilder().setPrettyPrinting().create()
@@ -17,7 +18,7 @@ object RuleFileMigrator {
     @JvmStatic
     fun migrateIfNeeded(path: Path) {
         try {
-            val root = JsonParser.parseString(Files.readString(path)).asJsonObject
+            val root = JsonParser.parseReader(path.reader()).asJsonObject
             if (!containsLegacyController(root)) return
             val backup = path.resolveSibling(path.fileName.toString() + ".bak")
             if (!Files.exists(backup)) Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES)
@@ -36,11 +37,14 @@ object RuleFileMigrator {
     fun migrateRuleSetForTest(oldRoot: JsonObject): JsonObject = migrateRuleSet(oldRoot)
 
     private fun containsLegacyController(root: JsonObject): Boolean =
-        root.array("rules").any(::containsLegacyControllerInRule) || root.array("entries").any(::containsLegacyControllerInRule)
+        root.array("rules").any(::containsLegacyControllerInRule) || root.array("entries").any(::containsLegacyControllerInRule) || root.array("entries").any(::containsLegacyGroupType)
 
     private fun containsLegacyControllerInRule(rule: JsonObject): Boolean =
         rule.has("controller") || rule.array("entries").any(::containsLegacyControllerInRule) ||
             rule.obj("controller")?.array("rules")?.any(::containsLegacyControllerInRule) == true
+
+    private fun containsLegacyGroupType(rule: JsonObject): Boolean =
+        rule.get("type")?.asString == "group" || rule.array("entries").any(::containsLegacyGroupType)
 
     private fun migrateRuleSet(oldRoot: JsonObject): JsonObject = copyDescription(oldRoot).apply {
         add("entries", JsonArray().also { entries ->
@@ -64,7 +68,7 @@ object RuleFileMigrator {
                 if (controller.has("show_mods")) result.add("showMods", controller.get("show_mods"))
             }
             "rules_group" -> {
-                result.addProperty("type", "group")
+                result.addProperty("type", "config_group")
                 if (controller.has("collapsed")) result.add("collapsed", controller.get("collapsed"))
                 result.add("entries", JsonArray().also { entries -> controller.array("rules").forEach { entries.add(migrateRule(it)) } })
             }
@@ -79,7 +83,7 @@ object RuleFileMigrator {
     }
 
     private fun copyEntry(source: JsonObject): JsonObject = copyDescription(source).apply {
-        if (source.has("type")) add("type", source.get("type"))
+        if (source.has("type")) addProperty("type", if (source.get("type").asString == "group") "config_group" else source.get("type").asString)
         if (source.has("target")) add("target", source.get("target"))
         if (source.has("targets")) add("targets", source.get("targets"))
         if (source.has("collapsed")) add("collapsed", source.get("collapsed"))

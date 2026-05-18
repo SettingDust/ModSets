@@ -12,7 +12,7 @@ object ModSetsFabric {
     }
 
     fun init() {
-        requireNotNull(ModSetsCommonConfig)
+        ModSetsCommonConfig.register()
         Entrypoint.init()
     }
 

@@ -19,7 +19,7 @@ interface RuleEntryDefinition {
                 put("toggle", ToggleRuleEntryDefinition.CODEC)
                 put("choice", ChoiceRuleEntryDefinition.CODEC)
                 put("mod_set_group", ModSetGroupRuleEntryDefinition.CODEC)
-                put("group", GroupRuleEntryDefinition.CODEC)
+                put("config_group", GroupRuleEntryDefinition.CODEC)
             }
         val CODEC: Codec<RuleEntryDefinition> = RuleEntryCodecAdapter.codec
     }

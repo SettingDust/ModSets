@@ -6,6 +6,7 @@ import com.mojang.serialization.JsonOps
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
+import settingdust.mod_sets.minecraft.ModSetsRulesConfig
 import settingdust.mod_sets.minecraft.RuleUiScope
 import settingdust.mod_sets.minecraft.data.rule.ChoiceRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
@@ -71,6 +72,14 @@ object RuleCodecGameTests {
         helper.succeed()
     }
 
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleConfigPathIsDeterministicAndSafe(helper: GameTestHelper) {
+        if (ModSetsRulesConfig.configPath("Client/Perf") != "rules/client/perf") throw GameTestAssertException("Rule config path should preserve safe path segments")
+        if (ModSetsRulesConfig.configPath("Fancy Rule:Pack") != "rules/fancy_rule_pack") throw GameTestAssertException("Rule config path should sanitize unsafe path characters")
+        helper.succeed()
+    }
+
     private fun ruleSetJson() = JsonObject().apply {
         addProperty("text", "Rules")
         add("entries", JsonArray().apply {
@@ -111,7 +120,7 @@ object RuleCodecGameTests {
     private fun toggle(text: String, target: String) = JsonObject().apply { addProperty("type", "toggle"); addProperty("text", text); addProperty("target", target) }
     private fun choice(text: String, vararg targets: String) = JsonObject().apply { addProperty("type", "choice"); addProperty("text", text); add("targets", JsonArray().apply { targets.forEach(::add) }) }
     private fun modSetGroup(text: String, vararg targets: String) = JsonObject().apply { addProperty("type", "mod_set_group"); addProperty("text", text); add("targets", JsonArray().apply { targets.forEach(::add) }) }
-    private fun group(text: String, vararg nestedEntries: JsonObject) = JsonObject().apply { addProperty("type", "group"); addProperty("text", text); add("entries", JsonArray().apply { nestedEntries.forEach(::add) }) }
+    private fun group(text: String, vararg nestedEntries: JsonObject) = JsonObject().apply { addProperty("type", "config_group"); addProperty("text", text); add("entries", JsonArray().apply { nestedEntries.forEach(::add) }) }
     private fun legacyBoolean(text: String, target: String) = JsonObject().apply { addProperty("text", text); add("controller", JsonObject().apply { addProperty("type", "boolean"); addProperty("id", target) }) }
     private fun legacyCycling(text: String, vararg targets: String) = JsonObject().apply {
         addProperty("text", text)

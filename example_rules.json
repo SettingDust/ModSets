@@ -39,7 +39,7 @@
       ]
     },
     {
-      "type": "group",
+      "type": "config_group",
       "text": "The nested group",
       "description": "Text Text",
       "collapsed": true,

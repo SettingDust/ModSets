@@ -69,7 +69,7 @@
           "$ref": "#/$defs/modSetGroup"
         },
         {
-          "$ref": "#/$defs/group"
+          "$ref": "#/$defs/configGroup"
         }
       ]
     },
@@ -194,7 +194,7 @@
         }
       ]
     },
-    "group": {
+    "configGroup": {
       "allOf": [
         {
           "$ref": "#/$defs/described"
@@ -208,7 +208,7 @@
           "additionalProperties": false,
           "properties": {
             "type": {
-              "const": "group"
+              "const": "config_group"
             },
             "text": {
               "$ref": "#/$defs/text"

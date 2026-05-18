@@ -22,7 +22,7 @@ object ModSetsIngameConfig {
     private val modSetsByMod = HashMultimap.create<String, ModSet>()
     private val definedModSets = HashMap<String, ModSet>()
     private val rules = HashMap<String, RuleSetDefinition>()
-    private var rulesConfig: ModSetsRulesConfig? = null
+    private var rulesConfigs: List<ModSetsRulesConfig>? = null
 
     @JvmStatic fun modSets(): Map<String, ModSet> = modSets
     @JvmStatic fun rules(): Map<String, RuleSetDefinition> = rules
@@ -62,6 +62,6 @@ object ModSetsIngameConfig {
                 }
             }
         }.onFailure { ModSets.LOGGER.error("Fail to load rules", it) }
-        if (rulesConfig == null) rulesConfig = ModSetsRulesConfig.load()
+        if (rulesConfigs == null) rulesConfigs = ModSetsRulesConfig.load(rules.keys)
     }
 }

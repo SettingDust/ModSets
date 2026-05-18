@@ -11,10 +11,25 @@ interface ModSetsCommonConfig {
     var editMode: Boolean
     var showInternalIds: Boolean
     var showMissingTargets: Boolean
-    var backupRulesBeforeSave: Boolean
     fun save()
 
-    companion object : ModSetsCommonConfig by ConfigApiJava.registerAndLoadConfig(
-        { ServiceLoaderUtil.findService(ModSetsCommonConfig::class.java) as Config }
-    ) as ModSetsCommonConfig
+    companion object {
+        private var INSTANCE: ModSetsCommonConfig? = null
+
+        val instance: ModSetsCommonConfig get() = INSTANCE
+            ?: (ConfigApiJava.readOrCreateAndValidate(::create) as ModSetsCommonConfig).also { INSTANCE = it }
+
+        fun register() {
+            INSTANCE = ConfigApiJava.registerAndLoadConfig(
+                ::create,
+                RegisterType.CLIENT,
+            ) as ModSetsCommonConfig
+        }
+
+        fun refresh() {
+            INSTANCE = ConfigApiJava.readOrCreateAndValidate(::create) as ModSetsCommonConfig
+        }
+
+        private fun create() = ServiceLoaderUtil.findService(ModSetsCommonConfig::class.java) as Config
+    }
 }

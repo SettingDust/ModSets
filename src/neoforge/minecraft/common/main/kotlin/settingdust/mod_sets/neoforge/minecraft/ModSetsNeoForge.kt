@@ -15,7 +15,7 @@ object ModSetsNeoForge {
         requireNotNull(ModSets.ID)
         Entrypoint.construct()
 
-        requireNotNull(ModSetsCommonConfig)
+        ModSetsCommonConfig.register()
         ModSetsIngameConfig.load()
 
         MOD_BUS.apply {

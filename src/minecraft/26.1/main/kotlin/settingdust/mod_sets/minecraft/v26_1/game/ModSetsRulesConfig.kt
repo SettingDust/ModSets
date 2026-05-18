@@ -8,11 +8,14 @@ import settingdust.mod_sets.minecraft.ModSetsRulesConfig as CommonModSetsRulesCo
 import settingdust.mod_sets.minecraft.ModSetsRulesEntryCreator
 import settingdust.mod_sets.util.MinecraftVersion
 
-class ModSetsRulesConfig : Config(Identifier.fromNamespaceAndPath(ModSets.ID, "rules")), CommonModSetsRulesConfig {
+class ModSetsRulesConfig @JvmOverloads constructor(private val ruleId: String = "") :
+    Config(Identifier.fromNamespaceAndPath(ModSets.ID, CommonModSetsRulesConfig.configPath(ruleId.ifEmpty { "rules" }))),
+    CommonModSetsRulesConfig {
     init {
         MinecraftVersion.V261.requireCurrent()
     }
 
-    var rules = ModSetsRulesEntryCreator()
+    var rule = ModSetsRulesEntryCreator(ruleId)
     override fun fileType(): FileType = FileType.JSON
+    override fun create(ruleId: String): CommonModSetsRulesConfig = ModSetsRulesConfig(ruleId)
 }
