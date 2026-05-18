@@ -6,9 +6,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.network.chat.Component
 import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
+import settingdust.mod_sets.minecraft.util.CodecAdapter
 import settingdust.mod_sets.minecraft.util.ComponentAdapter
 
 private val COMPONENT: Codec<Component> = ComponentAdapter.get().codec()
+private val RULE_ENTRY_CODEC: Codec<RuleEntryDefinition> = CodecAdapter.get().lazyInitialized { RuleEntryDefinition.CODEC }
 
 data class LabelRuleEntryDefinition(val text: Component, val description: Component) : RuleEntryDefinition {
     override fun codec(): MapCodec<LabelRuleEntryDefinition> = CODEC
@@ -91,7 +93,7 @@ data class GroupRuleEntryDefinition(
             instance.group(
                 COMPONENT.fieldOf("text").forGetter(GroupRuleEntryDefinition::text),
                 COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(GroupRuleEntryDefinition::description),
-                RuleEntryDefinition.CODEC.listOf().fieldOf("entries").forGetter(GroupRuleEntryDefinition::entries),
+                RULE_ENTRY_CODEC.listOf().fieldOf("entries").forGetter(GroupRuleEntryDefinition::entries),
                 Codec.BOOL.optionalFieldOf("collapsed", true).forGetter(GroupRuleEntryDefinition::collapsed),
             ).apply(instance, ::GroupRuleEntryDefinition)
         }

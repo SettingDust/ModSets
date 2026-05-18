@@ -48,6 +48,15 @@ object RuleCodecGameTests {
 
     @GameTest(template = "empty")
     @JvmStatic
+    fun legacyMigrationInitializesRecursiveCodecs(helper: GameTestHelper) {
+        val migrated = RuleFileMigrator.migrateRuleSetForTest(legacyRuleSetJson())
+        RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, migrated)
+            .getOrThrow { GameTestAssertException("Migrated legacy rule set should parse after fresh codec initialization") }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
     fun partiallyMigratedEntriesStillMigrateNestedControllers(helper: GameTestHelper) {
         val parsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, RuleFileMigrator.migrateRuleSetForTest(partiallyMigratedRuleSetJson()))
             .getOrThrow { GameTestAssertException("Partially migrated rule set is invalid") }

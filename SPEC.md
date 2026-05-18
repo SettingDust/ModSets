@@ -49,6 +49,7 @@ I16|RuleUiState owns get/set/save for target enabled state and common config boo
 I17|RuleEntryDefinition renderer registry stores typed renderer objects near rule entry types, not anonymous casts in central map.
 I18|Gradle dependency wiring: main loader targets use modImplementation/implementation as needed; version targets use their runtime configs such as legacyClasspath/modRuntimeOnly.
 I19|ServiceLoader adapter DataResultAdapter exposes DataResult getOrThrow behavior for minecraft source-set code.
+I19a|ServiceLoader adapter CodecAdapter exposes DFU Codec helpers that differ by minecraft version.
 I20|PreloadingTricks COLLECT_MOD_CANDIDATES scans non-hidden mods/* subdirectories and adds contained jars as candidates.
 I21|PreloadingTricks SETUP_MODS removes ids from ModSetsDisabledMods.disabledMods().
 I22|ModSetLoadCallback.EVENT lets loader/version code add discovered mod sets before modSetsByMod index rebuild.
@@ -103,6 +104,7 @@ V44|Per-rule Config generation must not create runtime subclasses or reflected f
 V45|Common config is not duplicated inside generated rule Configs; it appears only as its own Fzzy Common config.
 V46|Rule JSON nesting maps to Fzzy semantics intentionally: Config root per rule, ConfigGroup for inline collapsible groups, ConfigSection only if a stable reflected section API is introduced.
 V47|ModSetsCommonConfig companion uses a refreshable INSTANCE loaded by Fzzy Config; module init loads once, rule UI refreshes INSTANCE before checking developer/common flags, and call sites use ModSetsCommonConfig.instance.
+V48|Recursive rule entry codecs use CodecAdapter lazy self-reference so legacy rule migration can initialize from a fresh classloader, using native Codec.lazyInitialized where available.
 §T
 id|status|task|cites
 T1|x|Add Fzzy Config dependency per loader/version|C1,C2,I4,I5
@@ -139,8 +141,11 @@ T31|x|Remove backupRulesBeforeSave and gate Common config GUI registration by pe
 T32|x|Replace ModSetsCommonConfig fixed global delegate with refreshable INSTANCE reloaded when rule UI opens|I4,V20,V30,V45,V47
 T33|x|Stop ModSetsCommonConfig companion from implementing the config interface and switch call sites to instance access|I4,V20,V47
 T34|x|Remove Common config pseudo-entry dynamic UI from RuleUiBuilder and RuleUiState|I4,V30,V45,V47
+T35|x|Fix recursive rule entry codec initialization so legacy rule files migrate on load|I2,I8,V37,V48
+T36|x|Add CodecAdapter SPI for version-specific lazy codec initialization|I19a,V48
 §B
 id|date|cause|fix
 B1|2026-05-18|ModSet.CODEC required text and unbounded map value parsing lacked key default|V35
 B2|2026-05-18|Rules loader used LoaderAdapter mod id config path while documented rule files live under config/modsets|V36
 B3|2026-05-18|Legacy migration returned existing new entries unchanged, leaving nested old controllers invalid after partial migration|V37
+B4|2026-05-19|GroupRuleEntryDefinition.CODEC eagerly referenced RuleEntryDefinition.CODEC during companion initialization, so fresh legacy migration crashed before writing migrated files|V48
