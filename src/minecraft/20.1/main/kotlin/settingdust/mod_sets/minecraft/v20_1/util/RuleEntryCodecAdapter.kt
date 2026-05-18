@@ -10,7 +10,7 @@ class RuleEntryCodecAdapter : RuleEntryCodecAdapter {
         MinecraftVersion.V1201.requireCurrent()
     }
 
-    override fun codec(): Codec<RuleEntryDefinition> = Codec.STRING.dispatch(
+    override val codec: Codec<RuleEntryDefinition> = Codec.STRING.dispatch(
         "type",
         { RuleEntryDefinition.CODECS.inverse()[it.codec()] },
         { RuleEntryDefinition.CODECS[it]!!.codec() })

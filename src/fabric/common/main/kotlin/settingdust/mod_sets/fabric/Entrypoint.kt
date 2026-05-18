@@ -12,11 +12,11 @@ object ModSetsFabric {
     }
 
     fun init() {
+        requireNotNull(ModSetsCommonConfig)
         Entrypoint.init()
     }
 
     fun clientInit() {
-        ModSetsCommonConfig.load()
         ModSetsIngameConfig.load()
         Entrypoint.clientInit()
     }

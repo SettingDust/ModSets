@@ -6,6 +6,10 @@ import net.fabricmc.loader.api.FabricLoader
 import settingdust.mod_sets.util.LoaderAdapter
 
 class LoaderAdapter : LoaderAdapter {
+    init {
+        requireNotNull(FabricLoader::class)
+    }
+
     override fun isClient() = FabricLoader.getInstance().environmentType === EnvType.CLIENT
 
     override fun gameDir(): Path = FabricLoader.getInstance().gameDir

@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import settingdust.mod_sets.ModSets
+import settingdust.mod_sets.minecraft.util.getOrThrow
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -20,10 +21,10 @@ object RuleFileMigrator {
             if (!containsLegacyController(root)) return
             val backup = path.resolveSibling(path.fileName.toString() + ".bak")
             if (!Files.exists(backup)) Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES)
-            val migrated = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, migrateRuleSet(root)).result()
-                .orElseThrow { IllegalStateException("Invalid migrated rule file") }
-            val encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, migrated).result()
-                .orElseThrow { IllegalStateException("Failed to encode migrated rule file") }
+            val migrated = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, migrateRuleSet(root))
+                .getOrThrow { IllegalStateException("Invalid migrated rule file") }
+            val encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, migrated)
+                .getOrThrow { IllegalStateException("Failed to encode migrated rule file") }
             Files.writeString(path, gson.toJson(encoded))
             ModSets.LOGGER.info("Migrated rule file {} to new format", path.fileName)
         } catch (e: Exception) {

@@ -13,13 +13,14 @@ interface RuleEntryDefinition {
     fun render(builder: RuleUiBuilder, scope: RuleUiScope)
 
     companion object {
-        @JvmField val CODECS: BiMap<String, MapCodec<out RuleEntryDefinition>> = HashBiMap.create<String, MapCodec<out RuleEntryDefinition>>().apply {
-            put("label", LabelRuleEntryDefinition.CODEC)
-            put("toggle", ToggleRuleEntryDefinition.CODEC)
-            put("choice", ChoiceRuleEntryDefinition.CODEC)
-            put("mod_set_group", ModSetGroupRuleEntryDefinition.CODEC)
-            put("group", GroupRuleEntryDefinition.CODEC)
-        }
-        @JvmField val CODEC: Codec<RuleEntryDefinition> = RuleEntryCodecAdapter.get().codec()
+        val CODECS: BiMap<String, MapCodec<out RuleEntryDefinition>> =
+            HashBiMap.create<String, MapCodec<out RuleEntryDefinition>>().apply {
+                put("label", LabelRuleEntryDefinition.CODEC)
+                put("toggle", ToggleRuleEntryDefinition.CODEC)
+                put("choice", ChoiceRuleEntryDefinition.CODEC)
+                put("mod_set_group", ModSetGroupRuleEntryDefinition.CODEC)
+                put("group", GroupRuleEntryDefinition.CODEC)
+            }
+        val CODEC: Codec<RuleEntryDefinition> = RuleEntryCodecAdapter.codec
     }
 }

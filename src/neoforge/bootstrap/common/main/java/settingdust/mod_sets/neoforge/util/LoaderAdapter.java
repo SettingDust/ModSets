@@ -1,11 +1,17 @@
 package settingdust.mod_sets.neoforge.util;
 
+import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
 
 import java.nio.file.Path;
+import java.util.Objects;
 
 public class LoaderAdapter implements settingdust.mod_sets.util.LoaderAdapter {
+    public LoaderAdapter() {
+        Objects.requireNonNull(FMLLoader.class);
+    }
+
     @Override
     public boolean isClient() {
         return NeoForgeAdapter.get().getDist().isClient();

@@ -5,8 +5,13 @@ import com.mojang.serialization.Dynamic
 import com.mojang.serialization.JsonOps
 import net.minecraft.network.chat.Component
 import settingdust.mod_sets.minecraft.util.ComponentAdapter
+import settingdust.mod_sets.util.MinecraftVersion
 
 class ComponentAdapter : ComponentAdapter {
+    init {
+        MinecraftVersion.V1201.requireCurrent()
+    }
+
     override fun codec(): Codec<Component> = CODEC
 
     companion object {

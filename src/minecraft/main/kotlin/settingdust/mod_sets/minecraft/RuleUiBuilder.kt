@@ -1,4 +1,5 @@
 package settingdust.mod_sets.minecraft
+
 import me.fzzyhmstrs.fzzy_config.config.ConfigGroup
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
 import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
@@ -13,7 +14,8 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedString
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.network.chat.Component
 import settingdust.mod_sets.minecraft.data.rule.RuleEntryDefinition
-import java.util.LinkedList
+import java.util.*
+
 class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     private val result = mutableListOf<EntryCreator.Creator>()
     fun build(): List<EntryCreator.Creator> = result
@@ -22,52 +24,100 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
         group(scope, Component.literal("Common"), Component.literal("ModSets developer settings"), false)
         RuleUiState.commonBooleans.forEach { commonBoolean(scope.child(it.key), it) }
     }
-    fun ruleSet(scope: RuleUiScope, id: String, text: Component, description: Component?, entries: List<RuleEntryDefinition>) {
+
+    fun ruleSet(
+        scope: RuleUiScope,
+        id: String,
+        text: Component,
+        description: Component?,
+        entries: List<RuleEntryDefinition>
+    ) {
         group(scope, text, description, false)
-        if (isEditMode()) label(scope.child("file"), Component.literal("Rule file: $id.json"), Component.literal("This group is generated from a rule definition file."))
+        if (isEditMode()) label(
+            scope.child("file"),
+            Component.literal("Rule file: $id.json"),
+            Component.literal("This group is generated from a rule definition file.")
+        )
         entries(scope, entries)
     }
+
     fun entries(parentScope: RuleUiScope, entries: List<RuleEntryDefinition>) =
         entries.forEachIndexed { index, entry -> entry.render(this, parentScope.child("entry_$index")) }
+
     fun label(scope: RuleUiScope, text: Component, description: Component?) =
         entry(scope, LabelRuleEntry(text, description), text, description)
+
     fun toggle(scope: RuleUiScope, target: String, text: Component, description: Component?) {
         entry(scope, BooleanRuleEntry(target, text, description), text, description)
         editTarget(scope, target)
     }
+
     fun choice(scope: RuleUiScope, targets: List<String>, text: Component, description: Component?) {
         entry(scope, CyclingRuleEntry(targets, text, description), text, description)
         editTargets(scope, targets)
     }
-    fun modSetGroup(scope: RuleUiScope, text: Component, description: Component?, targets: List<String>, collapsed: Boolean, showMods: Boolean) {
+
+    fun modSetGroup(
+        scope: RuleUiScope,
+        text: Component,
+        description: Component?,
+        targets: List<String>,
+        collapsed: Boolean,
+        showMods: Boolean
+    ) {
         group(scope, text, description, collapsed)
         targets.forEach { modSetGroupTarget(scope, it, showMods) }
         editTargets(scope, targets)
     }
+
     fun group(scope: RuleUiScope, text: Component, description: Component?, collapsed: Boolean) =
         entry(scope, ConfigGroup(scope.segment, collapsed), text, description)
+
     private fun commonBoolean(scope: RuleUiScope, descriptor: RuleUiState.CommonBooleanDescriptor) =
         entry(scope, CommonBooleanEntry(descriptor), descriptor.text, descriptor.description)
+
     private fun modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
         modSetToggle(scope, target)
-        if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }?.forEach { modSetToggle(scope, it) }
+        if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }
+            ?.forEach { modSetToggle(scope, it) }
     }
+
     private fun modSetToggle(scope: RuleUiScope, target: String) {
         val modSet = ModSetsIngameConfig.modSets()[target] ?: return
-        entry(scope.child(target), BooleanRuleEntry(target, modSet.text, modSet.description), modSet.text, modSet.description)
+        entry(
+            scope.child(target),
+            BooleanRuleEntry(target, modSet.text, modSet.description),
+            modSet.text,
+            modSet.description
+        )
     }
+
     private fun editTarget(scope: RuleUiScope, target: String) {
-        if (isEditMode() && ModSetsCommonConfig.showInternalIds) label(scope.child("target"), Component.literal("Target: $target"), missingTargetDescription(target))
+        if (isEditMode() && ModSetsCommonConfig.showInternalIds) label(
+            scope.child("target"),
+            Component.literal("Target: $target"),
+            missingTargetDescription(target)
+        )
     }
+
     private fun editTargets(scope: RuleUiScope, targets: List<String>) {
         if (!isEditMode() || !ModSetsCommonConfig.showInternalIds) return
-        label(scope.child("targets"), Component.literal("Targets: ${targets.joinToString() }"), Component.empty())
-        if (ModSetsCommonConfig.showMissingTargets) targets.filter { it !in ModSetsIngameConfig.modSets() }.forEach { label(scope.child("missing").child(it), Component.literal("Missing target: $it"), Component.literal("No mod set with this id is loaded.")) }
+        label(scope.child("targets"), Component.literal("Targets: ${targets.joinToString()}"), Component.empty())
+        if (ModSetsCommonConfig.showMissingTargets) targets.filter { it !in ModSetsIngameConfig.modSets() }.forEach {
+            label(
+                scope.child("missing").child(it),
+                Component.literal("Missing target: $it"),
+                Component.literal("No mod set with this id is loaded.")
+            )
+        }
     }
+
     private fun entry(scope: RuleUiScope, entry: EntryCreator, text: Component, description: Component?) =
         entry.createEntry(withText(scope, text, description)).forEach(result::add)
+
     private fun missingTargetDescription(target: String): Component? =
         if (ModSetsCommonConfig.showMissingTargets && target !in ModSetsIngameConfig.modSets()) Component.literal("No mod set with this id is loaded.") else null
+
     private fun isEditMode() = ModSetsCommonConfig.editMode
     private fun withText(scope: RuleUiScope, name: Component, description: Component?) = EntryCreator.CreatorContext(
         scope.value,
@@ -78,25 +128,59 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
         emptySet(),
         context.misc,
     )
+
     private class LabelRuleEntry(text: Component, description: Component?) : ValidatedString(text.string) {
-        init { applyText(text, description) }
-        override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget = CustomButtonWidget.builder(Component.empty()) {}.width(110).active(false).build()
+        init {
+            applyText(text, description)
+        }
+
+        override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget =
+            CustomButtonWidget.builder(Component.empty()) {}.width(110).active(false).build()
     }
-    private class CommonBooleanEntry(private val descriptor: RuleUiState.CommonBooleanDescriptor) : ValidatedBoolean(RuleUiState.common(descriptor)) {
-        init { applyText(descriptor.text, descriptor.description) }
+
+    private class CommonBooleanEntry(private val descriptor: RuleUiState.CommonBooleanDescriptor) :
+        ValidatedBoolean(RuleUiState.common(descriptor)) {
+        init {
+            applyText(descriptor.text, descriptor.description)
+        }
+
         override fun get(): Boolean = RuleUiState.common(descriptor)
-        override fun setAndUpdate(input: Boolean) { RuleUiState.common(descriptor, input) }
+        override fun setAndUpdate(input: Boolean) {
+            RuleUiState.common(descriptor, input)
+        }
     }
-    private class BooleanRuleEntry(private val id: String, text: Component, description: Component?) : ValidatedBoolean(RuleUiState.targetEnabled(id)) {
-        init { applyText(text, description) }
+
+    private class BooleanRuleEntry(private val id: String, text: Component, description: Component?) :
+        ValidatedBoolean(RuleUiState.targetEnabled(id)) {
+        init {
+            applyText(text, description)
+        }
+
         override fun get(): Boolean = RuleUiState.targetEnabled(id)
-        override fun setAndUpdate(input: Boolean) { RuleUiState.targetEnabled(id, input) }
+        override fun setAndUpdate(input: Boolean) {
+            RuleUiState.targetEnabled(id, input)
+        }
     }
-    private class CyclingRuleEntry(private val targets: List<String>, text: Component, description: Component?) : ValidatedChoice<String>(RuleUiState.selectedTarget(targets), targets, ValidatedString(), { value, _ -> Component.literal(value) }, { _, _ -> Component.empty() }, WidgetType.CYCLING) {
-        init { applyText(text, description) }
+
+    private class CyclingRuleEntry(private val targets: List<String>, text: Component, description: Component?) :
+        ValidatedChoice<String>(
+            RuleUiState.selectedTarget(targets),
+            targets,
+            ValidatedString(),
+            { value, _ -> Component.literal(value) },
+            { _, _ -> Component.empty() },
+            WidgetType.CYCLING
+        ) {
+        init {
+            applyText(text, description)
+        }
+
         override fun get(): String = RuleUiState.selectedTarget(targets)
-        override fun setAndUpdate(input: String) { RuleUiState.selectedTarget(targets, input) }
+        override fun setAndUpdate(input: String) {
+            RuleUiState.selectedTarget(targets, input)
+        }
     }
+
     companion object {
         private fun <T, F : ValidatedField<T>> F.applyText(text: Component, description: Component?): F = apply {
             translationProvider { _, _ -> text.copy() }
@@ -104,16 +188,19 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
         }
     }
 }
+
 class RuleUiScope private constructor(val value: String, val segment: String) {
     private val childSegments = linkedMapOf<String, Int>()
     fun child(segment: String): RuleUiScope {
         val uniqueSegment = uniqueSegment(sanitize(segment))
         return RuleUiScope("$value.$uniqueSegment", uniqueSegment)
     }
+
     private fun uniqueSegment(segment: String): String {
         val index = childSegments.merge(segment, 1, Int::plus) ?: 1
         return if (index == 1) segment else "${segment}_$index"
     }
+
     companion object {
         fun root(value: String): RuleUiScope = RuleUiScope(value, "")
         private fun sanitize(value: String) = value.replace(Regex("[^A-Za-z0-9_\\-]"), "_").ifEmpty { "entry" }

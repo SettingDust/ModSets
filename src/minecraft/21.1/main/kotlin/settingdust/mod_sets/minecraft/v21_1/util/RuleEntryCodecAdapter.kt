@@ -6,6 +6,13 @@ import settingdust.mod_sets.minecraft.util.RuleEntryCodecAdapter
 import settingdust.mod_sets.util.MinecraftVersion
 
 class RuleEntryCodecAdapter : RuleEntryCodecAdapter {
-    init { MinecraftVersion.V1211.requireCurrent() }
-    override fun codec(): Codec<RuleEntryDefinition> = Codec.STRING.dispatch("type", { RuleEntryDefinition.CODECS.inverse()[it.codec()] }, { RuleEntryDefinition.CODECS[it]!! })
+    init {
+        MinecraftVersion.V1211.requireCurrent()
+
+    }
+
+    override val codec: Codec<RuleEntryDefinition> = Codec.STRING.dispatch(
+        "type",
+        { RuleEntryDefinition.CODECS.inverse()[it.codec()] },
+        { RuleEntryDefinition.CODECS[it]!! })
 }

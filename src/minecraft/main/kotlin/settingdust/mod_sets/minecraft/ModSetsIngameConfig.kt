@@ -10,6 +10,7 @@ import settingdust.mod_sets.ModSets
 import settingdust.mod_sets.minecraft.data.ModSet
 import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
 import settingdust.mod_sets.minecraft.data.rule.RuleSetDefinition
+import settingdust.mod_sets.minecraft.util.getOrThrow
 import settingdust.mod_sets.minecraft.util.ModSetLoadCallback
 import settingdust.mod_sets.util.LoaderAdapter
 import java.nio.file.Files
@@ -37,8 +38,8 @@ object ModSetsIngameConfig {
         runCatching {
             Files.newBufferedReader(modSetsPath).use { reader ->
                 definedModSets.clear()
-                definedModSets.putAll(MOD_SETS_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).result()
-                    .orElseThrow { IllegalStateException("Failed to parse mod sets") })
+                definedModSets.putAll(MOD_SETS_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
+                    .getOrThrow { IllegalStateException("Failed to parse mod sets") })
             }
         }.onFailure { ModSets.LOGGER.error("Fail to load mod sets", it) }
         modSets.clear()
@@ -54,8 +55,8 @@ object ModSetsIngameConfig {
                     runCatching {
                         RuleFileMigrator.migrateIfNeeded(rulePath)
                         Files.newBufferedReader(rulePath).use { reader ->
-                            val rule = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).result()
-                                .orElseThrow { IllegalStateException("Failed to parse rule file ${rulePath.fileName}") }
+                            val rule = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
+                                .getOrThrow { IllegalStateException("Failed to parse rule file ${rulePath.fileName}") }
                             rules[FilenameUtils.getBaseName(rulePath.fileName.toString())] = rule
                         }
                     }.onFailure { ModSets.LOGGER.error("Fail to load rule {}", rulePath.fileName, it) }

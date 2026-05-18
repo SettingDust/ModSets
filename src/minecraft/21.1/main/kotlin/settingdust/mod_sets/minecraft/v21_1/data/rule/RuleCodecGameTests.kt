@@ -12,17 +12,18 @@ import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
 import settingdust.mod_sets.minecraft.data.rule.RuleSetDefinition
 import settingdust.mod_sets.minecraft.data.rule.ToggleRuleEntryDefinition
+import settingdust.mod_sets.minecraft.util.getOrThrow
 
 object RuleCodecGameTests {
     @GameTest(template = "empty")
     @JvmStatic
     fun ruleSetCodecRoundtrips(helper: GameTestHelper) {
-        val parsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleSetJson()).result()
-            .orElseThrow { GameTestAssertException("Failed to parse rule set") }
-        val encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, parsed).result()
-            .orElseThrow { GameTestAssertException("Failed to encode rule set") }
-        val reparsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, encoded).result()
-            .orElseThrow { GameTestAssertException("Failed to parse encoded rule set") }
+        val parsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleSetJson())
+            .getOrThrow { GameTestAssertException("Failed to parse rule set") }
+        val encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, parsed)
+            .getOrThrow { GameTestAssertException("Failed to encode rule set") }
+        val reparsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, encoded)
+            .getOrThrow { GameTestAssertException("Failed to parse encoded rule set") }
         if (parsed != reparsed) throw GameTestAssertException("Rule set codec did not roundtrip")
         helper.succeed()
     }
@@ -30,8 +31,8 @@ object RuleCodecGameTests {
     @GameTest(template = "empty")
     @JvmStatic
     fun legacyControllerMigratesToEntries(helper: GameTestHelper) {
-        val parsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, RuleFileMigrator.migrateRuleSetForTest(legacyRuleSetJson())).result()
-            .orElseThrow { GameTestAssertException("Migrated legacy rule set is invalid") }
+        val parsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, RuleFileMigrator.migrateRuleSetForTest(legacyRuleSetJson()))
+            .getOrThrow { GameTestAssertException("Migrated legacy rule set is invalid") }
         if (parsed.entries.size != 2) throw GameTestAssertException("Migrated rule set should contain two entries")
         val toggle = parsed.entries[0] as? ToggleRuleEntryDefinition
             ?: throw GameTestAssertException("Legacy boolean controller did not become toggle entry")
