@@ -47,6 +47,19 @@ object RuleCodecGameTests {
 
     @GameTest(template = "empty")
     @JvmStatic
+    fun partiallyMigratedEntriesStillMigrateNestedControllers(helper: GameTestHelper) {
+        val parsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, RuleFileMigrator.migrateRuleSetForTest(partiallyMigratedRuleSetJson()))
+            .getOrThrow { GameTestAssertException("Partially migrated rule set is invalid") }
+        val group = parsed.entries.singleOrNull() as? GroupRuleEntryDefinition
+            ?: throw GameTestAssertException("Existing group entry was not preserved")
+        val toggle = group.entries.singleOrNull() as? ToggleRuleEntryDefinition
+            ?: throw GameTestAssertException("Nested legacy boolean controller did not migrate")
+        if (toggle.target != "nested_core") throw GameTestAssertException("Nested legacy controller did not preserve target")
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
     fun ruleUiScopeSanitizesAndDisambiguatesSiblings(helper: GameTestHelper) {
         val root = RuleUiScope.root("root")
         val first = root.child("a:b")
@@ -79,6 +92,17 @@ object RuleCodecGameTests {
                     addProperty("type", "rules_group")
                     add("rules", JsonArray().apply { add(legacyCycling("Mode", "addon", "decor")) })
                 })
+            })
+        })
+    }
+
+    private fun partiallyMigratedRuleSetJson() = JsonObject().apply {
+        addProperty("text", "Partial rules")
+        add("entries", JsonArray().apply {
+            add(JsonObject().apply {
+                addProperty("type", "group")
+                addProperty("text", "Group")
+                add("entries", JsonArray().apply { add(legacyBoolean("Nested core", "nested_core")) })
             })
         })
     }

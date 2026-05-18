@@ -39,7 +39,8 @@ object RuleFileMigrator {
         root.array("rules").any(::containsLegacyControllerInRule) || root.array("entries").any(::containsLegacyControllerInRule)
 
     private fun containsLegacyControllerInRule(rule: JsonObject): Boolean =
-        rule.has("controller") || rule.array("entries").any(::containsLegacyControllerInRule)
+        rule.has("controller") || rule.array("entries").any(::containsLegacyControllerInRule) ||
+            rule.obj("controller")?.array("rules")?.any(::containsLegacyControllerInRule) == true
 
     private fun migrateRuleSet(oldRoot: JsonObject): JsonObject = copyDescription(oldRoot).apply {
         add("entries", JsonArray().also { entries ->
@@ -49,7 +50,7 @@ object RuleFileMigrator {
     }
 
     private fun migrateRule(oldRule: JsonObject): JsonObject {
-        if (!oldRule.has("controller")) return oldRule
+        if (!oldRule.has("controller")) return copyEntry(oldRule)
         val result = copyDescription(oldRule)
         val controller = oldRule.getAsJsonObject("controller")
         when (val type = controller.get("type").asString) {
@@ -77,6 +78,18 @@ object RuleFileMigrator {
         if (source.has("description")) add("description", source.get("description"))
     }
 
+    private fun copyEntry(source: JsonObject): JsonObject = copyDescription(source).apply {
+        if (source.has("type")) add("type", source.get("type"))
+        if (source.has("target")) add("target", source.get("target"))
+        if (source.has("targets")) add("targets", source.get("targets"))
+        if (source.has("collapsed")) add("collapsed", source.get("collapsed"))
+        if (source.has("showMods")) add("showMods", source.get("showMods"))
+        if (source.has("entries")) add("entries", JsonArray().also { entries -> source.array("entries").forEach { entries.add(migrateRule(it)) } })
+    }
+
     private fun JsonObject.array(name: String): List<JsonObject> =
         if (has(name) && get(name).isJsonArray) getAsJsonArray(name).map { it.asJsonObject } else emptyList()
+
+    private fun JsonObject.obj(name: String): JsonObject? =
+        if (has(name) && get(name).isJsonObject) getAsJsonObject(name) else null
 }
