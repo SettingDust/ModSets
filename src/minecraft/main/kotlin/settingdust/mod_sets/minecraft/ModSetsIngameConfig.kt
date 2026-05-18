@@ -3,7 +3,6 @@ package settingdust.mod_sets.minecraft
 import com.google.common.collect.HashMultimap
 import com.google.common.collect.Multimap
 import com.google.gson.JsonParser
-import com.mojang.serialization.Codec
 import com.mojang.serialization.JsonOps
 import org.apache.commons.io.FilenameUtils
 import settingdust.mod_sets.ModSets
@@ -16,7 +15,6 @@ import settingdust.mod_sets.util.LoaderAdapter
 import java.nio.file.Files
 
 object ModSetsIngameConfig {
-    private val MOD_SETS_CODEC: Codec<Map<String, ModSet>> = Codec.unboundedMap(Codec.STRING, ModSet.CODEC)
     private val modSetsPath = LoaderAdapter.get().getConfigDirectory().resolve("modsets.json")
     private val rulesPath = LoaderAdapter.get().getConfigDirectory().resolve("rules")
     private val modSets = HashMap<String, ModSet>()
@@ -38,8 +36,8 @@ object ModSetsIngameConfig {
         runCatching {
             Files.newBufferedReader(modSetsPath).use { reader ->
                 definedModSets.clear()
-                definedModSets.putAll(MOD_SETS_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
-                    .getOrThrow { IllegalStateException("Failed to parse mod sets") })
+                definedModSets.putAll(ModSet.MAP_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
+                    .getOrThrow { IllegalStateException("Failed to parse mod sets: $it") })
             }
         }.onFailure { ModSets.LOGGER.error("Fail to load mod sets", it) }
         modSets.clear()

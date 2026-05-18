@@ -79,6 +79,7 @@ V31|preloading_tricks and fzzy_config are not added to common targets when api s
 V32|Version target dependency wiring preserves required config per target; Forge/NeoForge legacy deps go to legacyClasspath where runtime expects it, Fabric runtime deps go to modRuntimeOnly where runtime expects it.
 V33|run/log4j-dev.xml does not require LoggerNamePatternSelector to initialize logging.
 V34|Minecraft common code does not unwrap DataResult via result().orElseThrow; it uses getOrThrow adapter extension.
+V35|modsets.json text is optional; missing mod-set text defaults to the map key.
 §T
 id|status|task|cites
 T1|x|Add Fzzy Config dependency per loader/version|C1,C2,I4,I5
@@ -110,3 +111,4 @@ T26|x|Replace LoggerNamePatternSelector usage in dev Log4j config with plain Pat
 T27|.|Add DataResult getOrThrow SPI extension and replace result().orElseThrow call sites|C22,I19,V34
 §B
 id|date|cause|fix
+B1|2026-05-18|ModSet.CODEC required text and unbounded map value parsing lacked key default|V35
