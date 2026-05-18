@@ -4,9 +4,10 @@ import me.fzzyhmstrs.fzzy_config.api.FileType
 import me.fzzyhmstrs.fzzy_config.config.Config
 import net.minecraft.resources.ResourceLocation
 import settingdust.mod_sets.ModSets
+import settingdust.mod_sets.minecraft.ModSetsCommonConfig as CommonModSetsCommonConfig
 import settingdust.mod_sets.util.MinecraftVersion
 
-class ModSetsCommonConfig : Config(ResourceLocation.fromNamespaceAndPath(ModSets.ID, "common")), settingdust.mod_sets.minecraft.ModSetsCommonConfig {
+class ModSetsCommonConfig : Config(ResourceLocation.fromNamespaceAndPath(ModSets.ID, "common")), CommonModSetsCommonConfig {
     init {
         MinecraftVersion.V1211.requireCurrent()
     }

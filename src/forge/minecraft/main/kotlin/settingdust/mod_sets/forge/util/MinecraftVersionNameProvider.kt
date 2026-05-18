@@ -1,8 +1,9 @@
 package settingdust.mod_sets.forge.util
 
 import net.minecraftforge.fml.loading.LoadingModList
+import settingdust.mod_sets.util.MinecraftVersionNameProvider as CommonMinecraftVersionNameProvider
 
-class MinecraftVersionNameProvider : settingdust.mod_sets.util.MinecraftVersionNameProvider {
+class MinecraftVersionNameProvider : CommonMinecraftVersionNameProvider {
     init {
         requireNotNull(LoadingModList::class)
     }

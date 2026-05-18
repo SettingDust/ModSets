@@ -8,7 +8,7 @@ C3|Fzzy Config API differs by MC version; Config impls live in versioned minecra
 C4|Minecraft-only APIs/adapters live under minecraft source sets, not common.
 C5|Rule/model serialization uses Mojang Codec/MapCodec; Gson only for raw JSON IO/migration helpers.
 C6|Generated rule UI uses EntryTransient; Fzzy must not persist generated rule values.
-C7|Disabled mods state is separate from rules and stored in config/modsets/disabled_mods.json.
+C7|Disabled mods state is separate from rules and stored in config/mod_sets/disabled_mods.json.
 C8|Full verification command is ./gradlew.bat build.
 C9|Copier update may overwrite matching local files; preserve local behavior by comparing against HEAD before accepting generated output.
 C10|Project language setting must move to Kotlin so minecraft source sets can compile Kotlin.
@@ -24,10 +24,13 @@ C19|preloading_tricks and fzzy_config real deps attach to concrete loader/minecr
 C20|Version targets may need loader/version-specific configurations, e.g. legacyClasspath, modRuntimeOnly, not one shared dependency bucket.
 C21|Dev Log4j config must run with loader/runtime Log4j plugin set; optional Mojang LoggerNamePatternSelector may be absent.
 C22|DataResult error unwrapping is accessed through minecraft SPI so DFU API differences stay version-local.
+C23|Preloading phase removes disabled mod ids before Minecraft finishes mod setup; UI changes require restart.
+C24|config/mod_sets is the canonical ModSets runtime config directory across rules, modsets, and disabled_mods state; config/modsets appears only as legacy migration source.
+C25|Kotlin implementation references prefer imports or import aliases over fully qualified names when a name conflict exists.
 §I
-I1|config/modsets/modsets.json: map id -> mod set definition; parsed by ModSet.CODEC.
-I2|config/modsets/rules/*.json: rule set definitions; parsed by RuleSetDefinition.CODEC.
-I3|config/modsets/disabled_mods.json: disabled mod ids; managed by ModSetsDisabledMods.
+I1|config/mod_sets/modsets.json: map id -> mod set definition; parsed by ModSet.CODEC.
+I2|config/mod_sets/rules/*.json: rule set definitions; parsed by RuleSetDefinition.CODEC.
+I3|config/mod_sets/disabled_mods.json: disabled mod ids; managed by ModSetsDisabledMods.
 I4|Fzzy config id mod_sets:common: developer/edit/common booleans.
 I5|Fzzy config id mod_sets:rules: transient generated rule screen.
 I6|Rule entry types: label,toggle,choice,mod_set_group,group.
@@ -44,6 +47,9 @@ I16|RuleUiState owns get/set/save for target enabled state and common config boo
 I17|RuleEntryDefinition renderer registry stores typed renderer objects near rule entry types, not anonymous casts in central map.
 I18|Gradle dependency wiring: main loader targets use modImplementation/implementation as needed; version targets use their runtime configs such as legacyClasspath/modRuntimeOnly.
 I19|ServiceLoader adapter DataResultAdapter exposes DataResult getOrThrow behavior for minecraft source-set code.
+I20|PreloadingTricks COLLECT_MOD_CANDIDATES scans non-hidden mods/* subdirectories and adds contained jars as candidates.
+I21|PreloadingTricks SETUP_MODS removes ids from ModSetsDisabledMods.disabledMods().
+I22|ModSetLoadCallback.EVENT lets loader/version code add discovered mod sets before modSetsByMod index rebuild.
 §V
 V1|Rules never store user enable/disable state; only disabled_mods.json does.
 V2|RuleEntryDefinition.CODECS is BiMap string id -> implementation MapCodec.
@@ -80,8 +86,13 @@ V32|Version target dependency wiring preserves required config per target; Forge
 V33|run/log4j-dev.xml does not require LoggerNamePatternSelector to initialize logging.
 V34|Minecraft common code does not unwrap DataResult via result().orElseThrow; it uses getOrThrow adapter extension.
 V35|modsets.json text is optional; missing mod-set text defaults to the map key.
-V36|Runtime config paths use config/modsets, not mod id config/mod_sets.
+V36|Runtime config paths use mod id config/mod_sets; legacy config/modsets is read only by migration code.
 V37|Legacy rule migration recursively migrates controllers inside existing entries[]/group entries and preserves already-new entry fields.
+V38|disabled_mods.json path uses the same config/mod_sets root as modsets.json and rules; no code path writes config/modsets/disabled_mods.json except legacy migration sources if needed.
+V39|DataResult parse/encode call sites use minecraft util getOrThrow extension; common minecraft code has no direct DFU version-specific unwrap calls.
+V40|Preloading candidate scan ignores hidden subdirectories and only adds *.jar files from visible mods subdirectories.
+V41|Mod sets loaded from config are indexed by contained mod id after ModSetLoadCallback.EVENT runs.
+V42|Kotlin source does not use fully qualified settingdust.* type names where import or import alias can express the same reference; Java may keep FQNs for same-simple-name interfaces.
 §T
 id|status|task|cites
 T1|x|Add Fzzy Config dependency per loader/version|C1,C2,I4,I5
@@ -110,7 +121,8 @@ T23|x|Replace common config field-name when chains with metadata-driven common b
 T24|x|Harden RuleUiScope for deterministic sibling collision handling and add GameTest/compile-time validation path where practical|I13,I15,V6,V24,V29
 T25|x|Refactor preloading_tricks and fzzy_config Gradle deps into targets.all-like wiring for non-common targets; keep version target config-specific deps|C19,C20,I18,V31,V32
 T26|x|Replace LoggerNamePatternSelector usage in dev Log4j config with plain PatternLayout patterns|C21,V33
-T27|.|Add DataResult getOrThrow SPI extension and replace result().orElseThrow call sites|C22,I19,V34
+T27|x|Add DataResult getOrThrow SPI extension and replace result().orElseThrow call sites|C22,I19,V34,V39
+T28|x|Replace avoidable Kotlin fully qualified settingdust.* type references with imports or import aliases|C25,V42
 §B
 id|date|cause|fix
 B1|2026-05-18|ModSet.CODEC required text and unbounded map value parsing lacked key default|V35

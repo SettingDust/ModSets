@@ -1,8 +1,9 @@
 package settingdust.mod_sets.fabric.util
 
 import net.fabricmc.loader.api.FabricLoader
+import settingdust.mod_sets.util.MinecraftVersionNameProvider as CommonMinecraftVersionNameProvider
 
-class MinecraftVersionNameProvider : settingdust.mod_sets.util.MinecraftVersionNameProvider {
+class MinecraftVersionNameProvider : CommonMinecraftVersionNameProvider {
     init {
         requireNotNull(FabricLoader::class)
     }

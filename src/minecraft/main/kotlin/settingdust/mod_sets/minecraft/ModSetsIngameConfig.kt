@@ -15,7 +15,7 @@ import settingdust.mod_sets.util.LoaderAdapter
 import java.nio.file.Files
 
 object ModSetsIngameConfig {
-    private val configPath = LoaderAdapter.get().gameDir().resolve("config").resolve("modsets")
+    private val configPath = LoaderAdapter.get().configDirectory
     private val modSetsPath = configPath.resolve("modsets.json")
     private val rulesPath = configPath.resolve("rules")
     private val modSets = HashMap<String, ModSet>()

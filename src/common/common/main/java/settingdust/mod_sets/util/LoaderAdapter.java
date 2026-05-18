@@ -2,6 +2,7 @@ package settingdust.mod_sets.util;
 
 import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
+import settingdust.mod_sets.ModSets;
 
 import java.nio.file.Path;
 
@@ -23,7 +24,7 @@ public interface LoaderAdapter {
     }
 
     default Path getConfigDirectory() {
-        return gameDir().resolve("config").resolve(settingdust.mod_sets.ModSets.ID);
+        return gameDir().resolve("config").resolve(ModSets.ID);
     }
 
     default Path getModsDirectory() {
