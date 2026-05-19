@@ -1,0 +1,299 @@
+plan_id: 20260520-split-ruleentries
+objective: "Implement requested ModSets cleanup: EditableRuleEntryRenderer must not render through RuleEntryRenderer, and RuleEntries.kt should be split into smaller focused Kotlin files."
+created_at: "2026-05-20"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 2
+  risk_score: low
+tldr: |
+  Low-complexity refactor: first split RuleEntries.kt by responsibility while preserving package-level APIs, then make EditableRuleEntryRenderer render editable rows directly without delegating to RuleEntryRenderer, and verify with a concrete loader compile target. No markdown documentation tasks are included.
+open_questions: [ ]
+gaps: [ ]
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: "File split changes imports or Kotlin visibility and breaks existing call sites."
+      likelihood: low
+      impact: medium
+      mitigation: "Keep the same package, preserve internal renderer object names, move code without changing public data model names, and validate with compileFabric211Kotlin."
+    - scenario: "Editable renderer stops showing the normal editable representation for label/toggle/choice entries after removing RuleEntryRenderer delegation."
+      likelihood: low
+      impact: medium
+      mitigation: "Inline the minimal runtime row creation needed by edit mode in EditableRuleEntryRenderer and keep editTarget/editTargets calls unchanged."
+  assumptions:
+    - "No AGENTS.md or docs/PRD.yaml exists in this workspace; planning uses current source files and prior rule UI research."
+    - "This is a refactor/bug cleanup only; no new markdown documentation is required."
+    - "Use concrete loader verification such as compileFabric211Kotlin, not standalone minecraft:21.1 common targets."
+implementation_specification:
+  code_structure: |
+    Keep RuleEntryDefinition data classes/codecs in the rule package, move renderers and private UI helpers out of the oversized RuleEntries.kt into focused files in the same package, and preserve RuleUiBuilder imports/call sites. EditableRuleEntryRenderer must render its own editable-mode UI directly and must not call RuleEntryRenderer.
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/*RuleEntryRenderer*.kt"
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+  component_details:
+    - component: "Rule entry definitions"
+      responsibility: "Own rule entry data classes and codecs only."
+      interfaces:
+        - "LabelRuleEntryDefinition"
+        - "ToggleRuleEntryDefinition"
+        - "ChoiceRuleEntryDefinition"
+        - "ModSetGroupRuleEntryDefinition"
+        - "GroupRuleEntryDefinition"
+      dependencies: [ ]
+      integration_points:
+        - "RuleEntryDefinition.CODEC"
+        - "RuleUiBuilder entries/editableEntries"
+    - component: "Runtime rule renderer"
+      responsibility: "Render normal generated rule UI rows."
+      interfaces:
+        - "RuleEntryRenderer.run { entry.render(builder, scope) }"
+      dependencies:
+        - component: "RuleUiBuilder"
+          relationship: "Uses entry/grouped primitives for normal UI rows."
+      integration_points:
+        - "RuleUiBuilder.entries"
+    - component: "Editable rule renderer"
+      responsibility: "Render editable-mode rule UI rows and edit controls without delegating to RuleEntryRenderer."
+      interfaces:
+        - "EditableRuleEntryRenderer.run { entry.render(builder, scope) }"
+      dependencies:
+        - component: "RuleUiBuilder"
+          relationship: "Uses editText/editTarget/editTargets/editCollapsed/editShowMods plus direct normal row primitives where needed."
+      integration_points:
+        - "RuleUiBuilder.editableEntries"
+contracts:
+  - from_task: "split-ruleentries-file"
+    to_task: "separate-editable-render"
+    interface: "Focused Kotlin files in the same package preserving existing symbols."
+    format: "Rule entry definitions, runtime renderer, editable renderer, and shared private helper locations compile together without call-site changes beyond imports if needed."
+  - from_task: "separate-editable-render"
+    to_task: "verify-split-renderers"
+    interface: "Refactored render behavior."
+    format: "EditableRuleEntryRenderer source contains no RuleEntryRenderer delegation; compile target validates Kotlin imports and visibility."
+tasks:
+  - id: "split-ruleentries-file"
+    title: "Split RuleEntries.kt into focused rule definition and renderer files"
+    description: "Move renderer objects and private UI helper functions out of RuleEntries.kt into focused Kotlin files in the same package while keeping rule entry data classes/codecs stable."
+    wave: 1
+    agent: "gem-implementer"
+    prototype: false
+    covers:
+      - "RuleEntries.kt is too large and should be split."
+      - "Preserve current rule definition codec behavior."
+    priority: "medium"
+    status: "pending"
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: [ ]
+    conflicts_with: [ ]
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        description: "Oversized file containing data classes, codecs, renderer objects, and private renderer helpers."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Imports and invokes RuleEntryRenderer and EditableRuleEntryRenderer."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from user request."
+        timestamp: "2026-05-20"
+    estimated_effort: "small"
+    estimated_files: 3
+    estimated_lines: 180
+    focus_area: "file split"
+    verification:
+      - "RuleEntries.kt contains rule entry definition classes/codecs only, or at least no renderer objects."
+      - "Renderer objects remain in package settingdust.mod_sets.minecraft.data.rule with unchanged object names."
+      - "No markdown files are created."
+    acceptance_criteria:
+      - "RuleEntries.kt is split into smaller focused Kotlin files."
+      - "Existing RuleUiBuilder renderer imports/calls still resolve."
+      - "Rule entry JSON codecs are not behaviorally changed."
+    success_criteria:
+      - "grep('internal object RuleEntryRenderer', RuleEntries.kt) == 0"
+      - "grep('internal object EditableRuleEntryRenderer', RuleEntries.kt) == 0"
+      - "created_markdown_files.count == 0"
+    failure_modes:
+      - scenario: "Moving private helpers creates unresolved references due to file-private visibility."
+        likelihood: low
+        impact: medium
+        mitigation: "Move helpers with the renderer that uses them or keep shared helpers package-private only if both renderers need them."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft"
+      - "Fzzy Config"
+    test_coverage: "Compile verification in final task."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "No broad architecture redesign; this is a file split with symbol preservation."
+        - "Do not add markdown documentation."
+      required_test_first: "Not required for file move refactor; preserve behavior and validate compile after implementation."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntryRenderer.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/EditableRuleEntryRenderer.kt"
+      minimal_change: "Move existing renderer code/helpers into focused files in the same package; avoid renaming existing renderer objects."
+      acceptance_checks:
+        - "Inspect split files for same package declaration and stable object names."
+        - "No .md files added."
+    research_sources:
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+      - "docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+  - id: "separate-editable-render"
+    title: "Remove EditableRuleEntryRenderer dependency on RuleEntryRenderer"
+    description: "Change EditableRuleEntryRenderer so each entry type renders its editable UI directly instead of invoking RuleEntryRenderer.run, preserving editable text, target, targets, collapsed, and showMods controls."
+    wave: 2
+    agent: "gem-implementer"
+    prototype: false
+    covers:
+      - "EditableRuleEntryRenderer should not render RuleEntryRenderer."
+      - "Preserve editable rule controls and normal entry rows."
+    priority: "high"
+    status: "pending"
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "split-ruleentries-file"
+    conflicts_with: [ ]
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/EditableRuleEntryRenderer.kt"
+        description: "Editable-mode renderer to make self-contained."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntryRenderer.kt"
+        description: "Runtime renderer that editable mode must no longer call."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Builder methods available to editable renderer."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from user request."
+        timestamp: "2026-05-20"
+    estimated_effort: "small"
+    estimated_files: 2
+    estimated_lines: 120
+    focus_area: "editable renderer separation"
+    verification:
+      - "Search confirms EditableRuleEntryRenderer does not reference RuleEntryRenderer."
+      - "Label/toggle/choice editable paths still call editText and render their row directly."
+      - "Toggle/choice paths still call editTarget/editTargets."
+      - "Mod-set-group/group paths preserve grouped child rendering behavior."
+    acceptance_criteria:
+      - "EditableRuleEntryRenderer contains no RuleEntryRenderer.run calls."
+      - "Editable label/toggle/choice entries still render both edit controls and their corresponding rule widgets."
+      - "Editable group recursion still uses editableEntries for nested entries."
+    success_criteria:
+      - "grep('RuleEntryRenderer', EditableRuleEntryRenderer.kt) == 0"
+      - "editable_toggle.has_edit_target == true"
+      - "editable_choice.has_edit_targets == true"
+    failure_modes:
+      - scenario: "Direct editable renderer duplicates runtime code and drifts from runtime rendering later."
+        likelihood: low
+        impact: medium
+        mitigation: "Duplicate only the small entry creation statements needed to satisfy explicit separation; avoid extracting a shared function that recreates RuleEntryRenderer coupling."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config"
+    test_coverage: "Compile verification in final task; existing UI/game tests remain applicable."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "The known offending calls are RuleEntryRenderer.run inside EditableRuleEntryRenderer."
+        - "Do not add docs or unrelated UI behavior."
+      required_test_first: "Optional static grep before edit to confirm current references; no new tests required unless compile exposes behavior risk."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/EditableRuleEntryRenderer.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntryRenderer.kt"
+      minimal_change: "Inline direct builder.entry/grouped calls in EditableRuleEntryRenderer for affected entry types and keep existing edit controls unchanged."
+      acceptance_checks:
+        - "grep -R 'RuleEntryRenderer' in EditableRuleEntryRenderer.kt returns no matches."
+    research_sources:
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+    requires_review: true
+    review_depth: "lightweight"
+    review_security_sensitive: false
+  - id: "verify-split-renderers"
+    title: "Verify split renderers compile and meet static criteria"
+    description: "Run targeted static checks and a concrete loader Gradle compile to validate the file split and editable renderer separation."
+    wave: 3
+    agent: "gem-reviewer"
+    prototype: false
+    covers:
+      - "Compile validation"
+      - "Static no-delegation validation"
+      - "No unnecessary docs"
+    priority: "medium"
+    status: "pending"
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "separate-editable-render"
+    conflicts_with: [ ]
+    context_files:
+      - path: "build.gradle.kts"
+        description: "Gradle project configuration."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/EditableRuleEntryRenderer.kt"
+        description: "Static no RuleEntryRenderer dependency check."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        description: "Confirms renderer objects moved out of oversized file."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from user request."
+        timestamp: "2026-05-20"
+    estimated_effort: "small"
+    estimated_files: 0
+    estimated_lines: 0
+    focus_area: "verification"
+    verification:
+      - "Run static search for RuleEntryRenderer references inside EditableRuleEntryRenderer.kt."
+      - "Run static search confirming renderer objects are no longer in RuleEntries.kt."
+      - "Run ./gradlew compileFabric211Kotlin or another concrete loader compile target if environment requires it."
+    acceptance_criteria:
+      - "EditableRuleEntryRenderer has no RuleEntryRenderer references."
+      - "RuleEntries.kt has been split and no longer hosts renderer objects."
+      - "Concrete loader compile succeeds."
+      - "No markdown files are created for this change."
+    success_criteria:
+      - "static_checks.no_editable_ruleentryrenderer_delegation == true"
+      - "static_checks.ruleentries_renderer_objects_moved == true"
+      - "gradle.compileFabric211Kotlin.exit_code == 0"
+      - "created_markdown_files.count == 0"
+    failure_modes:
+      - scenario: "Gradle compile is blocked by unrelated environment/dependency failure."
+        likelihood: low
+        impact: medium
+        mitigation: "Capture the failing task/output, run static checks, and report blocker without changing scope."
+    tech_stack:
+      - "Gradle"
+      - "Kotlin"
+      - "Cloche"
+    test_coverage: "Concrete loader compile plus static acceptance checks."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not run standalone minecraft:21.1 common compile targets."
+        - "Do not create markdown change summaries."
+      required_test_first: "Not applicable; verification-only task."
+      target_files: [ ]
+      minimal_change: "Review and run checks only; do not modify source unless a direct compile issue from the refactor is found and routed back to implementer."
+      acceptance_checks:
+        - "Static search checks pass."
+        - "./gradlew compileFabric211Kotlin passes."
+    research_sources:
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+      - "docs/plan/20260519-refactor-rule-rendering/plan.yaml"
+    requires_review: true
+    review_depth: "lightweight"
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null

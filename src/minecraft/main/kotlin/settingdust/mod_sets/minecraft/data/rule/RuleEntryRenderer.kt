@@ -1,0 +1,40 @@
+package settingdust.mod_sets.minecraft.data.rule
+
+import settingdust.mod_sets.minecraft.BooleanRuleEntry
+import settingdust.mod_sets.minecraft.CyclingRuleEntry
+import settingdust.mod_sets.minecraft.LabelRuleEntry
+import settingdust.mod_sets.minecraft.ModSetsIngameConfig
+import settingdust.mod_sets.minecraft.RuleUiBuilder
+import settingdust.mod_sets.minecraft.RuleUiScope
+
+internal object RuleEntryRenderer {
+    fun RuleEntryDefinition.render(builder: RuleUiBuilder, scope: RuleUiScope) {
+        when (this) {
+            is LabelRuleEntryDefinition -> builder.entry(scope, LabelRuleEntry(text, description), text, description)
+            is ToggleRuleEntryDefinition -> builder.entry(scope, BooleanRuleEntry(target, text, description), text, description)
+            is ChoiceRuleEntryDefinition -> builder.entry(scope, CyclingRuleEntry(targets, text, description), text, description)
+            is ModSetGroupRuleEntryDefinition -> builder.grouped(scope, text, description, collapsed) {
+                targets.forEach { target -> builder.modSetGroupTarget(scope, target, showMods) }
+            }
+            is GroupRuleEntryDefinition -> builder.grouped(scope, text, description, collapsed) {
+                builder.entries(scope, entries)
+            }
+        }
+    }
+}
+
+internal fun RuleUiBuilder.modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
+    modSetToggle(scope, target)
+    if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }
+        ?.forEach { modSetToggle(scope, it) }
+}
+
+private fun RuleUiBuilder.modSetToggle(scope: RuleUiScope, target: String) {
+    val modSet = ModSetsIngameConfig.modSets()[target] ?: return
+    entry(
+        scope.child(target),
+        BooleanRuleEntry(target, modSet.text, modSet.description),
+        modSet.text,
+        modSet.description
+    )
+}
