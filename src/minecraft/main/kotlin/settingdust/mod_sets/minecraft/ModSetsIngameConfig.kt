@@ -7,12 +7,14 @@ import com.mojang.serialization.JsonOps
 import org.apache.commons.io.FilenameUtils
 import settingdust.mod_sets.ModSets
 import settingdust.mod_sets.minecraft.data.ModSet
+import settingdust.mod_sets.minecraft.data.rule.RuleEditSession
 import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
 import settingdust.mod_sets.minecraft.data.rule.RuleSetDefinition
 import settingdust.mod_sets.minecraft.util.getOrThrow
 import settingdust.mod_sets.minecraft.util.ModSetLoadCallback
 import settingdust.mod_sets.util.LoaderAdapter
 import java.nio.file.Files
+import java.nio.file.Path
 
 object ModSetsIngameConfig {
     private val configPath = LoaderAdapter.get().configDirectory
@@ -22,6 +24,7 @@ object ModSetsIngameConfig {
     private val modSetsByMod = HashMultimap.create<String, ModSet>()
     private val definedModSets = HashMap<String, ModSet>()
     private val rules = HashMap<String, RuleSetDefinition>()
+    private val rulePaths = HashMap<String, Path>()
     private var rulesConfigs: List<ModSetsRulesConfig>? = null
     private var rulesConfigsEditMode: Boolean? = null
     private var rulesConfigsRuleIds: Set<String>? = null
@@ -49,22 +52,37 @@ object ModSetsIngameConfig {
         modSetsByMod.clear()
         modSets.values.forEach { modSet -> modSet.mods.forEach { modSetsByMod.put(it, modSet) } }
         rules.clear()
+        rulePaths.clear()
         runCatching { Files.createDirectories(rulesPath) }
         runCatching {
             Files.newDirectoryStream(rulesPath, "*.json").use { paths ->
                 paths.forEach { rulePath ->
                     runCatching {
                         RuleFileMigrator.migrateIfNeeded(rulePath)
-                        Files.newBufferedReader(rulePath).use { reader ->
-                            val rule = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
-                                .getOrThrow { IllegalStateException("Failed to parse rule file ${rulePath.fileName}") }
-                            rules[FilenameUtils.getBaseName(rulePath.fileName.toString())] = rule
-                        }
+                        val ruleId = FilenameUtils.getBaseName(rulePath.fileName.toString())
+                        rules[ruleId] = RuleSetDefinition.readJson(rulePath)
+                        rulePaths[ruleId] = rulePath
                     }.onFailure { ModSets.LOGGER.error("Fail to load rule {}", rulePath.fileName, it) }
                 }
             }
         }.onFailure { ModSets.LOGGER.error("Fail to load rules", it) }
         refreshRulesConfigsIfNeeded(false)
+    }
+
+    @JvmStatic
+    fun editRule(ruleId: String): RuleEditSession? {
+        val ruleSet = rules[ruleId] ?: return null
+        val path = rulePaths[ruleId] ?: return null
+        return RuleEditSession(ruleId, path, ruleSet)
+    }
+
+    @JvmStatic
+    fun saveRuleEdit(session: RuleEditSession): RuleSetDefinition {
+        if (rulePaths[session.ruleId] != session.path) throw IllegalArgumentException("Rule edit path does not match loaded rule ${session.ruleId}")
+        val saved = session.save()
+        rules[session.ruleId] = saved
+        refreshRulesConfigsIfNeeded(false)
+        return saved
     }
 
     @JvmStatic

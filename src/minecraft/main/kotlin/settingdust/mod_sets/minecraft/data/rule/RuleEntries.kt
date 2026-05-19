@@ -4,21 +4,23 @@ import com.mojang.serialization.Codec
 import com.mojang.serialization.MapCodec
 import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.network.chat.Component
+import settingdust.mod_sets.minecraft.BooleanRuleEntry
+import settingdust.mod_sets.minecraft.CyclingRuleEntry
+import settingdust.mod_sets.minecraft.LabelRuleEntry
+import settingdust.mod_sets.minecraft.ModSetsCommonConfig
+import settingdust.mod_sets.minecraft.ModSetsIngameConfig
 import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
 import settingdust.mod_sets.minecraft.util.CodecAdapter
 import settingdust.mod_sets.minecraft.util.ComponentAdapter
 
 private val COMPONENT: Codec<Component> = ComponentAdapter.get().codec()
-private val RULE_ENTRY_CODEC: Codec<RuleEntryDefinition> =
-    CodecAdapter.get().lazyInitialized { RuleEntryDefinition.CODEC }
 
 data class LabelRuleEntryDefinition(val text: Component, val description: Component) : RuleEntryDefinition {
     override fun codec(): MapCodec<LabelRuleEntryDefinition> = CODEC
     override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editEntryType(scope, this)
         builder.editText(scope, text, description)
-        builder.label(scope, text, description)
+        builder.entry(scope, LabelRuleEntry(text, description), text, description)
     }
 
     companion object {
@@ -37,9 +39,9 @@ data class ToggleRuleEntryDefinition(val text: Component, val description: Compo
     RuleEntryDefinition {
     override fun codec(): MapCodec<ToggleRuleEntryDefinition> = CODEC
     override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editEntryType(scope, this)
         builder.editText(scope, text, description)
-        builder.toggle(scope, target, text, description)
+        builder.entry(scope, BooleanRuleEntry(target, text, description), text, description)
+        builder.editTarget(scope, target)
     }
 
     companion object {
@@ -63,9 +65,9 @@ data class ChoiceRuleEntryDefinition(val text: Component, val description: Compo
 
     override fun codec(): MapCodec<ChoiceRuleEntryDefinition> = CODEC
     override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editEntryType(scope, this)
         builder.editText(scope, text, description)
-        builder.choice(scope, targets, text, description)
+        builder.entry(scope, CyclingRuleEntry(targets, text, description), text, description)
+        builder.editTargets(scope, targets)
     }
 
     companion object {
@@ -94,11 +96,13 @@ data class ModSetGroupRuleEntryDefinition(
 
     override fun codec(): MapCodec<ModSetGroupRuleEntryDefinition> = CODEC
     override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editEntryType(scope, this)
         builder.editText(scope, text, description)
-        builder.editBoolean(scope.child("collapsed"), "Collapsed", collapsed, Component.empty())
-        builder.editBoolean(scope.child("showMods"), "Show mods", showMods, Component.empty())
-        builder.modSetGroup(scope, text, description, targets, collapsed, showMods)
+        builder.editCollapsed(scope.child("collapsed"), collapsed, Component.empty())
+        builder.editShowMods(scope.child("showMods"), showMods, Component.empty())
+        builder.grouped(scope, text, description, collapsed) {
+            targets.forEach { target -> builder.modSetGroupTarget(scope, target, showMods) }
+            builder.editTargets(scope, targets)
+        }
     }
 
     companion object {
@@ -124,9 +128,8 @@ data class GroupRuleEntryDefinition(
 ) : RuleEntryDefinition {
     override fun codec(): MapCodec<GroupRuleEntryDefinition> = CODEC
     override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editEntryType(scope, this)
         builder.editText(scope, text, description)
-        builder.editBoolean(scope.child("collapsed"), "Collapsed", collapsed, Component.empty())
+        builder.editCollapsed(scope.child("collapsed"), collapsed, Component.empty())
         builder.grouped(scope, text, description, collapsed) {
             builder.entries(scope, entries)
         }
@@ -139,9 +142,55 @@ data class GroupRuleEntryDefinition(
                 COMPONENT.fieldOf("text").forGetter(GroupRuleEntryDefinition::text),
                 COMPONENT.optionalFieldOf("description", Component.empty())
                     .forGetter(GroupRuleEntryDefinition::description),
-                RULE_ENTRY_CODEC.listOf().fieldOf("entries").forGetter(GroupRuleEntryDefinition::entries),
+                RuleEntryDefinition.CODEC.listOf().fieldOf("entries").forGetter(GroupRuleEntryDefinition::entries),
                 Codec.BOOL.optionalFieldOf("collapsed", true).forGetter(GroupRuleEntryDefinition::collapsed),
             ).apply(instance, ::GroupRuleEntryDefinition)
         }
     }
 }
+
+private fun RuleUiBuilder.editTarget(scope: RuleUiScope, target: String) {
+    if (ModSetsCommonConfig.instance.editMode && ModSetsCommonConfig.instance.showInternalIds) {
+        editString(scope.child("target"), "Target", target, missingTargetDescription(target))
+    }
+}
+
+private fun RuleUiBuilder.editTargets(scope: RuleUiScope, targets: List<String>) {
+    if (!ModSetsCommonConfig.instance.editMode || !ModSetsCommonConfig.instance.showInternalIds) return
+    editStringList(scope.child("targets"), "Targets", targets, Component.empty())
+    if (ModSetsCommonConfig.instance.showMissingTargets) targets.filter { it !in ModSetsIngameConfig.modSets() }
+        .forEach {
+            entry(
+                scope.child("missing").child(it),
+                LabelRuleEntry(Component.literal("Missing target: $it"), Component.literal("No mod set with this id is loaded.")),
+                Component.literal("Missing target: $it"),
+                Component.literal("No mod set with this id is loaded.")
+            )
+        }
+}
+
+private fun RuleUiBuilder.editStringList(scope: RuleUiScope, name: String, values: List<String>, description: Component?) {
+    if (!ModSetsCommonConfig.instance.editMode) return
+    grouped(scope, Component.literal(name), description, true) {
+        values.forEachIndexed { index, value ->
+            editString(scope.child(index.toString()), "${name.dropLastWhile { it == 's' }} ${index + 1}", value, description)
+        }
+    }
+}
+
+private fun RuleUiBuilder.modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
+    modSetToggle(scope, target)
+    if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }?.forEach { modSetToggle(scope, it) }
+}
+
+private fun RuleUiBuilder.modSetToggle(scope: RuleUiScope, target: String) {
+    val modSet = ModSetsIngameConfig.modSets()[target] ?: return
+    entry(scope.child(target), BooleanRuleEntry(target, modSet.text, modSet.description), modSet.text, modSet.description)
+}
+
+private fun missingTargetDescription(target: String): Component? =
+    if (ModSetsCommonConfig.instance.showMissingTargets && target !in ModSetsIngameConfig.modSets()) {
+        Component.literal("No mod set with this id is loaded.")
+    } else {
+        null
+    }

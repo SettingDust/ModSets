@@ -6,6 +6,7 @@ import com.mojang.serialization.Codec
 import com.mojang.serialization.MapCodec
 import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
+import settingdust.mod_sets.minecraft.util.CodecAdapter
 import settingdust.mod_sets.minecraft.util.RuleEntryCodecAdapter
 
 interface RuleEntryDefinition {

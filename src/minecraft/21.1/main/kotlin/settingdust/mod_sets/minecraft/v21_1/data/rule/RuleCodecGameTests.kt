@@ -17,6 +17,7 @@ import settingdust.mod_sets.minecraft.RuleUiScope
 import settingdust.mod_sets.minecraft.data.rule.ChoiceRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.LabelRuleEntryDefinition
+import settingdust.mod_sets.minecraft.data.rule.RuleEditSession
 import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
 import settingdust.mod_sets.minecraft.data.rule.RuleSetDefinition
 import settingdust.mod_sets.minecraft.data.rule.ToggleRuleEntryDefinition
@@ -80,6 +81,59 @@ object RuleCodecGameTests {
             }
             RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, saved)
                 .getOrThrow { GameTestAssertException("Saved rule set should parse through authoritative codec") }
+        } finally {
+            Files.deleteIfExists(path)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleEditSessionSavePreservesRichComponentJson(helper: GameTestHelper) {
+        val ruleSet = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, styledRuleSetJson())
+            .getOrThrow { GameTestAssertException("Styled rule set fixture should parse") }
+        val path = Files.createTempFile("mod_sets_rule_edit", ".json")
+        try {
+            val edited = RuleEditSession("styled", path, ruleSet).copy(
+                ruleSet = ruleSet.copy(entries = ruleSet.entries + LabelRuleEntryDefinition(net.minecraft.network.chat.Component.literal("Added"), net.minecraft.network.chat.Component.empty()))
+            )
+            val saved = edited.save()
+            Files.newBufferedReader(path).use { reader ->
+                RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
+                    .getOrThrow { GameTestAssertException("Edited rule set should parse through authoritative codec") }
+            }
+            val encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, saved)
+                .getOrThrow { GameTestAssertException("Edited rule set should encode") }
+            val text = encoded.asJsonObject.get("text").asJsonObject
+            if (text.get("translate").asString != "mod_sets.test.title") throw GameTestAssertException("Rich Component translate key was not preserved")
+            if (text.get("color").asString != "gold") throw GameTestAssertException("Rich Component color was not preserved")
+        } finally {
+            Files.deleteIfExists(path)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleEditSessionUpdatesSupportedEntryFields(helper: GameTestHelper) {
+        val ruleSet = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleSetJson())
+            .getOrThrow { GameTestAssertException("Rule set fixture should parse") }
+        val path = Files.createTempFile("mod_sets_rule_edit_fields", ".json")
+        try {
+            val saved = RuleEditSession("fields", path, ruleSet)
+                .updateEntryText(listOf(0), net.minecraft.network.chat.Component.literal("Edited heading"))
+                .updateEntryDescription(listOf(0), net.minecraft.network.chat.Component.literal("Edited description"))
+                .updateEntryCollapsed(listOf(4), false)
+                .save()
+            val label = saved.entries[0] as? LabelRuleEntryDefinition
+                ?: throw GameTestAssertException("Edited label should remain a label")
+            if (label.text.string != "Edited heading") throw GameTestAssertException("Supported text edit was not saved")
+            if (label.description.string != "Edited description") throw GameTestAssertException("Supported description edit was not saved")
+            val group = saved.entries[4] as? GroupRuleEntryDefinition
+                ?: throw GameTestAssertException("Edited group should remain a group")
+            if (group.collapsed) throw GameTestAssertException("Supported collapsed edit was not saved")
+            RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(Files.readString(path)))
+                .getOrThrow { GameTestAssertException("Edited fields should save parseable JSON") }
         } finally {
             Files.deleteIfExists(path)
         }
@@ -200,7 +254,10 @@ object RuleCodecGameTests {
     @JvmStatic
     fun ruleUiReadOnlyDiagnosticsDoNotRenderTypeEditor(helper: GameTestHelper) {
         val builder = RuleUiBuilder(creatorContext())
-        builder.editEntryType(RuleUiScope.root("entry"), LabelRuleEntryDefinition(net.minecraft.network.chat.Component.literal("Label"), net.minecraft.network.chat.Component.empty()))
+        LabelRuleEntryDefinition(
+            net.minecraft.network.chat.Component.literal("Label"),
+            net.minecraft.network.chat.Component.empty()
+        ).render(builder, RuleUiScope.root("entry"))
         val scopes = builder.build().map { it.scope }
         if (scopes.any { it.endsWith(".type") || it == "entry.type" }) throw GameTestAssertException("Unsupported type editor should not render")
         helper.succeed()
@@ -236,6 +293,15 @@ object RuleCodecGameTests {
             add(modSetGroup("Extras", "addon", "decor"))
             add(group("Nested", toggle("Nested core", "nested_core")))
         })
+    }
+
+    private fun styledRuleSetJson() = JsonObject().apply {
+        add("text", JsonObject().apply {
+            addProperty("translate", "mod_sets.test.title")
+            addProperty("color", "gold")
+        })
+        addProperty("description", "Description")
+        add("entries", JsonArray().apply { add(label("Heading")) })
     }
 
     private fun legacyRuleSetJson() = JsonObject().apply {

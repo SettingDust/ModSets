@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec
 import com.mojang.serialization.JsonOps
 import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.network.chat.Component
+import settingdust.mod_sets.minecraft.util.CodecAdapter
 import settingdust.mod_sets.minecraft.util.ComponentAdapter
 import settingdust.mod_sets.minecraft.util.getOrThrow
 import java.nio.file.Files
@@ -18,8 +19,14 @@ data class RuleSetDefinition(val text: Component, val description: Component, va
             instance.group(
                 COMPONENT.fieldOf("text").forGetter(RuleSetDefinition::text),
                 COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(RuleSetDefinition::description),
-                RuleEntryDefinition.CODEC.listOf().fieldOf("entries").forGetter(RuleSetDefinition::entries),
+                CodecAdapter.lazyInitialized { RuleEntryDefinition.CODEC }.listOf().fieldOf("entries").forGetter(RuleSetDefinition::entries),
             ).apply(instance, ::RuleSetDefinition)
+        }
+
+        @JvmStatic
+        fun readJson(path: Path): RuleSetDefinition = Files.newBufferedReader(path).use { reader ->
+            CODEC.parse(JsonOps.INSTANCE, com.google.gson.JsonParser.parseReader(reader))
+                .getOrThrow { IllegalStateException("Failed to parse rule file ${path.fileName}: $it") }
         }
 
         @JvmStatic
