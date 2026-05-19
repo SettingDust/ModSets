@@ -57,6 +57,34 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         editBoolean(scope, "Show mods", value, description) { path, input -> saveEdit(editSession?.updateEntryShowMods(path, input)) }
     }
 
+    fun editTarget(scope: RuleUiScope, target: String, description: Component?) {
+        if (!isEditMode()) return
+        val entryPath = scope.path ?: return editString(scope.child("target"), "Target", target, description)
+        editString(scope.child("target"), "Target", target, description) { value ->
+            saveEdit(editSession?.updateEntryTarget(entryPath, value))
+        }
+    }
+
+    fun editTargets(scope: RuleUiScope, targets: List<String>, description: Component?) {
+        if (!isEditMode()) return
+        val entryPath = scope.path
+        val currentTargets = targets.toMutableList()
+        grouped(scope.child("targets"), Component.literal("Targets"), description, true) {
+            targets.forEachIndexed { index, value ->
+                val childScope = scope.child("targets").child(index.toString())
+                val name = "Target ${index + 1}"
+                if (entryPath == null) {
+                    editString(childScope, name, value, description)
+                } else {
+                    editString(childScope, name, value, description) { input ->
+                        currentTargets[index] = input
+                        saveEdit(editSession?.updateEntryTargets(entryPath, currentTargets.toList()))
+                    }
+                }
+            }
+        }
+    }
+
     private fun editBoolean(
         scope: RuleUiScope,
         name: String,

@@ -48,6 +48,18 @@ data class RuleEditSession(val ruleId: String, val path: Path, val ruleSet: Rule
         if (entry is ModSetGroupRuleEntryDefinition) entry.copy(showMods = showMods) else entry
     }
 
+    fun updateEntryTarget(entryPath: List<Int>, target: String): RuleEditSession = updateEntry(entryPath) { entry ->
+        if (entry is ToggleRuleEntryDefinition) entry.copy(target = target) else entry
+    }
+
+    fun updateEntryTargets(entryPath: List<Int>, targets: List<String>): RuleEditSession = updateEntry(entryPath) { entry ->
+        when (entry) {
+            is ChoiceRuleEntryDefinition -> entry.copy(targets = targets)
+            is ModSetGroupRuleEntryDefinition -> entry.copy(targets = targets)
+            else -> entry
+        }
+    }
+
     private fun updateEntries(
         entries: List<RuleEntryDefinition>,
         entryPath: List<Int>,

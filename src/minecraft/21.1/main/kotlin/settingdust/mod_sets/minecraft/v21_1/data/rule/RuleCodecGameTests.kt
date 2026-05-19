@@ -14,6 +14,7 @@ import settingdust.mod_sets.minecraft.ModSetsRulesConfig
 import settingdust.mod_sets.minecraft.ModSetsCommonConfig as CommonModSetsCommonConfig
 import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
+import settingdust.mod_sets.minecraft.EditableStringRuleEntry
 import settingdust.mod_sets.minecraft.data.rule.ChoiceRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.LabelRuleEntryDefinition
@@ -138,6 +139,70 @@ object RuleCodecGameTests {
                 .getOrThrow { GameTestAssertException("Edited fields should save parseable JSON") }
         } finally {
             Files.deleteIfExists(path)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleEditSessionUpdatesEntryTargets(helper: GameTestHelper) {
+        val ruleSet = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleSetJson())
+            .getOrThrow { GameTestAssertException("Rule set fixture should parse") }
+        val path = Files.createTempFile("mod_sets_rule_edit_targets", ".json")
+        try {
+            val saved = RuleEditSession("targets", path, ruleSet)
+                .updateEntryTarget(listOf(1), "edited_core")
+                .updateEntryTargets(listOf(2), listOf("edited_lite", "edited_full"))
+                .save()
+            val toggle = saved.entries[1] as? ToggleRuleEntryDefinition
+                ?: throw GameTestAssertException("Edited toggle should remain a toggle")
+            if (toggle.target != "edited_core") throw GameTestAssertException("Supported target edit was not saved")
+            val choice = saved.entries[2] as? ChoiceRuleEntryDefinition
+                ?: throw GameTestAssertException("Edited choice should remain a choice")
+            if (choice.targets != listOf("edited_lite", "edited_full")) throw GameTestAssertException("Supported targets edit was not saved")
+
+            val savedJson = JsonParser.parseString(Files.readString(path)).asJsonObject
+            val entries = savedJson.getAsJsonArray("entries")
+            if (entries[1].asJsonObject.get("target").asString != "edited_core") throw GameTestAssertException("Saved JSON target was not updated")
+            val targets = entries[2].asJsonObject.getAsJsonArray("targets").map { it.asString }
+            if (targets != listOf("edited_lite", "edited_full")) throw GameTestAssertException("Saved JSON targets were not updated")
+
+            RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, savedJson)
+                .getOrThrow { GameTestAssertException("Edited targets should save parseable JSON") }
+        } finally {
+            Files.deleteIfExists(path)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiConsecutiveTargetEditsPreserveSiblings(helper: GameTestHelper) {
+        testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
+        val directory = Files.createTempDirectory("mod_sets_rule_ui_targets")
+        try {
+            RuleSetDefinition.writeJson(directory.resolve("targets.json"), RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleSetJson())
+                .getOrThrow { GameTestAssertException("Rule set fixture should parse") })
+            settingdust.mod_sets.minecraft.ModSetsIngameConfig.scanRulesForTest(directory)
+            val editSession = settingdust.mod_sets.minecraft.ModSetsIngameConfig.editRule("targets")
+                ?: throw GameTestAssertException("Rule edit session should be available")
+            val builder = RuleUiBuilder(creatorContext(), editSession)
+            builder.editableEntries(RuleUiScope.root("entry"), editSession.ruleSet.entries)
+            val entries = builder.build()
+            val firstTarget = entries.firstEditableString("entry.entry_2.targets.0")
+            val secondTarget = entries.firstEditableString("entry.entry_2.targets.1")
+
+            firstTarget.setAndUpdate("edited_lite")
+            secondTarget.setAndUpdate("edited_full")
+
+            val saved = RuleSetDefinition.readJson(directory.resolve("targets.json"))
+            val choice = saved.entries[2] as? ChoiceRuleEntryDefinition
+                ?: throw GameTestAssertException("Edited choice should remain a choice")
+            if (choice.targets != listOf("edited_lite", "edited_full")) {
+                throw GameTestAssertException("Consecutive target edits from one rendered UI did not preserve sibling changes")
+            }
+        } finally {
+            Files.walk(directory).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
         }
         helper.succeed()
     }
@@ -330,6 +395,19 @@ object RuleCodecGameTests {
     )
 
     private fun creatorContextMisc(): CreatorContextMisc = CreatorContextMisc::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+
+    private fun List<EntryCreator.Creator>.firstEditableString(scope: String): EditableStringRuleEntry = firstOrNull { it.scope == scope }
+        ?.findEditableStringEntry()
+        ?: throw GameTestAssertException("Editable string entry $scope did not render")
+
+    private fun EntryCreator.Creator.findEditableStringEntry(): EditableStringRuleEntry? {
+        entry.javaClass.declaredFields.forEach { field ->
+            field.isAccessible = true
+            val value = field.get(entry) ?: return@forEach
+            (value as? EditableStringRuleEntry)?.let { return it }
+        }
+        return null
+    }
 
     private fun testCommonConfig(editMode: Boolean) = object : CommonModSetsCommonConfig {
         override var badgeInModMenu = true

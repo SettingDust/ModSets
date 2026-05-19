@@ -1,0 +1,363 @@
+plan_id: 20260520-fix-edittarget
+objective: "Create plan artifact for completed editTarget fix work: diagnose bug, implement writable editTarget/editTargets, fix stale target list callback issue, and verify compileNeoforgeMinecraft211Kotlin."
+created_at: "2026-05-20"
+created_by: gem-planner
+status: completed
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 3
+  risk_score: low
+tldr: |
+  editTarget work is complete. The completed implementation makes generated target rows writable through RuleEditSession-backed editTarget/editTargets paths, fixes stale target list callback behavior after target edits, and was verified with compileNeoforgeMinecraft211Kotlin.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: "Generated rule target edits are displayed but not persisted to the underlying rule definition."
+      likelihood: low
+      impact: medium
+      mitigation: "Completed implementation routes writable editTarget/editTargets through RuleEditSession update/save paths."
+    - scenario: "Target list callbacks retain stale data after edits and reopened UI shows an old target list."
+      likelihood: low
+      impact: medium
+      mitigation: "Completed review finding fix refreshes/generated callback state after target list changes."
+implementation_specification:
+  code_structure: "Use existing Kotlin generated rule UI and RuleEditSession persistence paths; no new subsystem or markdown documentation."
+  affected_areas:
+    - "Generated rule target edit controls"
+    - "RuleEditSession target persistence"
+    - "Generated rule config refresh/callback state"
+    - "Neoforge 1.21.1 compile verification"
+  component_details:
+    - component: "RuleUiBuilder"
+      responsibility: "Expose writable editTarget/editTargets controls and save updated targets through the rule edit session."
+      interfaces:
+        - "editTarget(scope, target, description)"
+        - "editTargets(scope, targets, description)"
+      dependencies:
+        - component: "RuleEditSession"
+          relationship: "Owns rule mutation and persistence calls for target updates."
+      integration_points:
+        - "Generated rule entry rendering"
+    - component: "RuleEditSession"
+      responsibility: "Apply target and target-list changes to the editable rule definition."
+      interfaces:
+        - "updateEntryTarget"
+        - "updateEntryTargets"
+      dependencies:
+        - component: "RuleSetDefinition"
+          relationship: "Mutates persisted rule entry target data."
+      integration_points:
+        - "ModSetsIngameConfig.saveRuleEdit"
+    - component: "ModSetsIngameConfig"
+      responsibility: "Save rule edits and refresh generated config state so callbacks do not serve stale target lists."
+      interfaces:
+        - "saveRuleEdit(session)"
+        - "refreshRulesConfigsIfNeeded(refreshCommonConfig)"
+      dependencies:
+        - component: "Generated rules config cache"
+          relationship: "Refreshes after edits or Common config callback changes."
+      integration_points:
+        - "ModSetsCommonConfig client update callback"
+contracts:
+  - from_task: diagnose-edittarget
+    to_task: fix-edittarget
+    interface: "Diagnosis identified editTarget/editTargets as display-only or non-persistent generated rule fields."
+    format: "Kotlin UI/persistence handoff notes"
+  - from_task: fix-edittarget
+    to_task: fix-edittarget-review-finding
+    interface: "Writable target implementation exposed stale target-list callback behavior to fix."
+    format: "Kotlin generated config refresh behavior"
+  - from_task: fix-edittarget-review-finding
+    to_task: review-edittarget
+    interface: "Completed implementation and callback refresh fix ready for compile verification/review."
+    format: "Source diff plus Gradle verification result"
+tasks:
+  - id: diagnose-edittarget
+    title: "Diagnose editTarget bug"
+    description: "Identify why generated rule editTarget/editTargets rows were not writable/persistent and define the minimal existing paths to reuse."
+    wave: 1
+    agent: gem-debugger
+    prototype: false
+    covers:
+      - "editTarget bug diagnosis"
+      - "existing UI and persistence path discovery"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Generated rule UI target row construction."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        description: "Rule entry rendering and target visibility behavior."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Rule edit session access and generated config cache refresh."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User requested a plan artifact reflecting already-completed editTarget work."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "diagnosis"
+    verification:
+      - "Diagnosis completed before implementation."
+      - "No standalone minecraft:21.1 common target used as verification."
+    acceptance_criteria:
+      - "Root cause is identified as missing writable persistence path for target fields."
+      - "Existing RuleUiBuilder and RuleEditSession paths are selected for the fix."
+    success_criteria:
+      - "diagnosis.completed == true"
+      - "handoff.target_files.count <= 3"
+    failure_modes:
+      - scenario: "Diagnosis misses generated config cache behavior."
+        likelihood: low
+        impact: medium
+        mitigation: "Follow-up review task explicitly covered stale callback/cache behavior."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config"
+      - "Minecraft generated config UI"
+    test_coverage: "Diagnosis task only; verification delegated to final review compile task."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Reuse existing generated rule UI and RuleEditSession paths."
+      required_test_first: "Not applicable; completed diagnosis artifact."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+      minimal_change: "Identify minimal fix path; do not introduce a new editor subsystem."
+      acceptance_checks:
+        - "Diagnosis captured in this completed plan."
+    research_sources:
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+  - id: fix-edittarget
+    title: "Implement writable editTarget/editTargets"
+    description: "Implement writable generated target fields by wiring editTarget and editTargets changes into RuleEditSession-backed mutation and save behavior."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "writable editTarget"
+      - "writable editTargets"
+      - "target persistence"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - diagnose-edittarget
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Writable target control implementation."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleEditSession.kt"
+        description: "Target mutation helpers, if present in the source tree."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Rule edit save integration."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User requested completed task record."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "implementation"
+    verification:
+      - "Writable target fields implemented before review finding fix."
+      - "Implementation preserves existing RuleEditSession persistence flow."
+    acceptance_criteria:
+      - "editTarget can persist a single target value."
+      - "editTargets can persist target list values."
+      - "No markdown files are created for the implementation."
+    success_criteria:
+      - "edit_target.persistence == true"
+      - "edit_targets.persistence == true"
+    failure_modes:
+      - scenario: "Target strings save to UI state only and not to rule JSON/edit session state."
+        likelihood: low
+        impact: medium
+        mitigation: "Use RuleEditSession-backed update methods instead of transient UI fields."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config"
+      - "Gradle Cloche"
+    test_coverage: "Final compile verification recorded in review-edittarget."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Writable target implementation already completed."
+      required_test_first: "Not applicable; completed task record."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+      minimal_change: "Wire generated controls to existing edit session persistence only."
+      acceptance_checks:
+        - "editTarget/editTargets are writable through the generated rule UI path."
+    research_sources:
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: fix-edittarget-review-finding
+    title: "Fix stale target list callback issue"
+    description: "Address the review finding where target-list callback/generated config state could remain stale after editTarget/editTargets changes."
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "stale target list callback fix"
+      - "generated rule config refresh after edits"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - fix-edittarget
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Save and refresh behavior after rule edits."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt"
+        description: "Common config callback integration for generated rule config refresh."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Target list callback consumers."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User requested completed review-finding fix record."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "review finding fix"
+    verification:
+      - "Stale target list callback issue fixed before final compile verification."
+      - "Generated rule config refresh behavior included in completed implementation."
+    acceptance_criteria:
+      - "Target list callbacks do not serve stale target data after saved edits."
+      - "Generated rule configs refresh after relevant edit/save paths."
+    success_criteria:
+      - "target_list_callback.stale == false"
+      - "rules_config.refresh_after_edit == true"
+    failure_modes:
+      - scenario: "Refresh is applied after direct saves but not after Common config client callback changes."
+        likelihood: low
+        impact: medium
+        mitigation: "Include ModSetsCommonConfig callback integration in affected areas and context files."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config"
+      - "Minecraft generated config UI"
+    test_coverage: "Final compile verification recorded in review-edittarget."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Stale target list callback review finding already addressed."
+      required_test_first: "Not applicable; completed task record."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+      minimal_change: "Refresh generated config/callback state after target edits without adding a new cache layer."
+      acceptance_checks:
+        - "Stale target list callback finding is closed."
+    research_sources:
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: review-edittarget
+    title: "Review and verify editTarget fix"
+    description: "Review the completed editTarget changes and record compile verification using the concrete Neoforge 1.21.1 loader target."
+    wave: 4
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "completed implementation review"
+      - "compileNeoforgeMinecraft211Kotlin verification"
+      - "plan artifact preservation"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - fix-edittarget-review-finding
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Reviewed writable target controls."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Reviewed save/refresh behavior."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt"
+        description: "Reviewed callback refresh behavior."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User requested completed review and compile verification record."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "review and verification"
+    verification:
+      - "./gradlew compileNeoforgeMinecraft211Kotlin completed successfully."
+      - "Plan artifact stored at docs/plan/20260520-fix-edittarget/plan.yaml."
+      - "No markdown files created for this planning artifact."
+    acceptance_criteria:
+      - "compileNeoforgeMinecraft211Kotlin passes."
+      - "Plan records completed tasks and acceptance checks."
+      - "No markdown files are created."
+    success_criteria:
+      - "gradle.compileNeoforgeMinecraft211Kotlin.exit_code == 0"
+      - "plan_artifact.path == 'docs/plan/20260520-fix-edittarget/plan.yaml'"
+      - "markdown_files_created == 0"
+    failure_modes:
+      - scenario: "Verification uses an unsupported standalone common target instead of a concrete loader target."
+        likelihood: low
+        impact: medium
+        mitigation: "Record compileNeoforgeMinecraft211Kotlin as the verification command and avoid compileMinecraft211Kotlin/compileCommon211Kotlin."
+    tech_stack:
+      - "Kotlin"
+      - "Gradle"
+      - "Neoforge 1.21.1"
+    test_coverage: "Verified with ./gradlew compileNeoforgeMinecraft211Kotlin."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Work is already completed and verified."
+        - "Do not create markdown files for this plan request."
+      required_test_first: "Not applicable; completed review record."
+      target_files:
+        - "docs/plan/20260520-fix-edittarget/plan.yaml"
+      minimal_change: "Record completed plan only."
+      acceptance_checks:
+        - "docs/plan/20260520-fix-edittarget/plan.yaml exists."
+        - "Task statuses are completed for diagnose-edittarget, fix-edittarget, fix-edittarget-review-finding, and review-edittarget."
+    research_sources:
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+      - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt"
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null

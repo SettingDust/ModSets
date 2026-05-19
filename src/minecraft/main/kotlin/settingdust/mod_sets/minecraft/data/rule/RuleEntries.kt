@@ -171,13 +171,13 @@ internal object EditableRuleEntryRenderer {
 
 private fun RuleUiBuilder.editTarget(scope: RuleUiScope, target: String) {
     if (ModSetsCommonConfig.instance.editMode && ModSetsCommonConfig.instance.showInternalIds) {
-        editString(scope.child("target"), "Target", target, missingTargetDescription(target))
+        editTarget(scope, target, missingTargetDescription(target))
     }
 }
 
 private fun RuleUiBuilder.editTargets(scope: RuleUiScope, targets: List<String>) {
     if (!ModSetsCommonConfig.instance.editMode || !ModSetsCommonConfig.instance.showInternalIds) return
-    editStringList(scope.child("targets"), "Targets", targets, Component.empty())
+    editTargets(scope, targets, Component.empty())
     if (ModSetsCommonConfig.instance.showMissingTargets) targets.filter { it !in ModSetsIngameConfig.modSets() }
         .forEach {
             entry(
@@ -190,25 +190,6 @@ private fun RuleUiBuilder.editTargets(scope: RuleUiScope, targets: List<String>)
                 Component.literal("No mod set with this id is loaded.")
             )
         }
-}
-
-private fun RuleUiBuilder.editStringList(
-    scope: RuleUiScope,
-    name: String,
-    values: List<String>,
-    description: Component?
-) {
-    if (!ModSetsCommonConfig.instance.editMode) return
-    grouped(scope, Component.literal(name), description, true) {
-        values.forEachIndexed { index, value ->
-            editString(
-                scope.child(index.toString()),
-                "${name.dropLastWhile { it == 's' }} ${index + 1}",
-                value,
-                description
-            )
-        }
-    }
 }
 
 private fun RuleUiBuilder.modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {

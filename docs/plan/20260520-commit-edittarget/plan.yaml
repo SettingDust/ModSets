@@ -1,0 +1,140 @@
+plan_id: 20260520-commit-edittarget
+objective: "Create one local Conventional Commit for the completed editTarget fix changes and plan artifact without pushing."
+created_at: "2026-05-20"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 0
+  risk_score: low
+tldr: |
+  Commit the current editTarget fix and related plan artifact locally. Inspect status, stage intended files only, create one Conventional Commit, report post-commit status, and do not push.
+open_questions: [ ]
+gaps: [ ]
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: "Unrelated local changes are staged into the commit."
+      likelihood: low
+      impact: medium
+      mitigation: "Inspect git status and stage only files belonging to the editTarget fix and requested plan artifacts."
+    - scenario: "Commit is accidentally pushed to a remote."
+      likelihood: low
+      impact: medium
+      mitigation: "Do not run any push command; local commit only."
+implementation_specification:
+  code_structure: "Use Git staging and local commit workflow only; no code implementation beyond existing changes."
+  affected_areas:
+    - "Local Git index"
+    - "editTarget fix source changes"
+    - "docs/plan plan artifacts"
+  component_details:
+    - component: "Git working tree"
+      responsibility: "Expose current changed files for staging decision."
+      interfaces:
+        - "git status --short"
+        - "git diff --stat"
+      dependencies: [ ]
+      integration_points:
+        - "Local repository"
+    - component: "Git commit"
+      responsibility: "Record intended staged changes as a local Conventional Commit."
+      interfaces:
+        - "git add"
+        - "git commit -m"
+      dependencies:
+        - component: "Git index"
+          relationship: "Contains only intended editTarget fix files and plan artifacts before commit."
+      integration_points:
+        - "Local repository history"
+contracts: [ ]
+tasks:
+  - id: commit-edittarget
+    title: "Commit editTarget fix locally"
+    description: "Inspect Git status, stage intended editTarget fix changes and plan artifacts, create one local Conventional Commit, then report post-commit status without pushing."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "git status inspection"
+      - "intended file staging"
+      - "local Conventional Commit"
+      - "post-commit status report"
+      - "no push"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: [ ]
+    conflicts_with: [ ]
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Current editor file and part of editTarget fix scope."
+      - path: "docs/plan/20260520-fix-edittarget/plan.yaml"
+        description: "Completed editTarget fix plan artifact to include if still uncommitted."
+      - path: "docs/plan/20260520-commit-edittarget/plan.yaml"
+        description: "This commit workflow plan artifact."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User explicitly requested local commit for current editTarget fix changes and plan artifact."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 120
+    focus_area: "git workflow"
+    verification:
+      - "git status --short inspected before staging."
+      - "Staged diff inspected before commit."
+      - "git log -1 --oneline checked after commit."
+      - "git status --short reported after commit."
+    acceptance_criteria:
+      - "git status inspected"
+      - "intended files staged"
+      - "one local commit created"
+      - "post-commit status reported"
+      - "no push"
+    success_criteria:
+      - "git.status.inspected == true"
+      - "git.commit.created == true"
+      - "git.push.executed == false"
+    failure_modes:
+      - scenario: "Plan artifact created for this commit remains unstaged after the commit."
+        likelihood: low
+        impact: medium
+        mitigation: "Stage docs/plan/20260520-commit-edittarget/plan.yaml along with intended editTarget files before committing."
+      - scenario: "Existing previous local commit already contains requested changes, leaving no changes to commit."
+        likelihood: low
+        impact: medium
+        mitigation: "If status is clean, report the latest commit and that no new commit was needed rather than fabricating changes."
+    tech_stack:
+      - "Git"
+      - "Conventional Commits"
+    test_coverage: "Git status/log verification only; no code test required for commit operation."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "User requested local commit only; do not push."
+        - "Use Conventional Commit style."
+      required_test_first: "Not applicable; commit workflow task."
+      target_files:
+        - "docs/plan/20260520-commit-edittarget/plan.yaml"
+      minimal_change: "Commit only intended current editTarget fix changes and plan artifacts."
+      acceptance_checks:
+        - "git status --short before staging is recorded in terminal output."
+        - "git commit creates exactly one local commit for remaining requested changes."
+        - "git status --short after commit is reported."
+    research_sources:
+      - "docs/plan/20260520-fix-edittarget/plan.yaml"
+      - "/memories/repo/research_plan_conventions.md"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+patterns_found:
+  - name: "Plan artifacts under docs/plan/{plan_id}/plan.yaml"
+    description: "Repository convention stores task plans as YAML artifacts under docs/plan directories."
+    confidence: 0.86
