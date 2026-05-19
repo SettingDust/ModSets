@@ -1,0 +1,466 @@
+plan_id: 20260519-editable-rules-refactor
+objective: "Implement editable rule edit mode, split overly complex classes/files, and separate edit-mode rendering from runtime render functions."
+created_at: "2026-05-19"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 5
+  risk_score: medium
+tldr: |
+  Introduce a codec-backed editable rule model and save path for edit mode, while keeping the existing transient dynamic Fzzy rule root. Split RuleUiBuilder into runtime/edit/widget responsibilities and move edit-mode render orchestration out of RuleEntryDefinition.render. Validate with existing Minecraft 1.21.1 loader compile tasks and GameTest coverage updates.
+open_questions:
+  - question: "Should Component editing expose raw JSON text or plain string widgets?"
+    context: "Persisting Component.string loses styled/rich Component JSON; safest editable path should preserve Component codec JSON unless the user explicitly chooses plain text conversion."
+    type: research
+    affects:
+      - editable-rule-model
+      - rule-edit-ui
+      - rule-edit-save
+
+gaps:
+  - description: "No current non-transient edit model maps UI changes back to RuleSetDefinition and rule files."
+    refinement_requests:
+      - query: "Confirm preferred UX for editing Component JSON versus simple text."
+        source_hint: "User decision after prototype, if rich text editing becomes a blocker."
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "Rule saves flatten styled Component JSON into plain strings."
+      likelihood: medium
+      impact: high
+      mitigation: "Use Component codec JSON fields or raw JSON text roundtrip for persisted edit fields; add a GameTest for styled Component preservation."
+    - scenario: "Refactor breaks ConfigGroup collapse because generated children lose inherited CreatorContext.groups."
+      likelihood: medium
+      impact: high
+      mitigation: "Keep group context management centralized and retain existing group inheritance GameTest."
+    - scenario: "Edit-mode generated config writes through transient Fzzy roots and overwrites user-authored JSON unexpectedly."
+      likelihood: low
+      impact: high
+      mitigation: "Keep player rule config root EntryTransient; persist only through explicit codec-backed rule edit save path."
+  assumptions:
+    - "Implementation may add focused Kotlin files but should avoid documentation files."
+    - "Validation uses compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin, not compileMinecraft211Kotlin."
+    - "Existing RuleSetDefinition.CODEC and writeJson remain the authoritative persistence boundary."
+implementation_specification:
+  code_structure: "Keep generated per-rule Fzzy config roots stable and transient. Add a focused editable rule model/save boundary near rule data/config loading. Split RuleUiBuilder responsibilities into runtime rendering, edit rendering, and widget entries without changing external runtime behavior."
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule"
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft"
+    - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule"
+  component_details:
+    - component: "Editable rule persistence"
+      responsibility: "Load, mutate, validate, and save rule definitions through RuleSetDefinition.CODEC/writeJson while preserving Component JSON."
+      interfaces:
+        - "RuleSetDefinition.CODEC"
+        - "RuleSetDefinition.writeJson(path, ruleSet)"
+        - "ModSetsIngameConfig rule file path/index lookup"
+      dependencies:
+        - component: "ModSetsIngameConfig"
+          relationship: "Supplies loaded rule ids and refreshes generated configs after save."
+      integration_points:
+        - "config/modsets/rules/*.json"
+        - "ModSetsIngameConfig.load/refreshRulesConfigsIfNeeded"
+    - component: "Rule edit renderer"
+      responsibility: "Render edit-mode controls and diagnostics separately from runtime entry rendering."
+      interfaces:
+        - "RuleEntryDefinition.render runtime path"
+        - "RuleUiBuilder edit renderer functions"
+      dependencies:
+        - component: "RuleUiBuilder context/group state"
+          relationship: "Must reuse group context inheritance for nested edit controls."
+      integration_points:
+        - "RuleUiBuilder.ruleSet"
+        - "RuleUiBuilder.entries"
+    - component: "Rule UI widgets"
+      responsibility: "Contain Fzzy ValidatedString/ValidatedBoolean/ValidatedChoice widget implementations extracted from RuleUiBuilder."
+      interfaces:
+        - "EntryCreator"
+        - "ValidatedField text/description providers"
+      dependencies:
+        - component: "RuleUiState"
+          relationship: "Runtime widgets continue reading/writing enabled target state."
+      integration_points:
+        - "runtime toggle/choice/mod_set_group UI"
+contracts:
+  - from_task: "editable-rule-model"
+    to_task: "rule-edit-ui"
+    interface: "Editable rule session API"
+    format: "Kotlin functions/classes exposing rule id, editable RuleSetDefinition copy, codec-backed field update helpers, validation errors, and explicit save."
+  - from_task: "editable-rule-model"
+    to_task: "rule-edit-save"
+    interface: "Rule save/refresh API"
+    format: "Save validates with RuleSetDefinition.writeJson, reloads affected rules, and refreshes generated configs without duplicate registration."
+  - from_task: "rule-ui-split"
+    to_task: "rule-edit-ui"
+    interface: "Separated renderer entry points"
+    format: "Runtime render functions remain behavior-compatible; edit render functions can emit controls before/around runtime widgets without being embedded in render bodies."
+  - from_task: "rule-edit-ui"
+    to_task: "rule-edit-tests"
+    interface: "Observable generated creator scopes and saved JSON"
+    format: "GameTests inspect generated scopes/group metadata and parse saved JSON through RuleSetDefinition.CODEC."
+tasks:
+  - id: "editable-rule-model"
+    title: "Add codec-backed editable rule model"
+    description: "Create the minimal edit-session/save boundary needed for edit mode to mutate RuleSetDefinition data and write config/rules JSON explicitly through the existing codec validation path. Preserve rich Component JSON by avoiding Component.string for persisted fields."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "edit mode allows editing rules"
+      - "preserve rich Component JSON"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt"
+        description: "Authoritative codec/writeJson boundary."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Rule loading/cache refresh owner."
+      - path: "docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml"
+        description: "Research source for persistence and UI constraints."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from research summary and repository findings."
+        timestamp: "2026-05-19"
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 220
+    focus_area: "editable persistence"
+    verification:
+      - "Add/update GameTests for codec-backed edit save and Component JSON preservation."
+      - "Run ./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin."
+    acceptance_criteria:
+      - "Edit-mode changes are persisted only through an explicit rule edit save path."
+      - "Saved rule JSON parses through RuleSetDefinition.CODEC after every edit save."
+      - "Styled/rich Component JSON survives an edit/save roundtrip unless that exact field was intentionally changed."
+      - "Generated per-rule config root remains EntryTransient."
+    success_criteria:
+      - "saved_rule_json_parses === true"
+      - "component_json_preserved === true"
+      - "compileFabric211Kotlin.failed === 0"
+      - "compileNeoforgeMinecraft211Kotlin.failed === 0"
+    failure_modes:
+      - scenario: "Plain string edit widgets replace JSON Components and drop style/translation data."
+        likelihood: medium
+        impact: high
+        mitigation: "Represent persisted Component edits as codec JSON/raw JSON or preserve untouched encoded values."
+    tech_stack:
+      - Kotlin
+      - Mojang Codec
+      - Gson
+      - Fzzy Config
+    test_coverage: "GameTest coverage for save path, validation failure, and Component preservation."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "RuleSetDefinition.CODEC/writeJson already provide encode-validate-write."
+        - "Existing per-rule config root is transient and should stay transient."
+      required_test_first: "Add failing GameTest for editing a styled Component rule and saving without losing JSON style."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEditSession.kt"
+      minimal_change: "Add focused edit-session/save API; do not replace rule loading architecture."
+      acceptance_checks:
+        - "./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin"
+    research_sources:
+      - "docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml"
+      - "/memories/repo/research_fzzy_config_edit_model.md"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "rule-ui-split"
+    title: "Split RuleUiBuilder into focused UI responsibilities"
+    description: "Extract widget entry classes and edit/runtime renderer responsibilities from RuleUiBuilder while preserving generated scope names and ConfigGroup inheritance behavior."
+    wave: 2
+    agent: gem-code-simplifier
+    prototype: false
+    covers:
+      - "split overly complex classes/files by suitable granularity"
+      - "edit-mode render should be separate functions"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "editable-rule-model"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Current complexity center with edit diagnostics, runtime rendering, group context, and widget classes."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        description: "Current render bodies interleave edit-mode and runtime rendering."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Existing UI invariant tests."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from class complexity and render-separation objective."
+        timestamp: "2026-05-19"
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 260
+    focus_area: "UI refactor"
+    verification:
+      - "Existing ruleUiGroupsOwnGeneratedChildren and ruleUiNestedChildrenInheritConfigGroupContext continue passing."
+      - "Run ./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin."
+    acceptance_criteria:
+      - "RuleUiBuilder no longer contains all widget classes and edit/render logic in one file."
+      - "RuleEntryDefinition.render implementations delegate to separate edit/runtime render functions instead of interleaving all edit-mode rows inline."
+      - "Generated scopes for existing runtime UI remain stable for current GameTests."
+      - "Nested generated children still inherit ConfigGroup context."
+    success_criteria:
+      - "rule_ui_group_context_tests.failed === 0"
+      - "estimated_changed_files <= 3"
+      - "compileFabric211Kotlin.failed === 0"
+      - "compileNeoforgeMinecraft211Kotlin.failed === 0"
+    failure_modes:
+      - scenario: "Extracted renderers duplicate group state and nested children stop collapsing under ConfigGroup."
+        likelihood: medium
+        impact: high
+        mitigation: "Keep group stack ownership in one context object and pass it into both renderers."
+    tech_stack:
+      - Kotlin
+      - Fzzy Config
+    test_coverage: "Reuse and extend UI builder GameTests for scope stability and group context."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Generated children must inherit EntryCreator.CreatorContext.groups."
+        - "RuleUiScope sibling disambiguation is already tested and should stay behavior-compatible."
+      required_test_first: "Add/update a test that edit-mode renderer emits edit scopes separately while runtime scopes stay present."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+      minimal_change: "Move classes/functions by responsibility; avoid broad API redesign."
+      acceptance_checks:
+        - "./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin"
+    research_sources:
+      - "docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml"
+      - "/memories/repo/research_dynamic_rule_config_ui.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "rule-edit-ui"
+    title: "Wire editable rule controls into edit mode"
+    description: "Replace read-only edit diagnostics for supported fields with editable controls backed by the edit-session API, including explicit save/validation feedback, while keeping runtime toggles functional."
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "edit mode allows editing rules"
+      - "edit-mode render separate functions"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "editable-rule-model"
+      - "rule-ui-split"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "EntryCreator row emission and group context."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        description: "Rule entry type metadata and render entry points."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt"
+        description: "Generated per-rule entry root."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for user-visible edit mode."
+        timestamp: "2026-05-19"
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 280
+    focus_area: "editable UI"
+    verification:
+      - "GameTest verifies edit-mode controls update editable model and save parseable JSON."
+      - "Run ./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin."
+    acceptance_criteria:
+      - "In edit mode, supported rule fields can be changed from the generated UI instead of being read-only diagnostics."
+      - "Unsupported or unsafe fields remain diagnostics with clear validation feedback rather than silently corrupting JSON."
+      - "Runtime enable/disable and choice widgets keep existing behavior."
+      - "Saving an edit refreshes generated rule configs so reopened UI shows the new rule values."
+    success_criteria:
+      - "editable_ui_save_roundtrip.failed === 0"
+      - "runtime_widget_behavior_unchanged === true"
+      - "compileFabric211Kotlin.failed === 0"
+      - "compileNeoforgeMinecraft211Kotlin.failed === 0"
+    failure_modes:
+      - scenario: "Editable controls mutate runtime disabled-mod state instead of rule definition state."
+        likelihood: medium
+        impact: medium
+        mitigation: "Keep edit-session state separate from RuleUiState and only invoke RuleUiState from runtime widget entries."
+    tech_stack:
+      - Kotlin
+      - Fzzy Config
+      - Minecraft Component
+    test_coverage: "GameTest for editable text/boolean/list fields, validation errors, save, refresh."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Existing edit diagnostics are read-only because no save model was wired."
+        - "Use explicit codec rewrite; do not rely on Fzzy serializing EntryTransient roots."
+      required_test_first: "Add failing GameTest that edit mode changes a rule field and persists through RuleSetDefinition.CODEC."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleEditRenderer.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt"
+      minimal_change: "Support current rule entry field edits; do not add rule creation/deletion unless needed for editing existing rules."
+      acceptance_checks:
+        - "./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin"
+    research_sources:
+      - "docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml"
+      - "/memories/repo/research_fzzy_config_edit_model.md"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "rule-edit-tests"
+    title: "Expand rule edit and refactor regression tests"
+    description: "Add focused GameTests covering editable save behavior, Component preservation, render separation invariants, group context inheritance, and cache refresh after rule edits."
+    wave: 4
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "acceptance coverage"
+      - "regression protection"
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "rule-edit-ui"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Existing GameTest suite for rule codec/UI invariants."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt"
+        description: "Codec write/read boundary under test."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for verification completion."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 180
+    focus_area: "tests"
+    verification:
+      - "Run ./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin."
+      - "Run available Minecraft 1.21.1 GameTest task if configured by project scripts."
+    acceptance_criteria:
+      - "Tests fail on Component.string persistence regression."
+      - "Tests fail if edit-mode controls disappear or become read-only for supported fields."
+      - "Tests fail if group context inheritance regresses."
+      - "Tests use loader compile targets from project memory."
+    success_criteria:
+      - "new_tests_compile === true"
+      - "compileFabric211Kotlin.failed === 0"
+      - "compileNeoforgeMinecraft211Kotlin.failed === 0"
+    failure_modes:
+      - scenario: "GameTests become too coupled to private Fzzy implementation details and fail across minor dependency changes."
+        likelihood: medium
+        impact: medium
+        mitigation: "Assert observable scopes, parseability, and stable public behavior; reuse existing reflection pattern only where already established."
+    tech_stack:
+      - Kotlin
+      - Minecraft GameTest
+    test_coverage: "Regression tests for all high-risk acceptance criteria."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Existing RuleCodecGameTests already has fixtures and creatorContext helpers."
+      required_test_first: "N/A; this task finalizes and broadens tests after implementation tasks."
+      target_files:
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt"
+      minimal_change: "Add focused tests and helper fixtures only where needed."
+      acceptance_checks:
+        - "./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin"
+    research_sources:
+      - "docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml"
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+  - id: "rule-edit-review"
+    title: "Review editable rule persistence and UI refactor"
+    description: "Review the implementation for data-loss risk, scope/group regressions, over-engineering, and adherence to transient-root constraints."
+    wave: 5
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "quality gate"
+      - "data-loss risk review"
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "rule-edit-tests"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft"
+        description: "Rule UI/config implementation area."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule"
+        description: "Rule codec/edit persistence implementation area."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial review gate for high-risk persistence changes."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "review"
+    verification:
+      - "Confirm compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin results are clean."
+      - "Confirm no markdown documentation files were added."
+    acceptance_criteria:
+      - "No path traversal or unsafe rule id/path derivation is introduced."
+      - "Rule JSON writes are explicit, validated, and limited to config/rules files."
+      - "No broad refactor beyond requested complexity split."
+      - "No implementation task reviews its own work."
+    success_criteria:
+      - "review_findings.blocking === 0"
+      - "security_sensitive_paths_safe === true"
+    failure_modes:
+      - scenario: "Save path allows unexpected file locations or unvalidated JSON writes."
+        likelihood: low
+        impact: high
+        mitigation: "Constrain save targets to known loaded rule paths and validate via codec before write."
+    tech_stack:
+      - Kotlin
+      - Fzzy Config
+      - Mojang Codec
+    test_coverage: "Review validates tests cover persistence and UI invariants."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Use research findings as source of expected architecture."
+      required_test_first: "N/A"
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt"
+      minimal_change: "Read-only review; do not modify files."
+      acceptance_checks:
+        - "./gradlew compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin"
+    research_sources:
+      - "docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml"
+      - "/memories/repo/research-fzzy-persistence.md"
+    requires_review: false
+    review_depth: full
+    review_security_sensitive: true
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  user_approval_required_before_implementation: false
+  plan_path: "docs/plan/20260519-editable-rules-refactor/plan.yaml"

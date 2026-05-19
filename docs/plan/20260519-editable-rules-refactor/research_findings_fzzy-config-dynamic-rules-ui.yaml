@@ -1,0 +1,314 @@
+plan_id: 20260519-editable-rules-refactor
+objective: Research implementation for editable rule edit mode, complexity split, and extracting edit-mode render functions in ModSets
+focus_area: Fzzy Config dynamic rules UI, RuleUiBuilder/ModSetsIngameConfig complexity, rule JSON persistence/edit model
+created_at: '2026-05-19'
+created_by: gem-researcher
+status: completed
+tldr: |
+  - Rule UI is generated dynamically from transient per-rule Fzzy configs; user-facing enable/disable widgets mutate ModSetsDisabledMods immediately.
+  - Edit mode currently renders read-only diagnostics/pseudo-fields inside RuleUiBuilder, not persisted edit controls.
+  - Rule JSON persistence boundary exists through RuleSetDefinition.CODEC and writeJson; load path migrates legacy JSON before parsing.
+  - ModSetsIngameConfig owns rule loading and generated config cache invalidation keyed by editMode and rule ids.
+research_metadata:
+  methodology: memory + file_search + semantic_search + grep_search + read_file
+  scope: Kotlin files for dynamic Fzzy rule UI, rule loading/cache, codecs, migration, common config toggles, and existing game tests
+  confidence: high
+  coverage: 91
+  decision_blockers: 0
+  research_blockers: 0
+files_analyzed:
+  - file: RuleUiBuilder.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+    purpose: Builds Fzzy EntryCreator rows from rule definitions and edit-mode diagnostics.
+    key_elements:
+      - element: RuleUiBuilder.ruleSet
+        type: function
+        location: RuleUiBuilder.kt:23
+        description: Creates top-level ConfigGroup, optional rule-file diagnostic, then renders rule entries under group context.
+        language: kotlin
+      - element: RuleUiBuilder.editText/editBoolean/editStringList
+        type: function
+        location: RuleUiBuilder.kt:42
+        description: Edit-mode-only pseudo fields; string fields are diagnostics, boolean fields are inactive boolean widgets.
+        language: kotlin
+      - element: RuleUiBuilder.toggle/choice/modSetGroup/grouped
+        type: function
+        location: RuleUiBuilder.kt:66
+        description: Runtime render functions for rule widgets and groups.
+        language: kotlin
+      - element: RuleUiScope
+        type: class
+        location: RuleUiBuilder.kt:223
+        description: Sanitizes/disambiguates generated Fzzy scopes.
+        language: kotlin
+    lines: 234
+  - file: ModSetsIngameConfig.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt
+    purpose: Loads modsets/rules JSON and manages generated per-rule config registration cache.
+    key_elements:
+      - element: load
+        type: function
+        location: ModSetsIngameConfig.kt:35
+        description: Reads modsets.json, invokes ModSetLoadCallback, migrates/parses config/rules/*.json, then refreshes generated rules configs.
+        language: kotlin
+      - element: refreshRulesConfigsIfNeeded
+        type: function
+        location: ModSetsIngameConfig.kt:71
+        description: Refreshes common config, compares editMode/rule ids/cache presence, and registers per-rule configs when changed.
+        language: kotlin
+      - element: shouldReloadRulesConfigs
+        type: function
+        location: ModSetsIngameConfig.kt:82
+        description: Pure cache invalidation predicate tested by game tests.
+        language: kotlin
+    lines: 106
+  - file: ModSetsRulesEntryCreator.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt
+    purpose: Stable transient Fzzy entry root for each rule config.
+    key_elements:
+      - element: ModSetsRulesEntryCreator
+        type: class
+        location: ModSetsRulesEntryCreator.kt:6
+        description: Implements EntryCreator and EntryTransient; refreshes rules config cache, fetches RuleSetDefinition, delegates to RuleUiBuilder.
+        language: kotlin
+    lines: 12
+  - file: ModSetsRulesConfig.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt
+    purpose: Service-loaded per-rule Fzzy Config abstraction and config registration strategy.
+    key_elements:
+      - element: load
+        type: function
+        location: ModSetsRulesConfig.kt:17
+        description: In editMode uses registerAndLoadConfig; otherwise registerConfig with a transient config instance.
+        language: kotlin
+      - element: configPath
+        type: function
+        location: ModSetsRulesConfig.kt:30
+        description: Derives sanitized rules/<id> Fzzy config path.
+        language: kotlin
+    lines: 40
+  - file: RuleEntries.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt
+    purpose: Rule entry data model, codecs, and render delegation.
+    key_elements:
+      - element: LabelRuleEntryDefinition.render
+        type: function
+        location: RuleEntries.kt:18
+        description: Calls editEntryType, editText, then runtime label renderer.
+        language: kotlin
+      - element: ToggleRuleEntryDefinition.render
+        type: function
+        location: RuleEntries.kt:39
+        description: Calls edit metadata then runtime toggle renderer.
+        language: kotlin
+      - element: GroupRuleEntryDefinition.render
+        type: function
+        location: RuleEntries.kt:126
+        description: Calls edit metadata and boolean diagnostic before grouped nested entry render.
+        language: kotlin
+    lines: 151
+  - file: RuleSetDefinition.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt
+    purpose: Authoritative rule-set codec and JSON write/validation boundary.
+    key_elements:
+      - element: RuleSetDefinition.CODEC
+        type: variable
+        location: RuleSetDefinition.kt:17
+        description: Encodes text, optional description defaulting to empty, and entries list.
+        language: kotlin
+      - element: writeJson
+        type: function
+        location: RuleSetDefinition.kt:26
+        description: Encodes, validates by reparsing, then writes pretty JSON.
+        language: kotlin
+    lines: 34
+  - file: RuleFileMigrator.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt
+    purpose: In-place migration from legacy controller/rules JSON to entries/type JSON.
+    key_elements:
+      - element: migrateIfNeeded
+        type: function
+        location: RuleFileMigrator.kt:13
+        description: Detects legacy controller/group shape, writes .bak once, validates migrated RuleSetDefinition, then writes JSON.
+        language: kotlin
+    lines: 91
+  - file: ModSetsCommonConfig.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt
+    purpose: Common Fzzy config facade for developer/edit-mode flags and refresh hook.
+    key_elements:
+      - element: register
+        type: function
+        location: ModSetsCommonConfig.kt:26
+        description: Registers GUI config only in developerMode; otherwise uses registerAndLoadNoGuiConfig.
+        language: kotlin
+      - element: refreshRulesConfigsAfterClientUpdate
+        type: function
+        location: ModSetsCommonConfig.kt:16
+        description: Updates singleton and refreshes generated rule config cache after client config changes.
+        language: kotlin
+    lines: 35
+  - file: RuleCodecGameTests.kt
+    path: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt
+    purpose: Existing game tests for codecs, migration, config cache, RuleUiBuilder grouping, and read-only diagnostics.
+    key_elements:
+      - element: ruleUiReadOnlyDiagnosticsDoNotRenderTypeEditor
+        type: function
+        location: RuleCodecGameTests.kt:200
+        description: Locks current editEntryType no-op behavior.
+        language: kotlin
+      - element: ruleConfigReloadTracksEditModeAndRuleIds
+        type: function
+        location: RuleCodecGameTests.kt:124
+        description: Covers generated rule config cache invalidation.
+        language: kotlin
+    lines: 279
+patterns_found:
+  - category: architecture
+    pattern: Stable transient config root with dynamic EntryCreator rows
+    description: Per-rule Configs expose one EntryTransient/EntryCreator root; rows are emitted at screen creation time from current rules map.
+    examples:
+      - file: ModSetsRulesEntryCreator.kt
+        location: ModSetsRulesEntryCreator.kt:6
+        snippet: class ModSetsRulesEntryCreator(private val ruleId: String) : EntryCreator, EntryTransient
+    prevalence: common
+  - category: structure
+    pattern: Data definitions render themselves through RuleUiBuilder
+    description: Each RuleEntryDefinition subtype owns codec fields and calls builder edit/runtime render methods in render().
+    examples:
+      - file: RuleEntries.kt
+        location: RuleEntries.kt:39
+        snippet: builder.editEntryType(scope, this); builder.editText(scope, text, description); builder.toggle(scope, target, text, description)
+    prevalence: common
+  - category: testing
+    pattern: GameTest covers pure rule codec/UI invariants
+    description: Tests instantiate RuleUiBuilder with synthetic CreatorContext and inspect generated scopes/group metadata.
+    examples:
+      - file: RuleCodecGameTests.kt
+        location: RuleCodecGameTests.kt:159
+        snippet: val builder = RuleUiBuilder(creatorContext())
+    prevalence: common
+related_architecture:
+  components_relevant_to_domain:
+    - component: ModSetsIngameConfig
+      responsibility: Runtime source of modsets/rules maps and generated rules config cache.
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt
+      relationship_to_domain: Supplies RuleSetDefinition data consumed by generated UI and reloads generated Fzzy configs when editMode/rule ids change.
+    - component: RuleUiBuilder
+      responsibility: Converts RuleSetDefinition entries into Fzzy EntryCreator rows.
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+      relationship_to_domain: Main complexity center and current edit-mode rendering location.
+    - component: RuleSetDefinition
+      responsibility: Codec and JSON save validation boundary for rule files.
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt
+      relationship_to_domain: Existing persistence primitive for future editable model.
+  interfaces_used_by_domain:
+    - interface: EntryCreator
+      location: RuleUiBuilder.kt / ModSetsRulesEntryCreator.kt
+      usage_pattern: Dynamic row creation via createEntry(context) returning Fzzy creators.
+    - interface: EntryTransient
+      location: ModSetsRulesEntryCreator.kt
+      usage_pattern: Prevents generated rule UI root from participating in Fzzy config serialization.
+  data_flow_involving_domain: config/rules/*.json -> RuleFileMigrator.migrateIfNeeded -> RuleSetDefinition.CODEC.parse -> ModSetsIngameConfig.rules -> ModSetsRulesEntryCreator.createEntry -> RuleUiBuilder -> Fzzy widgets; runtime toggles update ModSetsDisabledMods through RuleUiState.
+  key_relationships_to_domain:
+    - from: ModSetsRulesEntryCreator
+      to: RuleUiBuilder
+      relationship: calls
+    - from: RuleEntryDefinition subtypes
+      to: RuleUiBuilder
+      relationship: calls
+    - from: RuleUiBuilder runtime widgets
+      to: RuleUiState
+      relationship: calls
+    - from: RuleFileMigrator
+      to: RuleSetDefinition.writeJson
+      relationship: calls
+related_technology_stack:
+  languages_used_in_domain:
+    - Kotlin
+  frameworks_used_in_domain:
+    - name: Fzzy Config
+      usage_in_domain: Config registration, EntryCreator dynamic rows, ConfigGroup grouping, validated widget entries.
+    - name: Minecraft GameTest
+      usage_in_domain: Version-specific integration-style tests for codecs and UI builder invariants.
+  libraries_used_in_domain:
+    - name: Mojang DataFixerUpper Codec
+      purpose_in_domain: RuleSetDefinition and RuleEntryDefinition JSON parse/encode validation.
+    - name: Gson
+      purpose_in_domain: Pretty JSON output and JSON tree parsing for migration/tests.
+    - name: Apache Commons IO FilenameUtils
+      purpose_in_domain: Rule id derivation from rule JSON filenames.
+  external_apis_used_in_domain: []
+related_conventions:
+  naming_patterns_in_domain: Rule entry data classes end with RuleEntryDefinition; render methods delegate to builder methods named by UI intent (toggle, choice, modSetGroup, grouped).
+  structure_of_domain: Common Kotlin sources define shared rule UI/data behavior; version-specific Kotlin provides Minecraft/Fzzy concrete config classes and GameTests.
+  error_handling_in_domain: Load/migration paths use runCatching and log failures; codec parse/encode validation uses getOrThrow to convert DataResult errors into exceptions.
+  testing_in_domain: GameTest methods are in src/minecraft/21.1 and throw GameTestAssertException on failed invariants.
+  documentation_in_domain: README still documents user-facing rule JSON examples; repo memory notes capture Fzzy dynamic UI constraints.
+related_dependencies:
+  internal:
+    - component: ModSetsCommonConfig.instance
+      relationship_to_domain: Supplies editMode/showInternalIds/showMissingTargets flags during UI generation.
+      direction: outbound
+    - component: ModSetsDisabledMods
+      relationship_to_domain: Runtime rule widgets mutate disabled mod state.
+      direction: outbound
+    - component: ServiceLoaderUtil
+      relationship_to_domain: Resolves concrete per-version ModSetsRulesConfig and common config implementations.
+      direction: outbound
+  external:
+    - name: Fzzy Config
+      purpose_for_domain: Generated config screens and widget primitives.
+    - name: DataFixerUpper Codec
+      purpose_for_domain: Typed JSON persistence for rule definitions.
+domain_security_considerations:
+  sensitive_areas:
+    - area: Rule JSON rewrite
+      location: RuleSetDefinition.writeJson / RuleFileMigrator.migrateIfNeeded
+      concern: In-place writes affect user-authored config/rules/*.json; validation and backups exist only for migrator writes.
+  authentication_patterns_in_domain: none
+  authorization_patterns_in_domain: none
+  data_validation_in_domain: Codecs validate parsed/encoded rule JSON; choice/mod_set_group require non-empty targets.
+testing_patterns:
+  framework: Minecraft GameTest
+  coverage_areas:
+    - rule codec roundtrip
+    - legacy migration
+    - save-boundary parseability
+    - generated config cache invalidation
+    - RuleUiBuilder scope/group ownership
+    - unsupported type-editor no-op
+  test_organization: Version-specific tests under src/minecraft/21.1/main/kotlin/.../RuleCodecGameTests.kt
+  mock_patterns:
+    - synthetic EntryCreator.CreatorContext via reflection-created CreatorContextMisc
+    - anonymous CommonModSetsCommonConfig for editMode cache tests
+open_questions:
+  - question: Should edit mode persist live through Fzzy save callbacks or through explicit rule-file commands/buttons?
+    context: Current edit-mode widgets are read-only diagnostics except runtime toggles; RuleSetDefinition.writeJson exists but no non-transient edit model is wired.
+    type: research
+    affects:
+      - RuleUiBuilder
+      - ModSetsRulesConfig
+      - RuleSetDefinition
+  - question: Should top-level rule metadata and nested entry metadata use editable Components or plain strings?
+    context: Current editText uses Component.string, which loses rich JSON component styling if converted directly to a persisted string edit field.
+    type: research
+    affects:
+      - RuleEntries.kt
+      - RuleSetDefinition.kt
+      - future edit model
+gaps:
+  - area: persisted edit model
+    description: No current class maps Fzzy editable fields back into RuleSetDefinition and rule file paths; per-rule entry root is EntryTransient.
+    impact: research_blocker
+    affects:
+      - editable rule save behavior
+  - area: edit-mode render separation
+    description: Runtime render methods and edit pseudo-field emission are interleaved inside RuleEntryDefinition.render and RuleUiBuilder.
+    impact: nice_to_know
+    affects:
+      - complexity split
+  - area: write-path tests for user edits
+    description: Existing tests cover codec writeJson and migration writes, not modifying a loaded rule and refreshing generated UI.
+    impact: research_blocker
+    affects:
+      - rule JSON persistence/edit model
