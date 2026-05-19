@@ -15,10 +15,6 @@ import settingdust.mod_sets.minecraft.util.ComponentAdapter
 
 data class LabelRuleEntryDefinition(val text: Component, val description: Component) : RuleEntryDefinition {
     override fun codec(): MapCodec<LabelRuleEntryDefinition> = CODEC
-    override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editText(scope, text, description)
-        builder.entry(scope, LabelRuleEntry(text, description), text, description)
-    }
 
     companion object {
         @JvmField
@@ -35,11 +31,6 @@ data class LabelRuleEntryDefinition(val text: Component, val description: Compon
 data class ToggleRuleEntryDefinition(val text: Component, val description: Component, val target: String) :
     RuleEntryDefinition {
     override fun codec(): MapCodec<ToggleRuleEntryDefinition> = CODEC
-    override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editText(scope, text, description)
-        builder.entry(scope, BooleanRuleEntry(target, text, description), text, description)
-        builder.editTarget(scope, target)
-    }
 
     companion object {
         @JvmField
@@ -61,11 +52,6 @@ data class ChoiceRuleEntryDefinition(val text: Component, val description: Compo
     }
 
     override fun codec(): MapCodec<ChoiceRuleEntryDefinition> = CODEC
-    override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editText(scope, text, description)
-        builder.entry(scope, CyclingRuleEntry(targets, text, description), text, description)
-        builder.editTargets(scope, targets)
-    }
 
     companion object {
         @JvmField
@@ -92,15 +78,6 @@ data class ModSetGroupRuleEntryDefinition(
     }
 
     override fun codec(): MapCodec<ModSetGroupRuleEntryDefinition> = CODEC
-    override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editText(scope, text, description)
-        builder.editCollapsed(scope.child("collapsed"), collapsed, Component.empty())
-        builder.editShowMods(scope.child("showMods"), showMods, Component.empty())
-        builder.grouped(scope, text, description, collapsed) {
-            targets.forEach { target -> builder.modSetGroupTarget(scope, target, showMods) }
-            builder.editTargets(scope, targets)
-        }
-    }
 
     companion object {
         @JvmField
@@ -124,13 +101,6 @@ data class GroupRuleEntryDefinition(
     val collapsed: Boolean,
 ) : RuleEntryDefinition {
     override fun codec(): MapCodec<GroupRuleEntryDefinition> = CODEC
-    override fun render(builder: RuleUiBuilder, scope: RuleUiScope) {
-        builder.editText(scope, text, description)
-        builder.editCollapsed(scope.child("collapsed"), collapsed, Component.empty())
-        builder.grouped(scope, text, description, collapsed) {
-            builder.entries(scope, entries)
-        }
-    }
 
     companion object {
         @JvmField
@@ -142,6 +112,59 @@ data class GroupRuleEntryDefinition(
                 RuleEntryDefinition.CODEC.listOf().fieldOf("entries").forGetter(GroupRuleEntryDefinition::entries),
                 Codec.BOOL.optionalFieldOf("collapsed", true).forGetter(GroupRuleEntryDefinition::collapsed),
             ).apply(instance, ::GroupRuleEntryDefinition)
+        }
+    }
+}
+
+internal object RuleEntryRenderer {
+    fun RuleEntryDefinition.render(builder: RuleUiBuilder, scope: RuleUiScope) {
+        when (this) {
+            is LabelRuleEntryDefinition -> builder.entry(scope, LabelRuleEntry(text, description), text, description)
+            is ToggleRuleEntryDefinition -> builder.entry(scope, BooleanRuleEntry(target, text, description), text, description)
+            is ChoiceRuleEntryDefinition -> builder.entry(scope, CyclingRuleEntry(targets, text, description), text, description)
+            is ModSetGroupRuleEntryDefinition -> builder.grouped(scope, text, description, collapsed) {
+                targets.forEach { target -> builder.modSetGroupTarget(scope, target, showMods) }
+            }
+            is GroupRuleEntryDefinition -> builder.grouped(scope, text, description, collapsed) {
+                builder.entries(scope, entries)
+            }
+        }
+    }
+}
+
+internal object EditableRuleEntryRenderer {
+    fun RuleEntryDefinition.render(builder: RuleUiBuilder, scope: RuleUiScope) {
+        when (this) {
+            is LabelRuleEntryDefinition -> {
+                builder.editText(scope, text, description)
+                RuleEntryRenderer.run { render(builder, scope) }
+            }
+            is ToggleRuleEntryDefinition -> {
+                builder.editText(scope, text, description)
+                RuleEntryRenderer.run { render(builder, scope) }
+                builder.editTarget(scope, target)
+            }
+            is ChoiceRuleEntryDefinition -> {
+                builder.editText(scope, text, description)
+                RuleEntryRenderer.run { render(builder, scope) }
+                builder.editTargets(scope, targets)
+            }
+            is ModSetGroupRuleEntryDefinition -> {
+                builder.editText(scope, text, description)
+                builder.editCollapsed(scope.child("collapsed"), collapsed, Component.empty())
+                builder.editShowMods(scope.child("showMods"), showMods, Component.empty())
+                builder.grouped(scope, text, description, collapsed) {
+                    targets.forEach { target -> builder.modSetGroupTarget(scope, target, showMods) }
+                    builder.editTargets(scope, targets)
+                }
+            }
+            is GroupRuleEntryDefinition -> {
+                builder.editText(scope, text, description)
+                builder.editCollapsed(scope.child("collapsed"), collapsed, Component.empty())
+                builder.grouped(scope, text, description, collapsed) {
+                    builder.editableEntries(scope, entries)
+                }
+            }
         }
     }
 }

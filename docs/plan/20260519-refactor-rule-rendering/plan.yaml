@@ -1,0 +1,447 @@
+plan_id: 20260519-refactor-rule-rendering
+objective: Commit current changes first, then refactor rule rendering so edit and runtime rendering are separate, rules expose same render function names in both modes, helpers are minimal, and rule data classes avoid behavior methods by using extensions.
+created_at: '2026-05-19'
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 3
+  risk_score: medium
+tldr: |
+  Commit the current working tree before refactoring, then split rule UI rendering into mode-specific extension renderers while preserving existing Fzzy dynamic EntryCreator/group-stack behavior and validating with compileFabric211Kotlin.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: Refactor changes generated Fzzy scopes or ConfigGroup group inheritance, breaking collapsible nested rule groups.
+      likelihood: medium
+      impact: high
+      mitigation: Preserve RuleUiScope.child/at usage and RuleUiBuilder.grouped/inGroup behavior; update/add GameTest assertions for root entries and nested group context before compile validation.
+    - scenario: Splitting edit/runtime functions accidentally removes persisted edit controls for text/collapsed/showMods.
+      likelihood: medium
+      impact: high
+      mitigation: Keep RuleEditSession-backed edit paths as the edit-mode renderer contract and verify existing ruleEditSessionUpdatesSupportedEntryFields coverage remains valid.
+    - scenario: Commit step includes unintended files or misses current changes.
+      likelihood: low
+      impact: medium
+      mitigation: Inspect git status/diff before committing; use a Conventional Commit message; do not use destructive git commands.
+  assumptions:
+    - Current working tree changes are intentionally ready to commit before the refactor, per user request.
+    - No AGENTS.md or docs/PRD.yaml exists in this workspace, so SPEC.md/README and prior research files are the closest project context.
+    - compileFabric211Kotlin is the required concrete loader validation target.
+implementation_specification:
+  code_structure: |
+    Keep Fzzy UI mechanics in RuleUiBuilder. Move rule-entry render behavior out of RuleEntryDefinition data classes into extension functions that dispatch on entry subtype. Provide two public renderer entry points with the same rule-facing function names for runtime and edit mode; select the renderer at the ModSetsRulesEntryCreator boundary based on ModSetsCommonConfig.instance.editMode. Keep any remaining private helpers local to the renderer file only when reused or needed to preserve clarity.
+  affected_areas:
+    - Git working tree commit
+    - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntryDefinition.kt
+    - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt
+    - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+    - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt
+    - src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt
+  component_details:
+    - component: Git commit boundary
+      responsibility: Snapshot current unrelated/in-progress changes before rendering refactor.
+      interfaces:
+        - git status/diff
+        - Conventional Commit message
+      dependencies: []
+      integration_points:
+        - Local repository history
+    - component: Rule rendering extensions
+      responsibility: Render each RuleEntryDefinition subtype in runtime or edit mode without behavior methods in the data classes.
+      interfaces:
+        - RuleEntryDefinition.render(builder, scope)
+        - RuleEntryDefinition.renderEdit(builder, scope) or equivalent mode-specific extension
+        - RuleUiBuilder.entries/render entry-point
+      dependencies:
+        - component: RuleUiBuilder
+          relationship: uses Fzzy row creation, scopes, groups, and edit-save primitives
+        - component: RuleEditSession
+          relationship: persists supported edit fields through builder edit controls
+      integration_points:
+        - ModSetsRulesEntryCreator.createEntry
+        - GameTest UI scope/group assertions
+    - component: RuleUiBuilder
+      responsibility: Create Fzzy EntryCreator rows and maintain group context; expose minimal primitives used by both render modes.
+      interfaces:
+        - label
+        - entry
+        - grouped
+        - edit field primitives for persisted edit-mode fields
+      dependencies:
+        - component: ModSetsCommonConfig
+          relationship: mode/show diagnostics flags when needed
+        - component: ModSetsIngameConfig
+          relationship: save edit sessions
+      integration_points:
+        - Fzzy Config EntryCreator.CreatorContext
+    - component: Verification
+      responsibility: Prove the refactor compiles for the concrete loader and preserves existing UI invariants.
+      interfaces:
+        - ./gradlew compileFabric211Kotlin
+        - GameTest compile-time coverage
+      dependencies:
+        - component: Refactor implementation
+          relationship: validates changed Kotlin sources
+      integration_points:
+        - Gradle Cloche concrete loader target
+contracts:
+  - from_task: task-commit-current-changes
+    to_task: task-refactor-rule-rendering
+    interface: Clean commit boundary before refactor
+    format: Git commit exists with current pre-refactor changes; post-commit status is clean or only ignored/generated files remain.
+  - from_task: task-refactor-rule-rendering
+    to_task: task-verify-rule-rendering-refactor
+    interface: Refactored Kotlin sources
+    format: Kotlin files compile, data classes no longer declare render behavior methods, renderer entry points are mode-specific and preserve generated scopes.
+  - from_task: task-verify-rule-rendering-refactor
+    to_task: task-review-refactor
+    interface: Validation evidence
+    format: compileFabric211Kotlin output plus any updated GameTest assertions or compile diagnostics.
+tasks:
+  - id: task-commit-current-changes
+    title: Commit current working tree changes
+    description: Inspect the current status and diff, then create a Conventional Commit snapshot before any refactor work.
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - Commit current changes first
+      - Use Conventional Commits
+      - Avoid destructive git operations
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: build.gradle.kts
+        description: Project root marker for repository commands.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt
+        description: Current editor file and part of already changed rule config work.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial plan from user request
+        timestamp: '2026-05-19'
+    estimated_effort: small
+    estimated_files: 0
+    estimated_lines: 0
+    focus_area: git commit boundary
+    verification:
+      - git status before and after commit
+      - git log -1 --oneline confirms Conventional Commit subject
+    acceptance_criteria:
+      - Current user changes are committed before refactor edits begin.
+      - Commit message uses Conventional Commits.
+      - No destructive git operation is used.
+    success_criteria:
+      - git_status.has_uncommitted_tracked_changes === false after commit, excluding subsequent plan/refactor artifacts
+      - git_log.latest_subject matches '^(feat|fix|refactor|test|chore|docs|build|ci|perf)(\\(.+\\))?: .+'
+    failure_modes:
+      - scenario: Unclear or mixed diff makes safe commit message ambiguous.
+        likelihood: low
+        impact: medium
+        mitigation: Use concise broad Conventional Commit message such as refactor: update editable rule config UI only if diff confirms scope; otherwise ask before committing.
+    tech_stack:
+      - Git
+      - Conventional Commits
+    test_coverage: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Do not re-run broad project research before committing; inspect status/diff only.
+      required_test_first: None; this is a repository state task.
+      target_files: []
+      minimal_change: Commit existing changes exactly as-is.
+      acceptance_checks:
+        - git status
+        - git diff --stat
+        - git log -1 --oneline
+    research_sources: []
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: task-refactor-rule-rendering
+    title: Split rule rendering into runtime and edit-mode extension renderers
+    description: Refactor rule rendering so runtime and edit mode are separate functions, both modes expose the same rule-facing function names, helper functions are minimized, and RuleEntryDefinition data classes no longer contain behavior methods.
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - Edit-mode render and non-edit render are two functions
+      - Both modes expose same function names to rules, not edit-prefixed functions
+      - Minimize helper functions and review necessity of each function
+      - Review data classes and avoid behavior methods inside them, prefer extension functions
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-commit-current-changes
+    conflicts_with: []
+    context_files:
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt
+        description: Current rule entry data classes and render behavior to extract into extensions.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+        description: Fzzy row builder and edit-save/group context primitives.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt
+        description: Mode selection boundary for generated rule UI creation.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial plan from user request
+        timestamp: '2026-05-19'
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 260
+    focus_area: rule rendering architecture
+    verification:
+      - Static grep shows data classes in RuleEntries.kt do not implement render methods directly.
+      - Runtime renderer creates the same normal widgets as before for label/toggle/choice/mod-set-group/group.
+      - Edit renderer creates persisted edit controls for supported fields and diagnostics for internal IDs/missing targets as before.
+    acceptance_criteria:
+      - There are two mode-specific render entry points for rule entries.
+      - Rule-facing function names are identical across both modes rather than edit-prefixed public rule functions.
+      - Unnecessary helper functions are removed or inlined where single-use and not clarifying a boundary.
+      - RuleEntryDefinition data classes keep codec/data validation only; behavior is provided by extension functions.
+      - Fzzy generated scope and group context semantics remain compatible with existing GameTests.
+    success_criteria:
+      - grep('override fun render', 'src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt').count === 0
+      - renderer.mode_entry_points.count >= 2
+      - public_rule_function_names.runtime == public_rule_function_names.edit
+    failure_modes:
+      - scenario: Extension dispatch becomes too indirect and harder to maintain than current simple per-class methods.
+        likelihood: medium
+        impact: medium
+        mitigation: Use a small when(entry) dispatch and keep per-type rendering close together in one file; avoid new abstraction layers unless required by compiler/API constraints.
+      - scenario: Same-name function requirement conflicts with Kotlin overload/import resolution.
+        likelihood: medium
+        impact: medium
+        mitigation: Use separate renderer receiver objects or mode-specific extension namespaces so each mode exposes names like label/toggle/choice/group without edit prefixes.
+      - scenario: Data class behavior removal requires changing RuleEntryDefinition interface and all callers.
+        likelihood: high
+        impact: medium
+        mitigation: Update only ModSetsRulesEntryCreator and RuleUiBuilder entry traversal to call extension renderers; keep codecs unchanged.
+    tech_stack:
+      - Kotlin
+      - Fzzy Config EntryCreator
+      - Mojang Codec
+    test_coverage: Existing GameTest coverage plus compileFabric211Kotlin.
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Fzzy dynamic rule UI pattern is already established: stable EntryTransient root, dynamic EntryCreator rows, children inherit context.groups.
+        - Rule edit persistence uses RuleEditSession and RuleSetDefinition.writeJson; do not redesign persistence.
+      required_test_first: Add or adjust a small GameTest/static invariant only if needed to lock render-mode behavior; otherwise preserve existing tests.
+      target_files:
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntryDefinition.kt
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+      minimal_change: Extract rendering behavior without changing JSON codecs, rule file format, or user-facing widget semantics.
+      acceptance_checks:
+        - ./gradlew compileFabric211Kotlin
+        - grep for render methods in rule data classes
+        - inspect generated scopes in existing GameTests if tests changed
+    research_sources:
+      - docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml
+      - /memories/repo/research_dynamic_rule_config_ui.yaml
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: task-verify-rule-rendering-refactor
+    title: Verify refactored rule rendering on Fabric 1.21.1 target
+    description: Run the required concrete loader compile target and inspect diagnostics for refactor regressions.
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - Validate with concrete loader task compileFabric211Kotlin
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-refactor-rule-rendering
+    conflicts_with: []
+    context_files:
+      - path: build.gradle.kts
+        description: Gradle task graph root.
+      - path: gradle.properties
+        description: Gradle/project configuration.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial plan from user request
+        timestamp: '2026-05-19'
+    estimated_effort: small
+    estimated_files: 0
+    estimated_lines: 0
+    focus_area: validation
+    verification:
+      - ./gradlew compileFabric211Kotlin
+      - IDE/Gradle diagnostics contain no Kotlin compilation errors for changed sources.
+    acceptance_criteria:
+      - compileFabric211Kotlin completes successfully.
+      - minecraft:21.1 common target is not used as the validation target.
+    success_criteria:
+      - gradle.task(':compileFabric211Kotlin').outcome in ['SUCCESS','UP_TO_DATE']
+      - test_results.failed === 0
+    failure_modes:
+      - scenario: Gradle compile fails due to stale generated/cache state unrelated to source refactor.
+        likelihood: medium
+        impact: medium
+        mitigation: Capture exact diagnostics; only apply source fixes when errors point to changed code, otherwise report blocker without destructive cleanup.
+    tech_stack:
+      - Gradle
+      - Kotlin
+      - Cloche Minecraft targets
+    test_coverage: compileFabric211Kotlin
+    implementation_handoff:
+      do_not_reinvestigate:
+        - User explicitly requested compileFabric211Kotlin, not minecraft:21.1 common target.
+      required_test_first: None; run validation after refactor.
+      target_files: []
+      minimal_change: No source changes unless compile diagnostics directly identify missed refactor updates.
+      acceptance_checks:
+        - ./gradlew compileFabric211Kotlin
+    research_sources:
+      - /memories/repo/research_dynamic_rule_config_ui.yaml
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: task-review-refactor
+    title: Review rule rendering refactor for scope and maintainability
+    description: Perform a focused read-only review for over-abstraction, unnecessary helpers, data-class behavior leakage, and preservation of edit/runtime behavior.
+    wave: 4
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - Minimize helper functions and review necessity of each function
+      - Review data classes and avoid behavior methods inside them
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-verify-rule-rendering-refactor
+    conflicts_with: []
+    context_files:
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt
+        description: Refactored data and rendering code.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+        description: Remaining builder surface and helper functions.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt
+        description: Runtime/edit renderer selection boundary.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial plan from user request
+        timestamp: '2026-05-19'
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: focused code review
+    verification:
+      - Review confirms no edit-prefixed rule-facing API remains where same-name runtime/edit render functions are expected.
+      - Review confirms helper functions are either reused or clarify a boundary.
+      - Review confirms no new security-sensitive behavior or file-write path was introduced.
+    acceptance_criteria:
+      - Reviewer findings are either addressed or explicitly documented for follow-up.
+      - Refactor remains limited to requested scope.
+    success_criteria:
+      - review.findings.high === 0
+      - review.findings.medium === 0 or all_medium_findings_addressed === true
+    failure_modes:
+      - scenario: Review identifies architectural drift beyond requested refactor.
+        likelihood: medium
+        impact: medium
+        mitigation: Revert only the excessive abstractions by targeted edits; do not discard unrelated committed work.
+    tech_stack:
+      - Kotlin
+      - Fzzy Config
+    test_coverage: Review-only task; relies on compileFabric211Kotlin evidence.
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Focus only on changed rendering/refactor files and validation output.
+      required_test_first: None; read-only review.
+      target_files:
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt
+      minimal_change: Read-only; if issues found, route back to implementer.
+      acceptance_checks:
+        - Focused diff review
+    research_sources:
+      - docs/plan/20260519-editable-rules-refactor/research_findings_fzzy-config-dynamic-rules-ui.yaml
+      - /memories/repo/research_dynamic_rule_config_ui.yaml
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+patterns_found:
+  - name: Stable dynamic Fzzy rule UI root
+    description: Per-rule configs use one EntryTransient/EntryCreator root and emit current dynamic rows at screen creation time.
+    confidence: 0.94
+  - name: ConfigGroup context inheritance
+    description: Dynamic children must receive augmented CreatorContext.groups to collapse under generated ConfigGroup anchors.
+    confidence: 0.88
+  - name: Rule JSON edit persistence boundary
+    description: Supported edit controls persist through RuleEditSession and RuleSetDefinition.writeJson; diagnostics remain read-only when no backed save path exists.
+    confidence: 0.91

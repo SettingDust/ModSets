@@ -6,6 +6,8 @@ import me.fzzyhmstrs.fzzy_config.util.Translatable
 import net.minecraft.network.chat.Component
 import settingdust.mod_sets.minecraft.data.rule.RuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.RuleEditSession
+import settingdust.mod_sets.minecraft.data.rule.EditableRuleEntryRenderer
+import settingdust.mod_sets.minecraft.data.rule.RuleEntryRenderer
 import java.util.*
 
 class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private var editSession: RuleEditSession? = null) {
@@ -28,7 +30,10 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     }
 
     fun entries(parentScope: RuleUiScope, entries: List<RuleEntryDefinition>) =
-        entries.forEachIndexed { index, entry -> entry.render(this, parentScope.child("entry_$index").at(index)) }
+        entries.forEachIndexed { index, entry -> RuleEntryRenderer.run { entry.render(this@RuleUiBuilder, parentScope.child("entry_$index").at(index)) } }
+
+    fun editableEntries(parentScope: RuleUiScope, entries: List<RuleEntryDefinition>) =
+        entries.forEachIndexed { index, entry -> EditableRuleEntryRenderer.run { entry.render(this@RuleUiBuilder, parentScope.child("entry_$index").at(index)) } }
 
     fun label(scope: RuleUiScope, text: Component, description: Component?) =
         entry(scope, LabelRuleEntry(text, description), text, description)

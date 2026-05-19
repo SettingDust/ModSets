@@ -310,10 +310,10 @@ object RuleCodecGameTests {
     @JvmStatic
     fun ruleUiReadOnlyDiagnosticsDoNotRenderTypeEditor(helper: GameTestHelper) {
         val builder = RuleUiBuilder(creatorContext())
-        LabelRuleEntryDefinition(
+        builder.editableEntries(RuleUiScope.root("entry"), listOf(LabelRuleEntryDefinition(
             net.minecraft.network.chat.Component.literal("Label"),
             net.minecraft.network.chat.Component.empty()
-        ).render(builder, RuleUiScope.root("entry"))
+        )))
         val scopes = builder.build().map { it.scope }
         if (scopes.any { it.endsWith(".type") || it == "entry.type" }) throw GameTestAssertException("Unsupported type editor should not render")
         helper.succeed()

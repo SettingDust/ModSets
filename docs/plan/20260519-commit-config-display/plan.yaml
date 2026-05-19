@@ -1,0 +1,195 @@
+plan_id: 20260519-commit-config-display
+objective: Commit current ModSets rule config display fix changes into exactly one git commit while preserving plan artifacts if present/requested.
+created_at: "2026-05-19"
+created_by: gem-planner
+status: pending
+research_confidence: medium
+plan_metrics:
+  wave_1_task_count: 2
+  total_dependencies: 0
+  risk_score: low
+tldr: |
+  Inspect current Git status, preserve plan artifacts, stage only intended rule config display changes, and create one Conventional Commit.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: "Unrelated local changes or plan artifacts are accidentally included in the commit."
+      likelihood: low
+      impact: medium
+      mitigation: "Inspect full git status and stage explicit paths only before committing."
+  assumptions:
+    - "The successful compileFabric211Kotlin run from the current terminal validates the implementation changes."
+implementation_specification:
+  code_structure: "Git-only workflow; no source implementation changes planned."
+  affected_areas:
+    - "Git index and commit history"
+    - "Rule config display source/test files already modified"
+  component_details:
+    - component: "Working tree inspection"
+      responsibility: "Identify modified, staged, and untracked files before commit."
+      interfaces:
+        - "git status --short --untracked-files=all"
+      dependencies: []
+      integration_points:
+        - "Git working tree"
+    - component: "Single commit creation"
+      responsibility: "Stage intended files and create exactly one commit."
+      interfaces:
+        - "git add <explicit paths>"
+        - "git commit -m <message>"
+      dependencies: []
+      integration_points:
+        - "Git index"
+contracts: []
+tasks:
+  - id: inspect-status
+    title: "Inspect current Git status"
+    description: "Read Git status, changed paths, staged paths, and latest commit before staging anything."
+    wave: 1
+    agent: gem-researcher
+    prototype: false
+    covers:
+      - "git status inspected before commit"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files: []
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial commit workflow plan."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 0
+    estimated_lines: 0
+    focus_area: "git"
+    verification:
+      - "git status --short --untracked-files=all records modified and untracked files."
+    acceptance_criteria:
+      - "Modified and untracked files are known before staging."
+    success_criteria:
+      - "status_output.available == true"
+    failure_modes:
+      - scenario: "Status output hides nested untracked files."
+        likelihood: low
+        impact: medium
+        mitigation: "Use --untracked-files=all."
+    tech_stack:
+      - "Git"
+    test_coverage: null
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not rework implementation; terminal compileFabric211Kotlin already passed."
+      required_test_first: "None; commit workflow only."
+      target_files: []
+      minimal_change: "Inspect only."
+      acceptance_checks:
+        - "git status --short --untracked-files=all"
+    research_sources: []
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: commit-once
+    title: "Create one commit for rule config display fix"
+    description: "Stage explicit intended source/test files and this plan artifact, then create one Conventional Commit."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "only intended changes staged"
+      - "one commit created"
+      - "working tree clean except intentionally untracked/ignored files if any"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Rule config display regression tests."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt"
+        description: "Generated rule entry creation behavior."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Rule UI display builder behavior."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial commit workflow plan."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "git"
+    verification:
+      - "git diff --cached --name-only before commit shows only intended paths."
+      - "git log --oneline -1 after commit shows the new commit."
+      - "git status --short --untracked-files=all after commit is clean or only intentionally untracked/ignored files remain."
+    acceptance_criteria:
+      - "Exactly one new commit is created."
+      - "Only intended modified source/test paths and kept plan artifact are included."
+      - "Working tree has no unintended modified files after commit."
+    success_criteria:
+      - "commit_count_delta == 1"
+      - "unexpected_status_entries == 0"
+    failure_modes:
+      - scenario: "The malformed existing untracked plan artifact path is accidentally committed."
+        likelihood: low
+        impact: medium
+        mitigation: "Stage the explicit new plan path and explicit source/test paths only; inspect cached file list."
+    tech_stack:
+      - "Git"
+    test_coverage: "Use existing successful compileFabric211Kotlin result from terminal context."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not edit source files in planner mode."
+      required_test_first: "Already satisfied by rtk gradlew compileFabric211Kotlin exit code 0."
+      target_files:
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+      minimal_change: "Stage explicit paths and commit once."
+      acceptance_checks:
+        - "git diff --cached --name-only"
+        - "git commit -m \"fix: correct rule config display rows\""
+        - "git status --short --untracked-files=all"
+    research_sources: []
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
