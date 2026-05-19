@@ -23,6 +23,7 @@ import settingdust.mod_sets.minecraft.data.rule.RuleSetDefinition
 import settingdust.mod_sets.minecraft.data.rule.ToggleRuleEntryDefinition
 import settingdust.mod_sets.minecraft.util.getOrThrow
 import java.nio.file.Files
+import java.util.Comparator
 import java.util.LinkedList
 
 object RuleCodecGameTests {
@@ -169,7 +170,8 @@ object RuleCodecGameTests {
     @GameTest(template = "empty")
     @JvmStatic
     fun ruleConfigPathIsDeterministicAndSafe(helper: GameTestHelper) {
-        if (ModSetsRulesConfig.configPath("Client/Perf") != "rules/client/perf") throw GameTestAssertException("Rule config path should preserve safe path segments")
+        if (ModSetsRulesConfig.configPath("visual") != "rules/visual") throw GameTestAssertException("Generated rule config path should preserve authored rule namespace")
+        if (ModSetsRulesConfig.configPath("Client/Perf") != "rules/client/perf") throw GameTestAssertException("Rule config path should preserve safe path segments in authored rule namespace")
         if (ModSetsRulesConfig.configPath("Fancy Rule:Pack") != "rules/fancy_rule_pack") throw GameTestAssertException("Rule config path should sanitize unsafe path characters")
         helper.succeed()
     }
@@ -192,6 +194,30 @@ object RuleCodecGameTests {
         }
         if (!settingdust.mod_sets.minecraft.ModSetsIngameConfig.shouldReloadRulesConfigsForTest(true, first, true, setOf("alpha", "beta"))) {
             throw GameTestAssertException("Rule id changes should refresh generated rule config registration")
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleScanRefreshesCacheFromDiskAndSkipsInvalidFiles(helper: GameTestHelper) {
+        val directory = Files.createTempDirectory("mod_sets_rules")
+        try {
+            RuleSetDefinition.writeJson(directory.resolve("alpha.json"), RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleSetJson())
+                .getOrThrow { GameTestAssertException("Rule set fixture should parse") })
+            Files.writeString(directory.resolve("broken.json"), "{")
+            settingdust.mod_sets.minecraft.ModSetsIngameConfig.scanRulesForTest(directory)
+            val first = settingdust.mod_sets.minecraft.ModSetsIngameConfig.rules()
+            if (first.keys != setOf("alpha")) throw GameTestAssertException("Initial scan should load valid rule files only")
+
+            Files.delete(directory.resolve("alpha.json"))
+            RuleSetDefinition.writeJson(directory.resolve("beta.json"), RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, styledRuleSetJson())
+                .getOrThrow { GameTestAssertException("Styled rule set fixture should parse") })
+            settingdust.mod_sets.minecraft.ModSetsIngameConfig.scanRulesForTest(directory)
+            val second = settingdust.mod_sets.minecraft.ModSetsIngameConfig.rules()
+            if (second.keys != setOf("beta")) throw GameTestAssertException("Rescan should replace stale rule cache with latest disk files")
+        } finally {
+            Files.walk(directory).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
         }
         helper.succeed()
     }

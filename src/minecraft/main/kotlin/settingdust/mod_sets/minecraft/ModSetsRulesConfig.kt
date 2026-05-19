@@ -18,11 +18,7 @@ interface ModSetsRulesConfig {
             val factory = ServiceLoaderUtil.findService(ModSetsRulesConfig::class.java)
             return ruleIds.map { ruleId ->
                 val configFactory = { factory.create(ruleId) as Config }
-                if (ModSetsCommonConfig.instance.editMode) {
-                    ConfigApi.registerAndLoadConfig(configFactory, RegisterType.CLIENT)
-                } else {
-                    ConfigApi.registerConfig(configFactory(), configFactory, RegisterType.CLIENT)
-                } as ModSetsRulesConfig
+                ConfigApi.registerConfig(configFactory(), configFactory, RegisterType.CLIENT) as ModSetsRulesConfig
             }
         }
 

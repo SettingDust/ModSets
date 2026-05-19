@@ -27,7 +27,7 @@ object ModSetsIngameConfig {
     private val rulePaths = HashMap<String, Path>()
     private var rulesConfigs: List<ModSetsRulesConfig>? = null
     private var rulesConfigsEditMode: Boolean? = null
-    private var rulesConfigsRuleIds: Set<String>? = null
+    private var rulesConfigsRules: Map<String, RuleSetDefinition>? = null
 
     @JvmStatic fun modSets(): Map<String, ModSet> = modSets
     @JvmStatic fun rules(): Map<String, RuleSetDefinition> = rules
@@ -51,22 +51,39 @@ object ModSetsIngameConfig {
         ModSetLoadCallback.EVENT.invoker.onLoad()
         modSetsByMod.clear()
         modSets.values.forEach { modSet -> modSet.mods.forEach { modSetsByMod.put(it, modSet) } }
-        rules.clear()
-        rulePaths.clear()
-        runCatching { Files.createDirectories(rulesPath) }
+        refreshRulesConfigsIfNeeded(false)
+    }
+
+    @JvmStatic
+    fun scanRules() {
+        scanRules(rulesPath)
+    }
+
+    private fun scanRules(directory: Path) {
+        val loadedRules = HashMap<String, RuleSetDefinition>()
+        val loadedRulePaths = HashMap<String, Path>()
+        runCatching { Files.createDirectories(directory) }
         runCatching {
-            Files.newDirectoryStream(rulesPath, "*.json").use { paths ->
+            Files.newDirectoryStream(directory, "*.json").use { paths ->
                 paths.forEach { rulePath ->
                     runCatching {
                         RuleFileMigrator.migrateIfNeeded(rulePath)
                         val ruleId = FilenameUtils.getBaseName(rulePath.fileName.toString())
-                        rules[ruleId] = RuleSetDefinition.readJson(rulePath)
-                        rulePaths[ruleId] = rulePath
+                        loadedRules[ruleId] = RuleSetDefinition.readJson(rulePath)
+                        loadedRulePaths[ruleId] = rulePath
                     }.onFailure { ModSets.LOGGER.error("Fail to load rule {}", rulePath.fileName, it) }
                 }
             }
         }.onFailure { ModSets.LOGGER.error("Fail to load rules", it) }
-        refreshRulesConfigsIfNeeded(false)
+        rules.clear()
+        rules.putAll(loadedRules)
+        rulePaths.clear()
+        rulePaths.putAll(loadedRulePaths)
+    }
+
+    @JvmStatic
+    fun scanRulesForTest(directory: Path) {
+        scanRules(directory)
     }
 
     @JvmStatic
@@ -89,21 +106,22 @@ object ModSetsIngameConfig {
     fun refreshRulesConfigsIfNeeded(refreshCommonConfig: Boolean = true) {
         if (refreshCommonConfig) ModSetsCommonConfig.refresh()
         val editMode = ModSetsCommonConfig.instance.editMode
-        val ruleIds = rules.keys.toSet()
-        if (shouldReloadRulesConfigs(rulesConfigsEditMode, rulesConfigsRuleIds, editMode, ruleIds, rulesConfigs != null)) {
-            rulesConfigs = ModSetsRulesConfig.load(ruleIds)
+        scanRules()
+        val currentRules = rules.toMap()
+        if (shouldReloadRulesConfigs(rulesConfigsEditMode, rulesConfigsRules, editMode, currentRules, rulesConfigs != null)) {
+            rulesConfigs = ModSetsRulesConfig.load(currentRules.keys)
             rulesConfigsEditMode = editMode
-            rulesConfigsRuleIds = ruleIds
+            rulesConfigsRules = currentRules
         }
     }
 
     private fun shouldReloadRulesConfigs(
         previousEditMode: Boolean?,
-        previousRuleIds: Set<String>?,
+        previousRules: Map<String, RuleSetDefinition>?,
         currentEditMode: Boolean,
-        currentRuleIds: Set<String>,
+        currentRules: Map<String, RuleSetDefinition>,
         hasRulesConfigs: Boolean
-    ) = !hasRulesConfigs || previousEditMode != currentEditMode || previousRuleIds != currentRuleIds
+    ) = !hasRulesConfigs || previousEditMode != currentEditMode || previousRules != currentRules
 
     @JvmStatic
     fun shouldReloadRulesConfigsForTest(
@@ -112,12 +130,12 @@ object ModSetsIngameConfig {
         currentEditMode: Boolean,
         currentRuleIds: Set<String>,
         hasRulesConfigs: Boolean = true
-    ) = shouldReloadRulesConfigs(previousEditMode, previousRuleIds, currentEditMode, currentRuleIds, hasRulesConfigs)
+    ) = !hasRulesConfigs || previousEditMode != currentEditMode || previousRuleIds != currentRuleIds
 
     @JvmStatic
     fun setRulesConfigsCacheForTest(editMode: Boolean?, ruleIds: Set<String>?, hasRulesConfigs: Boolean) {
         rulesConfigsEditMode = editMode
-        rulesConfigsRuleIds = ruleIds
+        rulesConfigsRules = ruleIds?.associateWith { RuleSetDefinition(net.minecraft.network.chat.Component.literal(it), net.minecraft.network.chat.Component.empty(), emptyList()) }
         rulesConfigs = if (hasRulesConfigs) emptyList() else null
     }
 

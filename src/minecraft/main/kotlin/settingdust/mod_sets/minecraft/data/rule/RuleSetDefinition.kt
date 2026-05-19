@@ -5,7 +5,6 @@ import com.mojang.serialization.Codec
 import com.mojang.serialization.JsonOps
 import com.mojang.serialization.codecs.RecordCodecBuilder
 import net.minecraft.network.chat.Component
-import settingdust.mod_sets.minecraft.util.CodecAdapter
 import settingdust.mod_sets.minecraft.util.ComponentAdapter
 import settingdust.mod_sets.minecraft.util.getOrThrow
 import java.nio.file.Files
@@ -14,12 +13,13 @@ import java.nio.file.Path
 data class RuleSetDefinition(val text: Component, val description: Component, val entries: List<RuleEntryDefinition>) {
     companion object {
         private val GSON = GsonBuilder().setPrettyPrinting().create()
-        private val COMPONENT: Codec<Component> = ComponentAdapter.get().codec()
-        @JvmField val CODEC: Codec<RuleSetDefinition> = RecordCodecBuilder.create { instance ->
+        @JvmField
+        val CODEC: Codec<RuleSetDefinition> = RecordCodecBuilder.create { instance ->
             instance.group(
-                COMPONENT.fieldOf("text").forGetter(RuleSetDefinition::text),
-                COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(RuleSetDefinition::description),
-                CodecAdapter.lazyInitialized { RuleEntryDefinition.CODEC }.listOf().fieldOf("entries").forGetter(RuleSetDefinition::entries),
+                ComponentAdapter.codec.fieldOf("text").forGetter(RuleSetDefinition::text),
+                ComponentAdapter.codec.optionalFieldOf("description", Component.empty())
+                    .forGetter(RuleSetDefinition::description),
+                RuleEntryDefinition.CODEC.listOf().fieldOf("entries").forGetter(RuleSetDefinition::entries),
             ).apply(instance, ::RuleSetDefinition)
         }
 

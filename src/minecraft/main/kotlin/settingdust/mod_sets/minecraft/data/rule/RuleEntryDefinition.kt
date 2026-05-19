@@ -14,7 +14,7 @@ interface RuleEntryDefinition {
     fun render(builder: RuleUiBuilder, scope: RuleUiScope)
 
     companion object {
-        val CODECS: BiMap<String, MapCodec<out RuleEntryDefinition>> =
+        val CODECS: BiMap<String, MapCodec<out RuleEntryDefinition>> by lazy {
             HashBiMap.create<String, MapCodec<out RuleEntryDefinition>>().apply {
                 put("label", LabelRuleEntryDefinition.CODEC)
                 put("toggle", ToggleRuleEntryDefinition.CODEC)
@@ -22,6 +22,8 @@ interface RuleEntryDefinition {
                 put("mod_set_group", ModSetGroupRuleEntryDefinition.CODEC)
                 put("config_group", GroupRuleEntryDefinition.CODEC)
             }
+        }
+
         val CODEC: Codec<RuleEntryDefinition> = RuleEntryCodecAdapter.codec
     }
 }

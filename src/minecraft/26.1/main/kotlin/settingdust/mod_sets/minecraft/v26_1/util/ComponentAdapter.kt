@@ -11,5 +11,5 @@ class ComponentAdapter : ComponentAdapter {
         MinecraftVersion.V261.requireCurrent()
     }
 
-    override fun codec(): Codec<Component> = ComponentSerialization.CODEC
+    override val codec: Codec<Component> = ComponentSerialization.CODEC
 }

@@ -14,14 +14,13 @@ data class ModSet(val text: Component, val description: Component, val mods: Set
     fun enableMods() { ModSetsDisabledMods.disabledMods().removeAll(mods) }
 
     companion object {
-        private val COMPONENT: Codec<Component> = ComponentAdapter.get().codec()
         private val MODS: Codec<Set<String>> = Codec.STRING.listOf().xmap({ it.toSet() }, { it.toList() })
 
         @JvmField
         val CODEC: Codec<ModSet> = RecordCodecBuilder.create { instance ->
             instance.group(
-                COMPONENT.optionalFieldOf("text", Component.empty()).forGetter(ModSet::text),
-                COMPONENT.optionalFieldOf("description", Component.empty()).forGetter(ModSet::description),
+                ComponentAdapter.codec.optionalFieldOf("text", Component.empty()).forGetter(ModSet::text),
+                ComponentAdapter.codec.optionalFieldOf("description", Component.empty()).forGetter(ModSet::description),
                 MODS.fieldOf("mods").forGetter(ModSet::mods),
             ).apply(instance, ::ModSet)
         }

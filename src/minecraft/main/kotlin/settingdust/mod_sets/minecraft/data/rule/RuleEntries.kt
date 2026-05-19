@@ -11,10 +11,7 @@ import settingdust.mod_sets.minecraft.ModSetsCommonConfig
 import settingdust.mod_sets.minecraft.ModSetsIngameConfig
 import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
-import settingdust.mod_sets.minecraft.util.CodecAdapter
 import settingdust.mod_sets.minecraft.util.ComponentAdapter
-
-private val COMPONENT: Codec<Component> = ComponentAdapter.get().codec()
 
 data class LabelRuleEntryDefinition(val text: Component, val description: Component) : RuleEntryDefinition {
     override fun codec(): MapCodec<LabelRuleEntryDefinition> = CODEC
@@ -27,8 +24,8 @@ data class LabelRuleEntryDefinition(val text: Component, val description: Compon
         @JvmField
         val CODEC: MapCodec<LabelRuleEntryDefinition> = RecordCodecBuilder.mapCodec { instance ->
             instance.group(
-                COMPONENT.fieldOf("text").forGetter(LabelRuleEntryDefinition::text),
-                COMPONENT.optionalFieldOf("description", Component.empty())
+                ComponentAdapter.codec.fieldOf("text").forGetter(LabelRuleEntryDefinition::text),
+                ComponentAdapter.codec.optionalFieldOf("description", Component.empty())
                     .forGetter(LabelRuleEntryDefinition::description),
             ).apply(instance, ::LabelRuleEntryDefinition)
         }
@@ -48,8 +45,8 @@ data class ToggleRuleEntryDefinition(val text: Component, val description: Compo
         @JvmField
         val CODEC: MapCodec<ToggleRuleEntryDefinition> = RecordCodecBuilder.mapCodec { instance ->
             instance.group(
-                COMPONENT.fieldOf("text").forGetter(ToggleRuleEntryDefinition::text),
-                COMPONENT.optionalFieldOf("description", Component.empty())
+                ComponentAdapter.codec.fieldOf("text").forGetter(ToggleRuleEntryDefinition::text),
+                ComponentAdapter.codec.optionalFieldOf("description", Component.empty())
                     .forGetter(ToggleRuleEntryDefinition::description),
                 Codec.STRING.fieldOf("target").forGetter(ToggleRuleEntryDefinition::target),
             ).apply(instance, ::ToggleRuleEntryDefinition)
@@ -74,8 +71,8 @@ data class ChoiceRuleEntryDefinition(val text: Component, val description: Compo
         @JvmField
         val CODEC: MapCodec<ChoiceRuleEntryDefinition> = RecordCodecBuilder.mapCodec { instance ->
             instance.group(
-                COMPONENT.fieldOf("text").forGetter(ChoiceRuleEntryDefinition::text),
-                COMPONENT.optionalFieldOf("description", Component.empty())
+                ComponentAdapter.codec.fieldOf("text").forGetter(ChoiceRuleEntryDefinition::text),
+                ComponentAdapter.codec.optionalFieldOf("description", Component.empty())
                     .forGetter(ChoiceRuleEntryDefinition::description),
                 Codec.STRING.listOf().fieldOf("targets").forGetter(ChoiceRuleEntryDefinition::targets),
             ).apply(instance, ::ChoiceRuleEntryDefinition)
@@ -109,8 +106,8 @@ data class ModSetGroupRuleEntryDefinition(
         @JvmField
         val CODEC: MapCodec<ModSetGroupRuleEntryDefinition> = RecordCodecBuilder.mapCodec { instance ->
             instance.group(
-                COMPONENT.fieldOf("text").forGetter(ModSetGroupRuleEntryDefinition::text),
-                COMPONENT.optionalFieldOf("description", Component.empty())
+                ComponentAdapter.codec.fieldOf("text").forGetter(ModSetGroupRuleEntryDefinition::text),
+                ComponentAdapter.codec.optionalFieldOf("description", Component.empty())
                     .forGetter(ModSetGroupRuleEntryDefinition::description),
                 Codec.STRING.listOf().fieldOf("targets").forGetter(ModSetGroupRuleEntryDefinition::targets),
                 Codec.BOOL.optionalFieldOf("collapsed", true).forGetter(ModSetGroupRuleEntryDefinition::collapsed),
@@ -139,8 +136,8 @@ data class GroupRuleEntryDefinition(
         @JvmField
         val CODEC: MapCodec<GroupRuleEntryDefinition> = RecordCodecBuilder.mapCodec { instance ->
             instance.group(
-                COMPONENT.fieldOf("text").forGetter(GroupRuleEntryDefinition::text),
-                COMPONENT.optionalFieldOf("description", Component.empty())
+                ComponentAdapter.codec.fieldOf("text").forGetter(GroupRuleEntryDefinition::text),
+                ComponentAdapter.codec.optionalFieldOf("description", Component.empty())
                     .forGetter(GroupRuleEntryDefinition::description),
                 RuleEntryDefinition.CODEC.listOf().fieldOf("entries").forGetter(GroupRuleEntryDefinition::entries),
                 Codec.BOOL.optionalFieldOf("collapsed", true).forGetter(GroupRuleEntryDefinition::collapsed),
@@ -162,30 +159,49 @@ private fun RuleUiBuilder.editTargets(scope: RuleUiScope, targets: List<String>)
         .forEach {
             entry(
                 scope.child("missing").child(it),
-                LabelRuleEntry(Component.literal("Missing target: $it"), Component.literal("No mod set with this id is loaded.")),
+                LabelRuleEntry(
+                    Component.literal("Missing target: $it"),
+                    Component.literal("No mod set with this id is loaded.")
+                ),
                 Component.literal("Missing target: $it"),
                 Component.literal("No mod set with this id is loaded.")
             )
         }
 }
 
-private fun RuleUiBuilder.editStringList(scope: RuleUiScope, name: String, values: List<String>, description: Component?) {
+private fun RuleUiBuilder.editStringList(
+    scope: RuleUiScope,
+    name: String,
+    values: List<String>,
+    description: Component?
+) {
     if (!ModSetsCommonConfig.instance.editMode) return
     grouped(scope, Component.literal(name), description, true) {
         values.forEachIndexed { index, value ->
-            editString(scope.child(index.toString()), "${name.dropLastWhile { it == 's' }} ${index + 1}", value, description)
+            editString(
+                scope.child(index.toString()),
+                "${name.dropLastWhile { it == 's' }} ${index + 1}",
+                value,
+                description
+            )
         }
     }
 }
 
 private fun RuleUiBuilder.modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
     modSetToggle(scope, target)
-    if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }?.forEach { modSetToggle(scope, it) }
+    if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }
+        ?.forEach { modSetToggle(scope, it) }
 }
 
 private fun RuleUiBuilder.modSetToggle(scope: RuleUiScope, target: String) {
     val modSet = ModSetsIngameConfig.modSets()[target] ?: return
-    entry(scope.child(target), BooleanRuleEntry(target, modSet.text, modSet.description), modSet.text, modSet.description)
+    entry(
+        scope.child(target),
+        BooleanRuleEntry(target, modSet.text, modSet.description),
+        modSet.text,
+        modSet.description
+    )
 }
 
 private fun missingTargetDescription(target: String): Component? =

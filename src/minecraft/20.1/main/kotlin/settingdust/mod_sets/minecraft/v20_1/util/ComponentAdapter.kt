@@ -12,13 +12,12 @@ class ComponentAdapter : ComponentAdapter {
         MinecraftVersion.V1201.requireCurrent()
     }
 
-    override fun codec(): Codec<Component> = CODEC
+    override val codec: Codec<Component> = Codec.PASSTHROUGH.xmap(
+        { SERIALIZER.deserialize(it.convert(JsonOps.INSTANCE).value, Component::class.java, null) },
+        { Dynamic(JsonOps.INSTANCE, SERIALIZER.serialize(it, Component::class.java, null)) },
+    )
 
     companion object {
         private val SERIALIZER = Component.Serializer()
-        private val CODEC: Codec<Component> = Codec.PASSTHROUGH.xmap(
-            { SERIALIZER.deserialize(it.convert(JsonOps.INSTANCE).value, Component::class.java, null) },
-            { Dynamic(JsonOps.INSTANCE, SERIALIZER.serialize(it, Component::class.java, null)) },
-        )
     }
 }
