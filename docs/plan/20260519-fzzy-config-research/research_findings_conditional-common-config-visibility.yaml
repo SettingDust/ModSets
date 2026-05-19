@@ -1,0 +1,369 @@
+plan_id: 20260519-fzzy-config-research
+objective: Research how Fzzy Config can conditionally show/hide Common config based on developerMode/editMode or other conditions, and whether current Common config registration/screen path is suitable.
+focus_area: conditional-common-config-visibility
+created_at: '2026-05-19'
+created_by: gem-researcher
+status: completed
+tldr: |
+  - Fzzy Config 0.7.6 exposes public no-GUI registration via ConfigApi.registerAndLoadNoGuiConfig(configClass, RegisterType.CLIENT).
+  - Public ConfigApi.registerScreenProvider exists, but default root/config screen composition is internal, so filtering the generated root list would require internal classes.
+  - Current ModSetsCommonConfig.register() always calls registerAndLoadConfig(..., RegisterType.CLIENT), which automatically registers a GUI and therefore does not conditionally hide Common.
+  - Generated per-rule configs currently use registerAndLoadConfig in editMode and registerConfig in player mode; player-mode registerConfig still registers to ClientConfigRegistry and still creates GUI, but does not load/save.
+  - Least-invasive options are: decide Common GUI/no-GUI at registration time from persisted developerMode, or keep Common GUI registered and route visibility through a custom screen provider/open path with higher complexity.
+research_metadata:
+  methodology: semantic/exact repo search + local Fzzy 0.7.6 source inspection under build/tmp/fzzy-sources + relationship discovery
+  scope: ModSets Common/rules config registration, Fzzy public ConfigApi, Fzzy screen manager internals, existing SPEC/design docs
+  confidence: high
+  coverage: 88
+  decision_blockers: 0
+  research_blockers: 1
+files_analyzed:
+  - file: ModSetsCommonConfig.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt
+    purpose: Common config companion registration/refresh API.
+    key_elements:
+      - element: register
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt:22
+        description: Uses ConfigApi.registerAndLoadConfig(::create, RegisterType.CLIENT), which loads and GUI-registers Common unconditionally.
+        language: Kotlin
+      - element: instance
+        type: variable
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt:18
+        description: Lazily reads or creates Common without registering GUI via ConfigApi.readOrCreateAndValidate(::create).
+        language: Kotlin
+      - element: refresh
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt:29
+        description: Refreshes Common persisted values without changing GUI registration.
+        language: Kotlin
+    lines: 34
+  - file: ModSetsRulesConfig.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt
+    purpose: Per-rule Fzzy config registration path and editMode branching.
+    key_elements:
+      - element: load
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt:17
+        description: Registers per-rule configs with registerAndLoadConfig when Common editMode is true and registerConfig when editMode is false.
+        language: Kotlin
+      - element: configPath
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt:31
+        description: Produces deterministic per-rule config ids under rules/<ruleId>.
+        language: Kotlin
+    lines: 40
+  - file: ModSetsIngameConfig.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt
+    purpose: Runtime rule loading and cached per-rule config lifecycle.
+    key_elements:
+      - element: rulesConfigs
+        type: variable
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt:19
+        description: Caches per-rule config instances, so registration choices can become stale after Common editMode changes.
+        language: Kotlin
+      - element: load
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt:27
+        description: Loads rule files then only invokes ModSetsRulesConfig.load(rules.keys) when rulesConfigs is null.
+        language: Kotlin
+    lines: 58
+  - file: versioned ModSetsCommonConfig.kt
+    path: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/game/ModSetsCommonConfig.kt
+    purpose: Concrete Common Fzzy Config implementation for MC 1.20.1.
+    key_elements:
+      - element: developerMode/editMode
+        type: variable
+        location: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/game/ModSetsCommonConfig.kt:15
+        description: Both default true; config id is mod_sets:common and file type JSON.
+        language: Kotlin
+    lines: 18
+  - file: versioned ModSetsRulesConfig.kt
+    path: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/game/ModSetsRulesConfig.kt
+    purpose: Concrete per-rule Fzzy Config implementation for MC 1.21.1.
+    key_elements:
+      - element: rule
+        type: variable
+        location: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/game/ModSetsRulesConfig.kt:18
+        description: Single stable ModSetsRulesEntryCreator field backs dynamic EntryCreator output.
+        language: Kotlin
+    lines: 22
+  - file: ConfigApi.kt
+    path: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt
+    purpose: Public Fzzy registration and screen provider API.
+    key_elements:
+      - element: registerAndLoadConfig
+        type: function
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:125
+        description: Public API that creates, loads, validates, registers, and creates generated GUI for CLIENT/BOTH registration.
+        language: Kotlin
+      - element: registerAndLoadNoGuiConfig
+        type: function
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:152
+        description: Public API since 0.6.5 that loads/registers a Config while avoiding GUI registration.
+        language: Kotlin
+      - element: registerScreenProvider
+        type: function
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:293
+        description: Public API since 0.7.0 for namespace-level custom screen providers that have priority over the default screen manager.
+        language: Kotlin
+    lines: 420
+  - file: ConfigApiImpl.kt
+    path: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt
+    purpose: Internal routing for GUI/no-GUI registration.
+    key_elements:
+      - element: registerConfig
+        type: function
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt:157
+        description: Internal noGui flag is passed to client registration.
+        language: Kotlin
+      - element: registerAndLoadConfig
+        type: function
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt:181
+        description: Internal implementation accepts noGui and propagates it to CLIENT/BOTH registration paths.
+        language: Kotlin
+    lines: 240
+  - file: ConfigScreenManager.kt
+    path: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/screen/internal/ConfigScreenManager.kt
+    purpose: Default Fzzy generated screen/root list builder internals.
+    key_elements:
+      - element: prepareRootScreenCache
+        type: function
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/screen/internal/ConfigScreenManager.kt:274
+        description: Builds the root screen by iterating registered configs and creating config-entry buttons.
+        language: Kotlin
+      - element: provideScopedScreen
+        type: function
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/screen/internal/ConfigScreenManager.kt:118
+        description: Resolves scopes to generated root or config screens from internal caches.
+        language: Kotlin
+    lines: 560
+  - file: 2026-05-16-fzzy-dynamic-rules-design.md
+    path: docs/superpowers/specs/2026-05-16-fzzy-dynamic-rules-design.md
+    purpose: Existing project design record for Fzzy rules/Common UI.
+    key_elements:
+      - element: Fzzy Screen Provider Research
+        type: pattern
+        location: docs/superpowers/specs/2026-05-16-fzzy-dynamic-rules-design.md:128
+        description: Prior research recorded that custom screen providers exist, but filtering default screen composition would rely on internal classes.
+        language: Markdown
+    lines: 143
+patterns_found:
+  - category: architecture
+    pattern: Dedicated Common config separate from rule configs
+    description: SPEC requires Common fields only in the dedicated Common Fzzy config, not generated rule pseudo-entries.
+    examples:
+      - file: SPEC.md
+        location: SPEC.md:89
+        snippet: V30|Common config fields are exposed only by the dedicated Fzzy Common config, not by generated rule UI pseudo-entries.
+    prevalence: common
+  - category: architecture
+    pattern: Registration mode controls GUI visibility at ClientConfigRegistry boundary
+    description: Fzzy public API exposes normal GUI registration and no-GUI registration; no public unregister/filter API was found.
+    examples:
+      - file: ConfigApi.kt
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:152
+        snippet: fun <T: Config> registerAndLoadNoGuiConfig(configClass: Supplier<T>, registerType: RegisterType = RegisterType.CLIENT): T
+    prevalence: common
+  - category: structure
+    pattern: Generated rule configs are per-rule top-level Configs
+    description: Per-rule configs have deterministic ids and a single EntryCreator field for dynamic transient rule UI.
+    examples:
+      - file: ModSetsRulesConfig.kt
+        location: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/game/ModSetsRulesConfig.kt:18
+        snippet: var rule = ModSetsRulesEntryCreator(ruleId)
+    prevalence: common
+  - category: structure
+    pattern: Fzzy root screen is built from all registered configs under a namespace
+    description: Internal ConfigScreenManager.prepareRootScreenCache iterates configs and creates config-entry buttons, so hiding one generated root button without changing registration requires internal or provider-level interception.
+    examples:
+      - file: ConfigScreenManager.kt
+        location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/screen/internal/ConfigScreenManager.kt:290
+        snippet: for ((s, set) in configs) { ... EntryCreators.createConfigEntry(context).applyToList(functions) }
+    prevalence: common
+  - category: error_handling
+    pattern: Cached registration state can go stale
+    description: ModSetsIngameConfig only loads rule configs once when rulesConfigs is null; this conflicts with editMode-dependent registration behavior.
+    examples:
+      - file: ModSetsIngameConfig.kt
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt:57
+        snippet: if (rulesConfigs == null) rulesConfigs = ModSetsRulesConfig.load(rules.keys)
+    prevalence: occasional
+related_architecture:
+  components_relevant_to_domain:
+    - component: ModSetsCommonConfig companion
+      responsibility: Owns Common instance load/register/refresh.
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt
+      relationship_to_domain: Common visibility is determined by whether registerAndLoadConfig or no-GUI registration is used.
+    - component: Versioned ModSetsCommonConfig implementations
+      responsibility: Concrete Fzzy Config classes with mod_sets:common id and persisted developerMode/editMode fields.
+      location: src/minecraft/{20.1,21.1,26.1}/main/kotlin/.../ModSetsCommonConfig.kt
+      relationship_to_domain: Persisted developerMode can be read before deciding GUI registration.
+    - component: ModSetsRulesConfig companion
+      responsibility: Register generated per-rule configs and choose load/save behavior by editMode.
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt
+      relationship_to_domain: Rule config visibility remains separate from Common visibility.
+    - component: Fzzy ConfigApi
+      responsibility: Public entry point for registering configs, no-GUI configs, opening screens, and custom screen providers.
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt
+      relationship_to_domain: Provides supported no-GUI and screen-provider APIs.
+    - component: Fzzy ConfigScreenManager
+      responsibility: Internal default generated screen/root manager.
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/screen/internal/ConfigScreenManager.kt
+      relationship_to_domain: Shows why default root filtering is not a stable public extension point.
+  interfaces_used_by_domain:
+    - interface: ConfigApi.registerAndLoadConfig
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:125
+      usage_pattern: Current Common registration uses this and therefore creates generated GUI.
+    - interface: ConfigApi.registerAndLoadNoGuiConfig
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:152
+      usage_pattern: Candidate supported path for persisted Common without generated GUI.
+    - interface: ConfigApi.registerScreenProvider
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:293
+      usage_pattern: Candidate override path for namespace-level screen routing, but not for filtering default internals directly.
+  data_flow_involving_domain: Common config is loaded from mod_sets:common JSON by Fzzy; developerMode/editMode values are read via ModSetsCommonConfig.instance; Common.register currently GUI-registers Common unconditionally; rules are loaded from config/mod_sets/rules/*.json and per-rule generated configs are registered according to editMode.
+  key_relationships_to_domain:
+    - from: ModSetsCommonConfig.register
+      to: ConfigApi.registerAndLoadConfig
+      relationship: calls
+    - from: ModSetsCommonConfig.instance
+      to: ConfigApi.readOrCreateAndValidate
+      relationship: calls
+    - from: ModSetsRulesConfig.load
+      to: ModSetsCommonConfig.instance.editMode
+      relationship: calls
+    - from: ConfigApi.registerAndLoadNoGuiConfig
+      to: ConfigApiImpl.registerAndLoadConfig(noGui=true)
+      relationship: calls
+    - from: ConfigScreenManager.prepareRootScreenCache
+      to: EntryCreators.createConfigEntry
+      relationship: calls
+related_technology_stack:
+  languages_used_in_domain:
+    - Kotlin
+  frameworks_used_in_domain:
+    - name: Cloche/Gradle multi-version source sets
+      usage_in_domain: Versioned Minecraft source sets provide concrete Fzzy Config implementations for different MC APIs.
+    - name: Fzzy Config 0.7.6
+      usage_in_domain: Persists Common config and generates config screens for Common/rules configs.
+  libraries_used_in_domain:
+    - name: Mojang Codec
+      purpose_in_domain: Rule JSON model parsing separate from Fzzy config persistence.
+    - name: Gson
+      purpose_in_domain: Raw rule JSON IO/migration helpers.
+  external_apis_used_in_domain:
+    - name: Fzzy ConfigApi
+      integration_point: Config registration, no-GUI registration, screen opening, screen provider registration.
+related_conventions:
+  naming_patterns_in_domain: Common config id is mod_sets:common; per-rule config ids are mod_sets:rules/<sanitized-rule-id>.
+  structure_of_domain: Interfaces live in src/minecraft/main; concrete Fzzy Config implementations live in versioned minecraft source sets.
+  error_handling_in_domain: Rule loading uses runCatching and logs failures; Fzzy registration path has no local exception handling.
+  testing_in_domain: SPEC indicates Minecraft GameTest for rule validation and ./gradlew.bat build as full verification.
+  documentation_in_domain: SPEC.md carries compact invariants; docs/superpowers/specs has design rationale.
+related_dependencies:
+  internal:
+    - component: ModSetsCommonConfig
+      relationship_to_domain: Source of persisted developerMode/editMode and Common GUI registration.
+      direction: outbound
+    - component: ModSetsRulesConfig
+      relationship_to_domain: Per-rule GUI registration depends on Common editMode.
+      direction: outbound
+    - component: ModSetsIngameConfig
+      relationship_to_domain: Loads rules and triggers per-rule config registration once per cached lifecycle.
+      direction: outbound
+  external:
+    - name: me.fzzyhmstrs:fzzy_config:0.7.6
+      purpose_for_domain: Config persistence, generated screens, no-GUI registration, screen provider API.
+domain_security_considerations:
+  sensitive_areas:
+    - area: Config screen exposure
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt:22
+      concern: developerMode/editMode are local client config visibility controls, not security authorization boundaries.
+  authentication_patterns_in_domain: None found for local CLIENT config; Fzzy permissions apply to synced/server config paths, not CLIENT-only Common config.
+  authorization_patterns_in_domain: No project-level authorization around Common config; hiding GUI does not prevent manual file edits.
+  data_validation_in_domain: Fzzy validates Config values during readOrCreateAndValidate/registerAndLoadConfig; rule data is validated separately via Mojang Codec.
+testing_patterns:
+  framework: Gradle build / Minecraft GameTest where applicable
+  coverage_areas:
+    - Rule codec/migration validation
+    - Multi-version compile/build
+    - Manual generated config UI behavior
+  test_organization: No standalone JVM tests observed for Fzzy screen registration behavior in analyzed files.
+  mock_patterns: []
+recommended_options:
+  - option: Gate Common GUI registration at startup using persisted developerMode and Fzzy no-GUI registration
+    fit: high
+    implementation_shape: Read/create Common first, then if developerMode is true use registerAndLoadConfig; otherwise use registerAndLoadNoGuiConfig(RegisterType.CLIENT) or equivalent public Java/Kotlin overload. Keep ModSetsCommonConfig.instance/refresh for persisted access.
+    tradeoffs:
+      - Uses public Fzzy API and avoids internal screen classes.
+      - Hides Common from generated Fzzy/ModMenu/Catalogue paths when developerMode is false.
+      - Visibility likely changes only after reload/restart because no public unregister/re-register API was found.
+      - Users can still re-enable developerMode by editing the config file manually, matching existing design notes.
+    evidence:
+      - build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:152
+      - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt:22
+  - option: Always register Common no-GUI and expose a ModSets-owned developer entry/open path only when developerMode is true
+    fit: medium
+    implementation_shape: Keep Common persisted and registered no-GUI; provide any developer-only entry/button through an owned screen/provider path rather than Fzzy default root listing.
+    tradeoffs:
+      - Strongly prevents default Common listing regardless of Fzzy root behavior.
+      - Requires an owned screen/opening path for developers to access Common; may conflict with SPEC V30 if implemented as generated rule pseudo-entries.
+      - More UI work than registration gating.
+    evidence:
+      - docs/superpowers/specs/2026-05-16-fzzy-dynamic-rules-design.md:128
+      - SPEC.md:89
+  - option: Register a ConfigScreenProvider for mod_sets namespace and route/filter screens dynamically
+    fit: medium_low
+    implementation_shape: Use ConfigApi.registerScreenProvider(ModSets.ID, provider) to intercept namespace scopes and return custom screens or route to rule scopes based on developerMode.
+    tradeoffs:
+      - Can potentially react at screen-open time rather than only startup.
+      - Fzzy exposes provider registration publicly.
+      - Reusing/filtering default generated root/config list requires internal ConfigScreenManager/ConfigScreen details, which prior project research already marked not recommended.
+      - Higher maintenance risk across Fzzy/MC versions.
+    evidence:
+      - build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:293
+      - build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/screen/internal/ConfigScreenManager.kt:274
+      - docs/superpowers/specs/2026-05-16-fzzy-dynamic-rules-design.md:128
+  - option: Keep current unconditional Common registerAndLoadConfig
+    fit: low
+    implementation_shape: No registration change; rely on user discipline or other UI hiding.
+    tradeoffs:
+      - Minimal code change.
+      - Does not satisfy conditional Common visibility because Fzzy automatically registers a GUI for CLIENT configs registered with registerAndLoadConfig.
+      - Conflicts with SPEC I24/T31/V45 style invariants about conditional Common exposure.
+    evidence:
+      - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt:22
+      - build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:51
+open_questions:
+  - question: Should Common visibility update immediately after toggling developerMode in-game, or is reload/restart acceptable?
+    context: Fzzy public API shows no-GUI unregister/re-register path in inspected sources; startup gating is simplest but not dynamic.
+    type: decision_blocker
+    affects:
+      - Choice between no-GUI registration gating and custom screen provider.
+  - question: Which UI entrypoint is authoritative for users: Fzzy root/ModMenu/Catalogue, direct ConfigApi.openScreen calls, or a ModSets-owned screen provider?
+    context: registerAndLoadNoGuiConfig affects generated GUI registration, while custom direct open paths may still need explicit gating.
+    type: research
+    affects:
+      - Manual open behavior
+      - ModMenu/Catalogue integration
+  - question: Do all target Fzzy jars include the same registerAndLoadNoGuiConfig and registerScreenProvider APIs?
+    context: Local extracted source appears to represent the 0.7.6/26.1-style API; compile across all configured targets is still the final compatibility check.
+    type: research
+    affects:
+      - 1.20.1/1.21.1/26.1 compatibility
+gaps:
+  - area: Fzzy client-only source extraction
+    description: ConfigApiImplClient, ClientConfigRegistry, ConfigScreenProvider, and ConfigSet were referenced but not present as readable files under build/tmp/fzzy-sources; conclusions about default root internals use available ConfigScreenManager and public API docs.
+    impact: nice_to_know
+    affects:
+      - Exact provider implementation details
+  - area: Runtime behavior validation
+    description: No live UI run was performed to observe ModMenu/Catalogue visibility after no-GUI registration.
+    impact: nice_to_know
+    affects:
+      - Manual acceptance checks
+  - area: Cross-version API verification
+    description: No compile/build was run in researcher mode; API availability across all configured loader/version targets remains to be verified by implementation/build.
+    impact: research_blocker
+    affects:
+      - Implementation task compile compatibility

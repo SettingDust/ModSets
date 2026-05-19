@@ -1,0 +1,411 @@
+plan_id: 20260519-fzzy-config-research
+objective: "Research Fzzy Config-backed edit model for migrated rule files."
+focus_area: fzzy-config-edit-model-migration
+created_at: "2026-05-19"
+created_by: gem-researcher
+status: completed
+tldr: |
+  - Legacy rule migration currently rewrites migrated JSON directly with RuleSetDefinition.CODEC and Gson; it does not create or save a Fzzy Config edit model.
+  - Per-rule generated Fzzy configs currently contain one EntryTransient field (`rule = ModSetsRulesEntryCreator(ruleId)`), so Fzzy serialization intentionally skips the only rule field.
+  - Fzzy `ConfigApi.registerAndLoadConfig` loads via `readOrCreateAndValidate`, and `ConfigApi.save(config)` writes reflected mutable properties through `ConfigApiImpl.serializeToToml`; `EntryTransient` properties are skipped on read and save.
+  - Therefore, saving migrated authored rule JSON through the existing generated per-rule Fzzy config cannot persist the rule definition; a separate non-transient edit model Config or explicit codec rewrite path is required.
+  - Recommended design: keep player UI generated/transient; in edit/migration path use a dedicated rule edit Config/model with public mutable non-transient Fzzy-backed fields that mirror the rule schema, or keep raw `RuleSetDefinition.CODEC` rewrite until such an edit model exists.
+research_metadata:
+  methodology: "semantic_search + grep_search + direct source reads + local Fzzy source inspection"
+  scope: "Rule migration, per-rule Fzzy config registration, Fzzy serialization/loading APIs, and constraints for edit-model persistence."
+  confidence: high
+  coverage: 88
+  decision_blockers: 1
+  research_blockers: 0
+files_analyzed:
+  - file: ModSetsRulesConfig.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt
+    purpose: "Common interface and registration path for generated per-rule Fzzy configs."
+    key_elements:
+      - element: load
+        type: function
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt:16"
+        description: "Uses `registerAndLoadConfig` in edit mode and `registerConfig` in player mode."
+        language: Kotlin
+      - element: configPath
+        type: function
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt:30"
+        description: "Maps rule id to Fzzy config path under `rules/`, colliding conceptually with authored rule file path."
+        language: Kotlin
+    lines: 37
+  - file: ModSetsIngameConfig.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt
+    purpose: "Loads modsets/rules, invokes migration, parses rules, and caches per-rule configs."
+    key_elements:
+      - element: load
+        type: function
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt:30"
+        description: "Calls `RuleFileMigrator.migrateIfNeeded(rulePath)`, then parses `RuleSetDefinition.CODEC` from file."
+        language: Kotlin
+      - element: rulesConfigs
+        type: variable
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt:21"
+        description: "Caches generated Fzzy config instances; current load path only initializes when null."
+        language: Kotlin
+    lines: 67
+  - file: RuleFileMigrator.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt
+    purpose: "Migrates legacy controller JSON to current rule schema."
+    key_elements:
+      - element: migrateIfNeeded
+        type: function
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt:16"
+        description: "Parses raw JSON, detects legacy controllers, creates backup, encodes `RuleSetDefinition`, and writes JSON directly via `Files.writeString`."
+        language: Kotlin
+      - element: migrateRule
+        type: function
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt:49"
+        description: "Maps legacy controller types to current `type/target/targets/entries` schema."
+        language: Kotlin
+    lines: 99
+  - file: RuleSetDefinition.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt
+    purpose: "Current rule file codec root."
+    key_elements:
+      - element: CODEC
+        type: variable
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt:10"
+        description: "Requires `text`, optional `description`, and `entries` list encoded via `RuleEntryDefinition.CODEC`."
+        language: Kotlin
+    lines: 17
+  - file: RuleEntries.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt
+    purpose: "Current rule entry schema and render dispatch."
+    key_elements:
+      - element: LabelRuleEntryDefinition
+        type: class
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt:13"
+        description: "Rule entry data class owns MapCodec and renders via `RuleUiBuilder`."
+        language: Kotlin
+      - element: GroupRuleEntryDefinition
+        type: class
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt:123"
+        description: "Recursive group entry with nested rule entries and collapsed flag."
+        language: Kotlin
+    lines: 157
+  - file: RuleUiBuilder.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+    purpose: "Builds Fzzy screen entries for generated rule UI."
+    key_elements:
+      - element: ruleSet
+        type: function
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:22"
+        description: "Adds ConfigGroup, optional edit fields, then renders rule entries."
+        language: Kotlin
+      - element: entry
+        type: function
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:132"
+        description: "Calls an `EntryCreator` with constructed text/context and appends produced creators."
+        language: Kotlin
+      - element: StaticStringRuleEntry
+        type: class
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:166"
+        description: "ValidatedField subclass used for edit-mode display; not currently wired to update rule model."
+        language: Kotlin
+    lines: 236
+  - file: ModSetsRulesEntryCreator.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt
+    purpose: "Stable transient root entry for generated per-rule Fzzy config."
+    key_elements:
+      - element: ModSetsRulesEntryCreator
+        type: class
+        location: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt:6"
+        description: "Implements `EntryCreator` and `EntryTransient`; builds UI from loaded rule definitions."
+        language: Kotlin
+    lines: 15
+  - file: ModSetsRulesConfig.kt
+    path: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/game/ModSetsRulesConfig.kt
+    purpose: "Versioned concrete generated rule Config."
+    key_elements:
+      - element: rule
+        type: variable
+        location: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/game/ModSetsRulesConfig.kt:18"
+        description: "Only config property is `ModSetsRulesEntryCreator`; it is transient and skipped by Fzzy persistence."
+        language: Kotlin
+      - element: fileType
+        type: function
+        location: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/game/ModSetsRulesConfig.kt:19"
+        description: "Overrides Fzzy config file type to JSON."
+        language: Kotlin
+    lines: 23
+  - file: ConfigApi.kt
+    path: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt
+    purpose: "Local Fzzy Config API source."
+    key_elements:
+      - element: registerAndLoadConfig
+        type: function
+        location: "build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:130"
+        description: "Creates, validates/loads, then registers a config."
+        language: Kotlin
+      - element: save
+        type: function
+        location: "build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:268"
+        description: "Saves a Config instance using names/folders from the Config object."
+        language: Kotlin
+    lines: 380
+  - file: ConfigApiImpl.kt
+    path: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt
+    purpose: "Fzzy Config implementation for read/write and reflection serialization."
+    key_elements:
+      - element: readOrCreateAndValidate
+        type: function
+        location: "build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt:254"
+        description: "Reads existing file, deserializes into config instance, writes corrections/new files."
+        language: Kotlin
+      - element: save
+        type: function
+        location: "build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt:320"
+        description: "Serializes config and writes output file."
+        language: Kotlin
+      - element: serializeToToml
+        type: function
+        location: "build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt:449"
+        description: "Reflects public mutable properties; skips properties whose value is `EntryTransient`."
+        language: Kotlin
+    lines: 560
+  - file: Config.kt
+    path: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/config/Config.kt
+    purpose: "Fzzy Config base class."
+    key_elements:
+      - element: save
+        type: function
+        location: "build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/config/Config.kt:98"
+        description: "Instance method delegates to `ConfigApi.save(this)`."
+        language: Kotlin
+      - element: fileType
+        type: function
+        location: "build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/config/Config.kt:116"
+        description: "Default TOML; ModSets generated rule configs override JSON."
+        language: Kotlin
+    lines: 220
+  - file: ConfigGroup.kt
+    path: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/config/ConfigGroup.kt
+    purpose: "Fzzy inline collapsible group implementation."
+    key_elements:
+      - element: ConfigGroup
+        type: class
+        location: "build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/config/ConfigGroup.kt:52"
+        description: "Implements `EntryCreator` and `EntryTransient`; `prepare` pushes group name and `Pop` ends groups."
+        language: Kotlin
+    lines: 210
+patterns_found:
+  - category: architecture
+    pattern: "Generated per-rule configs are transient view configs"
+    description: "Concrete `ModSetsRulesConfig` classes contain a single `rule` property whose value implements `EntryTransient`; Fzzy serialization/deserialization skips it."
+    examples:
+      - file: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/game/ModSetsRulesConfig.kt
+        location: "line 18"
+        snippet: "var rule = ModSetsRulesEntryCreator(ruleId)"
+      - file: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt
+        location: "line 6"
+        snippet: "class ModSetsRulesEntryCreator(private val ruleId: String) : EntryCreator, EntryTransient"
+      - file: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt
+        location: "line 484"
+        snippet: "if (propVal is EntryTransient) continue"
+    prevalence: common
+  - category: architecture
+    pattern: "Rule files are parsed with Mojang Codec, not Fzzy reflection"
+    description: "Runtime rule loading migrates raw JSON then parses `RuleSetDefinition.CODEC`; Fzzy is used for UI/persistence infrastructure, not current authored rule schema serialization."
+    examples:
+      - file: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt
+        location: "line 53"
+        snippet: "RuleFileMigrator.migrateIfNeeded(rulePath)"
+      - file: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleFileMigrator.kt
+        location: "line 22"
+        snippet: "RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, migrateRuleSet(root))"
+    prevalence: common
+  - category: persistence
+    pattern: "Fzzy save path requires non-transient mutable Config properties"
+    description: "`ConfigApi.save(config)` serializes reflected mutable properties, EntrySerializer values, or raw encodable values; transient entries are excluded."
+    examples:
+      - file: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt
+        location: "lines 320-335"
+        snippet: "serializeConfig(configClass, fOutErrorContext, fileType = files.fOutType)"
+      - file: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt
+        location: "lines 470-484"
+        snippet: "clazz.memberProperties.filter { it is KMutableProperty<*> ... }; if (propVal is EntryTransient) continue"
+    prevalence: common
+  - category: structure
+    pattern: "Fzzy version-specific Config implementations live in versioned minecraft source sets"
+    description: "20.1, 21.1, and 26.1 provide concrete Config classes due to identifier/API differences."
+    examples:
+      - file: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/game/ModSetsRulesConfig.kt
+        location: "line 13"
+        snippet: "Config(ResourceLocation(ModSets.ID, CommonModSetsRulesConfig.configPath(...)))"
+      - file: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/game/ModSetsRulesConfig.kt
+        location: "line 13"
+        snippet: "Config(Identifier.fromNamespaceAndPath(ModSets.ID, CommonModSetsRulesConfig.configPath(...)))"
+    prevalence: common
+  - category: testing
+    pattern: "Rule schema/migration validation uses Minecraft GameTest"
+    description: "Existing tests validate codec roundtrip, legacy migration, partial migration, and safe config path behavior."
+    examples:
+      - file: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt
+        location: "line 27"
+        snippet: "fun legacyControllerMigratesToEntries(helper: GameTestHelper)"
+    prevalence: occasional
+related_architecture:
+  components_relevant_to_domain:
+    - component: RuleFileMigrator
+      responsibility: "Detect and convert legacy rule JSON before runtime parsing."
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt
+      relationship_to_domain: "Current migration persistence owner; direct raw rewrite path."
+    - component: RuleSetDefinition / RuleEntryDefinition
+      responsibility: "Authoritative current rule schema with Mojang Codec/MapCodec."
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule
+      relationship_to_domain: "Any edit model must roundtrip to this schema or replace its persistence role."
+    - component: ModSetsRulesConfig
+      responsibility: "Register and expose per-rule generated Fzzy UI configs."
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt
+      relationship_to_domain: "Current Fzzy config path used for rule UI; insufficient for authored rule persistence because field is transient."
+    - component: ModSetsRulesEntryCreator / RuleUiBuilder
+      responsibility: "Render loaded rules into Fzzy UI entries."
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft
+      relationship_to_domain: "Can display/edit controls, but current edit controls do not update a non-transient model."
+  interfaces_used_by_domain:
+    - interface: ConfigApi.registerAndLoadConfig
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:130
+      usage_pattern: "Load, validate, write corrections/new file, then register config."
+    - interface: ConfigApi.save / Config.save
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/api/ConfigApi.kt:268
+      usage_pattern: "Save a Config instance using Fzzy serialization and Config fileType/path."
+    - interface: EntryTransient
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/impl/ConfigApiImpl.kt:484
+      usage_pattern: "Marker checked during serialization/deserialization; values are skipped."
+    - interface: EntryCreator
+      location: build/tmp/fzzy-sources/me/fzzyhmstrs/fzzy_config/entry/EntryCreator.kt:27
+      usage_pattern: "Screen-only entry generation from CreatorContext."
+  data_flow_involving_domain: "Rule load: config/mod_sets/rules/*.json -> RuleFileMigrator.migrateIfNeeded(raw JSON) -> RuleSetDefinition.CODEC.parse -> ModSetsIngameConfig.rules map -> ModSetsRulesConfig.load(ruleIds) -> generated transient Fzzy UI. Fzzy save for current per-rule config cannot write rule definitions because `rule` is EntryTransient."
+  key_relationships_to_domain:
+    - from: ModSetsIngameConfig.load
+      to: RuleFileMigrator.migrateIfNeeded
+      relationship: calls
+    - from: RuleFileMigrator.migrateIfNeeded
+      to: RuleSetDefinition.CODEC
+      relationship: calls
+    - from: ModSetsRulesConfig.load
+      to: ConfigApi.registerAndLoadConfig
+      relationship: calls
+    - from: versioned ModSetsRulesConfig
+      to: ModSetsRulesEntryCreator
+      relationship: composes
+    - from: ModSetsRulesEntryCreator
+      to: EntryTransient
+      relationship: inherits
+related_technology_stack:
+  languages_used_in_domain: [Kotlin, Java]
+  frameworks_used_in_domain:
+    - name: Fzzy Config 0.7.6
+      usage_in_domain: "Config registration, generated UI entry creation, validation fields, save/load path."
+    - name: Mojang DataFixerUpper Codec
+      usage_in_domain: "Rule schema parsing/encoding and migration validation."
+    - name: Minecraft GameTest
+      usage_in_domain: "Rule codec/migration regression validation."
+  libraries_used_in_domain:
+    - name: Gson
+      purpose_in_domain: "Raw JSON parsing and pretty printing in migration helpers."
+    - name: TomlKt
+      purpose_in_domain: "Fzzy internal serialization representation, converted to JSON when FileType.JSON is used."
+  external_apis_used_in_domain:
+    - name: Fzzy Config `ConfigApi`
+      integration_point: "`registerAndLoadConfig`, `registerConfig`, `readOrCreateAndValidate`, `save`."
+related_conventions:
+  naming_patterns_in_domain: "Rule config ids use `mod_sets:rules/<sanitized-id>`; rule file ids derive from JSON basename."
+  structure_of_domain: "Common interfaces in `src/minecraft/main/kotlin`; concrete Fzzy Config classes in versioned `src/minecraft/{20.1,21.1,26.1}` source sets."
+  error_handling_in_domain: "Rule load and migration catch/log failures through `ModSets.LOGGER`; codec errors are unwrapped through `getOrThrow`."
+  testing_in_domain: "GameTest methods in versioned 21.1 source set validate codec/migration behavior."
+  documentation_in_domain: "SPEC.md stores compact invariants and bug/task history; superpowers docs contain historical Fzzy dynamic rule design."
+related_dependencies:
+  internal:
+    - component: ModSetsCommonConfig
+      relationship_to_domain: "`editMode` determines whether generated rule configs load/save through Fzzy or register GUI-only."
+      direction: outbound
+    - component: ModSetsDisabledMods / RuleUiState
+      relationship_to_domain: "Player rule controls mutate disabled mods state, not rule JSON."
+      direction: outbound
+    - component: RuleCodecGameTests
+      relationship_to_domain: "Regression validation area for migrated rule schema."
+      direction: inbound
+  external:
+    - name: me.fzzyhmstrs:fzzy_config:0.7.6 variants
+      purpose_for_domain: "Fzzy Config registration, UI, validation, and save/load implementation."
+    - name: com.mojang.serialization.Codec
+      purpose_for_domain: "Authoritative current rule JSON schema."
+domain_security_considerations:
+  sensitive_areas:
+    - area: Rule file migration writes
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt
+      concern: "Migration rewrites user-authored config files; preserve backup and avoid writes when no migration is needed."
+    - area: Config path derivation
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt
+      concern: "Rule ids are sanitized before becoming Fzzy config paths; preserve to prevent unsafe paths."
+  authentication_patterns_in_domain: "Not applicable; client config UI."
+  authorization_patterns_in_domain: "Fzzy CLIENT configs are player-editable; generated rule UI writes disabled_mods only."
+  data_validation_in_domain: "Rule schema validated by `RuleSetDefinition.CODEC`; Fzzy validation only applies to reflected `ValidatedField` properties in real Config models."
+testing_patterns:
+  framework: Minecraft GameTest
+  coverage_areas: ["rule codec roundtrip", "legacy controller migration", "partial migration", "recursive codec initialization", "rule config path sanitation"]
+  test_organization: "Versioned 21.1 GameTest class under `src/minecraft/21.1/main/kotlin/.../RuleCodecGameTests.kt`."
+  mock_patterns: ["JsonObject builders for rule fixtures", "GameTestAssertException for assertions"]
+recommended_design:
+  summary: "Do not route migrated rule persistence through the existing generated per-rule `ModSetsRulesConfig` because its only rule-bearing property is `EntryTransient` and Fzzy deliberately skips it. Either keep the current raw `RuleSetDefinition.CODEC` rewrite for migration, or introduce a separate edit-model Config with non-transient mutable fields that mirror the rule schema and can be saved via `ConfigApi.save`."
+  preferred_path:
+    - "Keep player-mode generated rules as `EntryTransient`; this preserves SPEC C6/V23/V49."
+    - "For migration, parse legacy JSON into `RuleSetDefinition` as today."
+    - "If Fzzy-backed save is required, create a dedicated edit model Config per rule file/id whose public mutable properties are non-transient Fzzy-serializable values or custom `EntrySerializer` wrappers for the rule schema."
+    - "Load migrated data into that edit Config instance, then call `ConfigApi.save(editConfig)` / `Config.save()` so Fzzy owns file serialization."
+    - "Ensure the edit Config writes to the same canonical `config/mod_sets/rules/<id>.json` file only in edit/migration mode, and never registers or saves in player mode."
+  rejected_paths:
+    - path: "Use existing `ModSetsRulesConfig` and call `save()` after migration."
+      reason: "Its `rule` property is `EntryTransient`, so Fzzy serialization skips it and cannot persist rule definitions."
+    - path: "Keep edit controls in `RuleUiBuilder` as the edit model."
+      reason: "They create UI `ValidatedField` instances but are not mutable properties on a Config model and do not update `RuleSetDefinition`."
+    - path: "Generate runtime Config subclasses/properties for every rule entry."
+      reason: "Conflicts with SPEC C27/V23/V44; Fzzy reflection expects stable properties, while rules are runtime data."
+constraints:
+  - "Fzzy `EntryTransient` is explicitly skipped during serialize and deserialize."
+  - "Fzzy Config save path reflects mutable properties of a `Config` instance; local UI-created entries are not enough."
+  - "Current rule schema is recursive/polymorphic via Codec/MapCodec; Fzzy reflection will not automatically serialize `RuleEntryDefinition` polymorphism unless exposed through supported raw types or custom entry serializers."
+  - "Existing generated rule Config id/path maps to `mod_sets:rules/<id>` and JSON file under the Fzzy config folder; previous bug B5 shows this path can overwrite authored rule JSON with metadata/empty config if misused."
+  - "Player mode must not create/save `config/mod_sets/rules/*.json` via generated configs."
+risks:
+  - risk: "A Fzzy edit Config that still uses `EntryTransient` or only screen-created fields will silently save no rule data."
+    impact: high
+    mitigation: "Require non-transient mutable Config properties or custom EntrySerializer-backed properties, and add a migration persistence regression test."
+  - risk: "Fzzy JSON output shape may differ from the existing Codec-authored schema if raw reflected properties are modeled naively."
+    impact: high
+    mitigation: "Design edit model fields to match rule JSON exactly, or convert edit model back to `RuleSetDefinition.CODEC` before saving."
+  - risk: "Using the same per-rule config id/path for generated UI and edit persistence can recreate B5."
+    impact: high
+    mitigation: "Separate generated transient UI config from edit-model save behavior, or gate load/save strictly behind edit/migration mode."
+  - risk: "Dynamic recursive rule entries are hard to represent as static Fzzy reflected properties."
+    impact: medium
+    mitigation: "Use a stable edit model wrapper plus explicit conversion rather than generated subclasses per rule entry."
+open_questions:
+  - question: "Should the Fzzy-backed edit model persist exactly the current rule JSON schema, or may it use an internal Fzzy-friendly schema and convert to/from `RuleSetDefinition`?"
+    context: "Fzzy reflection serializes Config properties, while current rule schema is Codec-polymorphic and recursive."
+    type: decision_blocker
+    affects: ["edit model class design", "migration save path", "tests"]
+  - question: "Should migration itself use Fzzy save immediately, or only edit-mode user saves after the migrated model is loaded?"
+    context: "User request says migrated rules should be loaded as Fzzy Config edit model, then saved through Fzzy/config path rather than raw rewrite if appropriate."
+    type: research
+    affects: ["RuleFileMigrator responsibilities", "ModSetsIngameConfig load order"]
+gaps:
+  - area: "Concrete edit model API"
+    description: "No existing non-transient Fzzy Config edit model for rule definitions was found. Existing generated configs are transient UI-only."
+    impact: decision_blocker
+    affects: ["implementation design", "migration persistence"]
+  - area: "Fzzy JSON shape for arbitrary nested custom models"
+    description: "Local Fzzy source confirms reflection and EntrySerializer behavior, but no repository example persists a recursive polymorphic rule model through Fzzy JSON."
+    impact: research_blocker
+    affects: ["schema compatibility", "test fixture expectations"]
+persistence_worthy_notes:
+  - "Existing generated per-rule ModSetsRulesConfig cannot persist rule JSON: only property is EntryTransient, and Fzzy skips EntryTransient on serialize/deserialize."
+  - "Fzzy-backed rule edit persistence needs a separate non-transient Config/edit model or explicit codec rewrite; UI EntryCreator fields alone are not a save model."
+  - "Keep player rule UI transient; any Fzzy load/save path for `config/mod_sets/rules/*.json` must be edit/migration-only to avoid B5."
+confidence: 0.9

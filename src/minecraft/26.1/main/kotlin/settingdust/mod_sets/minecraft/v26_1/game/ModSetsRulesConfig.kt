@@ -2,6 +2,7 @@ package settingdust.mod_sets.minecraft.v26_1.game
 
 import me.fzzyhmstrs.fzzy_config.api.FileType
 import me.fzzyhmstrs.fzzy_config.config.Config
+import net.minecraft.network.chat.MutableComponent
 import net.minecraft.resources.Identifier
 import settingdust.mod_sets.ModSets
 import settingdust.mod_sets.minecraft.ModSetsRulesConfig as CommonModSetsRulesConfig
@@ -18,4 +19,6 @@ class ModSetsRulesConfig @JvmOverloads constructor(private val ruleId: String = 
     var rule = ModSetsRulesEntryCreator(ruleId)
     override fun fileType(): FileType = FileType.JSON
     override fun create(ruleId: String): CommonModSetsRulesConfig = ModSetsRulesConfig(ruleId)
+    override fun translation(fallback: String?): MutableComponent = CommonModSetsRulesConfig.ruleText(ruleId)
+    override fun description(fallback: String?): MutableComponent = CommonModSetsRulesConfig.ruleDescription(ruleId)
 }

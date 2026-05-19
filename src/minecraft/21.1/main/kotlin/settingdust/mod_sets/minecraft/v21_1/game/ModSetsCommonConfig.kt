@@ -18,4 +18,5 @@ class ModSetsCommonConfig : Config(ResourceLocation.fromNamespaceAndPath(ModSets
     override var showInternalIds = true
     override var showMissingTargets = true
     override fun fileType(): FileType = FileType.JSON
+    override fun onUpdateClient() = refreshRulesConfigsAfterClientUpdate()
 }

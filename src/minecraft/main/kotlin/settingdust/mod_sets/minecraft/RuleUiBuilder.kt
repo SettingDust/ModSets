@@ -18,6 +18,7 @@ import java.util.*
 
 class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     private val result = mutableListOf<EntryCreator.Creator>()
+    private val groups = LinkedList(context.groups)
     fun build(): List<EntryCreator.Creator> = result
 
     fun ruleSet(
@@ -28,12 +29,10 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
         entries: List<RuleEntryDefinition>
     ) {
         group(scope, text, description, false)
-        if (isEditMode()) label(
-            scope.child("file"),
-            Component.literal("Rule file: $id.json"),
-            Component.literal("This group is generated from a rule definition file.")
-        )
-        entries(scope, entries)
+        inGroup(scope.segment) {
+            if (isEditMode()) diagnostic(scope.child("file"), "Rule file", id, Component.literal("This group is generated from a rule definition file."))
+            entries(scope, entries)
+        }
     }
 
     fun entries(parentScope: RuleUiScope, entries: List<RuleEntryDefinition>) =
@@ -41,6 +40,33 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
 
     fun label(scope: RuleUiScope, text: Component, description: Component?) =
         entry(scope, LabelRuleEntry(text, description), text, description)
+
+    fun editEntryType(scope: RuleUiScope, entry: RuleEntryDefinition) {
+    }
+
+    fun editText(scope: RuleUiScope, text: Component, description: Component) {
+        if (!isEditMode()) return
+        editString(scope.child("text"), "Text", text.string, Component.empty())
+        editString(scope.child("description"), "Description", description.string, Component.empty())
+    }
+
+    fun editBoolean(scope: RuleUiScope, name: String, value: Boolean, description: Component?) {
+        if (isEditMode()) entry(scope, StaticBooleanRuleEntry(value, Component.literal(name), description), Component.literal(name), description)
+    }
+
+    fun editString(scope: RuleUiScope, name: String, value: String, description: Component?) {
+        if (isEditMode()) diagnostic(scope, name, value, description)
+    }
+
+    fun editStringList(scope: RuleUiScope, name: String, values: List<String>, description: Component?) {
+        if (!isEditMode()) return
+        group(scope, Component.literal(name), description, true)
+        inGroup(scope.segment) {
+            values.forEachIndexed { index, value ->
+                editString(scope.child(index.toString()), "${name.dropLastWhile { it == 's' }} ${index + 1}", value, description)
+            }
+        }
+    }
 
     fun toggle(scope: RuleUiScope, target: String, text: Component, description: Component?) {
         entry(scope, BooleanRuleEntry(target, text, description), text, description)
@@ -61,12 +87,23 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
         showMods: Boolean
     ) {
         group(scope, text, description, collapsed)
-        targets.forEach { modSetGroupTarget(scope, it, showMods) }
-        editTargets(scope, targets)
+        inGroup(scope.segment) {
+            targets.forEach { modSetGroupTarget(scope, it, showMods) }
+            editTargets(scope, targets)
+        }
     }
 
     fun group(scope: RuleUiScope, text: Component, description: Component?, collapsed: Boolean) =
         entry(scope, ConfigGroup(scope.segment, collapsed), text, description)
+
+    fun grouped(scope: RuleUiScope, text: Component, description: Component?, collapsed: Boolean, children: () -> Unit) {
+        group(scope, text, description, collapsed)
+        inGroup(scope.segment, children)
+    }
+
+    fun diagnostic(scope: RuleUiScope, name: String, value: String, description: Component?) {
+        if (isEditMode()) entry(scope, LabelRuleEntry(Component.literal(value), description), Component.literal(name), description)
+    }
 
     private fun modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
         modSetToggle(scope, target)
@@ -85,16 +122,17 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     }
 
     private fun editTarget(scope: RuleUiScope, target: String) {
-        if (isEditMode() && ModSetsCommonConfig.instance.showInternalIds) label(
+        if (isEditMode() && ModSetsCommonConfig.instance.showInternalIds) editString(
             scope.child("target"),
-            Component.literal("Target: $target"),
+            "Target",
+            target,
             missingTargetDescription(target)
         )
     }
 
     private fun editTargets(scope: RuleUiScope, targets: List<String>) {
         if (!isEditMode() || !ModSetsCommonConfig.instance.showInternalIds) return
-        label(scope.child("targets"), Component.literal("Targets: ${targets.joinToString()}"), Component.empty())
+        editStringList(scope.child("targets"), "Targets", targets, Component.empty())
         if (ModSetsCommonConfig.instance.showMissingTargets) targets.filter { it !in ModSetsIngameConfig.modSets() }
             .forEach {
                 label(
@@ -108,6 +146,15 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     private fun entry(scope: RuleUiScope, entry: EntryCreator, text: Component, description: Component?) =
         entry.createEntry(withText(scope, text, description)).forEach(result::add)
 
+    private fun inGroup(group: String, children: () -> Unit) {
+        groups.add(group)
+        try {
+            children()
+        } finally {
+            groups.removeLast()
+        }
+    }
+
     private fun missingTargetDescription(target: String): Component? =
         if (ModSetsCommonConfig.instance.showMissingTargets && target !in ModSetsIngameConfig.modSets()) Component.literal(
             "No mod set with this id is loaded."
@@ -116,7 +163,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
     private fun isEditMode() = ModSetsCommonConfig.instance.editMode
     private fun withText(scope: RuleUiScope, name: Component, description: Component?) = EntryCreator.CreatorContext(
         scope.value,
-        LinkedList(context.groups),
+        LinkedList(groups),
         context.client,
         Translatable.createResult(name, description),
         emptyList(),
@@ -131,6 +178,15 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
 
         override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget =
             CustomButtonWidget.builder(Component.empty()) {}.width(110).active(false).build()
+    }
+
+    private class StaticBooleanRuleEntry(value: Boolean, text: Component, description: Component?) : ValidatedBoolean(value) {
+        init {
+            applyText(text, description)
+        }
+
+        override fun widgetEntry(choicePredicate: ChoiceValidator<Boolean>): AbstractWidget =
+            super.widgetEntry(choicePredicate).apply { active = false }
     }
 
     private class BooleanRuleEntry(private val id: String, text: Component, description: Component?) :
@@ -152,7 +208,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext) {
             ValidatedString(),
             { value, _ -> Component.literal(value) },
             { _, _ -> Component.empty() },
-            WidgetType.CYCLING
+            ValidatedChoice.WidgetType.CYCLING
         ) {
         init {
             applyText(text, description)

@@ -105,6 +105,9 @@ V45|Common config is not duplicated inside generated rule Configs; it appears on
 V46|Rule JSON nesting maps to Fzzy semantics intentionally: Config root per rule, ConfigGroup for inline collapsible groups, ConfigSection only if a stable reflected section API is introduced.
 V47|ModSetsCommonConfig companion uses a refreshable INSTANCE loaded by Fzzy Config; module init loads once, rule UI refreshes INSTANCE before checking developer/common flags, and call sites use ModSetsCommonConfig.instance.
 V48|Recursive rule entry codecs use CodecAdapter lazy self-reference so legacy rule migration can initialize from a fresh classloader, using native Codec.lazyInitialized where available.
+V49|Generated per-rule Fzzy configs use Fzzy load/save only in edit mode; player mode registers GUI only and never creates/saves config/mod_sets/rules/*.json.
+V50|Rule edit mode renders editable rule-definition fields with field-appropriate controls: booleans use boolean controls, enum/choice-like values use choice controls, strings/text use text controls, lists/groups use suitable collection/group controls; labels are only read-only diagnostics.
+V51|Rule config edit-mode state follows the latest Common config value when config screens are opened/refreshed; disabling editMode removes edit controls and edit load/save behavior from already-known rule configs without requiring restart.
 §T
 id|status|task|cites
 T1|x|Add Fzzy Config dependency per loader/version|C1,C2,I4,I5
@@ -143,9 +146,14 @@ T33|x|Stop ModSetsCommonConfig companion from implementing the config interface 
 T34|x|Remove Common config pseudo-entry dynamic UI from RuleUiBuilder and RuleUiState|I4,V30,V45,V47
 T35|x|Fix recursive rule entry codec initialization so legacy rule files migrate on load|I2,I8,V37,V48
 T36|x|Add CodecAdapter SPI for version-specific lazy codec initialization|I19a,V48
+T37|x|Replace edit-mode rule field rendering with field-type-aware Fzzy controls instead of read-only label-style widgets|I2,I5,I6,I23,V8,V50
+T38|x|Refresh/recreate cached per-rule config registration when Common editMode changes so rule configs leave edit mode immediately|I4,I5,I23,V49,V51
 §B
 id|date|cause|fix
 B1|2026-05-18|ModSet.CODEC required text and unbounded map value parsing lacked key default|V35
 B2|2026-05-18|Rules loader used LoaderAdapter mod id config path while documented rule files live under config/modsets|V36
 B3|2026-05-18|Legacy migration returned existing new entries unchanged, leaving nested old controllers invalid after partial migration|V37
 B4|2026-05-19|GroupRuleEntryDefinition.CODEC eagerly referenced RuleEntryDefinition.CODEC during companion initialization, so fresh legacy migration crashed before writing migrated files|V48
+B5|2026-05-19|Generated per-rule Fzzy config id saved transient config metadata over authored rule JSON under config/mod_sets/rules|V49
+B6|2026-05-19|Edit-mode rule UI reused read-only/target widgets for rule-definition fields, so control types did not match field types|V50
+B7|2026-05-19|Per-rule config instances/registration were cached from the old Common editMode state, so turning editMode off left rule configs in edit mode|V51

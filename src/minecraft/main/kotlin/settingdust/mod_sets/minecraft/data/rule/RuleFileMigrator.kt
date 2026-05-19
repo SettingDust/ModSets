@@ -1,6 +1,5 @@
 package settingdust.mod_sets.minecraft.data.rule
 
-import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -13,8 +12,6 @@ import java.nio.file.StandardCopyOption
 import kotlin.io.path.reader
 
 object RuleFileMigrator {
-    private val gson = GsonBuilder().setPrettyPrinting().create()
-
     @JvmStatic
     fun migrateIfNeeded(path: Path) {
         try {
@@ -24,9 +21,7 @@ object RuleFileMigrator {
             if (!Files.exists(backup)) Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES)
             val migrated = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, migrateRuleSet(root))
                 .getOrThrow { IllegalStateException("Invalid migrated rule file") }
-            val encoded = RuleSetDefinition.CODEC.encodeStart(JsonOps.INSTANCE, migrated)
-                .getOrThrow { IllegalStateException("Failed to encode migrated rule file") }
-            Files.writeString(path, gson.toJson(encoded))
+            RuleSetDefinition.writeJson(path, migrated)
             ModSets.LOGGER.info("Migrated rule file {} to new format", path.fileName)
         } catch (e: Exception) {
             ModSets.LOGGER.error("Failed to migrate rule file {}", path.fileName, e)

@@ -2,18 +2,27 @@ package settingdust.mod_sets.minecraft.v21_1.data.rule
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
+import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
+import me.fzzyhmstrs.fzzy_config.entry.EntryCreator.CreatorContextMisc
+import me.fzzyhmstrs.fzzy_config.util.Translatable
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import settingdust.mod_sets.minecraft.ModSetsRulesConfig
+import settingdust.mod_sets.minecraft.ModSetsCommonConfig as CommonModSetsCommonConfig
+import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
 import settingdust.mod_sets.minecraft.data.rule.ChoiceRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
+import settingdust.mod_sets.minecraft.data.rule.LabelRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
 import settingdust.mod_sets.minecraft.data.rule.RuleSetDefinition
 import settingdust.mod_sets.minecraft.data.rule.ToggleRuleEntryDefinition
 import settingdust.mod_sets.minecraft.util.getOrThrow
+import java.nio.file.Files
+import java.util.LinkedList
 
 object RuleCodecGameTests {
     @GameTest(template = "empty")
@@ -57,6 +66,28 @@ object RuleCodecGameTests {
 
     @GameTest(template = "empty")
     @JvmStatic
+    fun ruleSetSaveBoundaryWritesParseableJson(helper: GameTestHelper) {
+        val ruleSet = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleSetJson())
+            .getOrThrow { GameTestAssertException("Rule set fixture should parse") }
+        val path = Files.createTempFile("mod_sets_rule", ".json")
+        try {
+            RuleSetDefinition.writeJson(path, ruleSet)
+            val reader = Files.newBufferedReader(path)
+            val saved = try {
+                JsonParser.parseReader(reader)
+            } finally {
+                reader.close()
+            }
+            RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, saved)
+                .getOrThrow { GameTestAssertException("Saved rule set should parse through authoritative codec") }
+        } finally {
+            Files.deleteIfExists(path)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
     fun partiallyMigratedEntriesStillMigrateNestedControllers(helper: GameTestHelper) {
         val parsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, RuleFileMigrator.migrateRuleSetForTest(partiallyMigratedRuleSetJson()))
             .getOrThrow { GameTestAssertException("Partially migrated rule set is invalid") }
@@ -87,6 +118,113 @@ object RuleCodecGameTests {
         if (ModSetsRulesConfig.configPath("Client/Perf") != "rules/client/perf") throw GameTestAssertException("Rule config path should preserve safe path segments")
         if (ModSetsRulesConfig.configPath("Fancy Rule:Pack") != "rules/fancy_rule_pack") throw GameTestAssertException("Rule config path should sanitize unsafe path characters")
         helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleConfigReloadTracksEditModeAndRuleIds(helper: GameTestHelper) {
+        val first = setOf("alpha")
+        if (!settingdust.mod_sets.minecraft.ModSetsIngameConfig.shouldReloadRulesConfigsForTest(true, first, true, first, false)) {
+            throw GameTestAssertException("Missing generated rule config cache should register generated configs")
+        }
+        if (!settingdust.mod_sets.minecraft.ModSetsIngameConfig.shouldReloadRulesConfigsForTest(null, null, false, first)) {
+            throw GameTestAssertException("Initial rule config load should register generated configs")
+        }
+        if (settingdust.mod_sets.minecraft.ModSetsIngameConfig.shouldReloadRulesConfigsForTest(false, first, false, first)) {
+            throw GameTestAssertException("Unchanged normal rule config load should not duplicate registrations")
+        }
+        if (!settingdust.mod_sets.minecraft.ModSetsIngameConfig.shouldReloadRulesConfigsForTest(false, first, true, first)) {
+            throw GameTestAssertException("editMode change should refresh generated rule config registration")
+        }
+        if (!settingdust.mod_sets.minecraft.ModSetsIngameConfig.shouldReloadRulesConfigsForTest(true, first, true, setOf("alpha", "beta"))) {
+            throw GameTestAssertException("Rule id changes should refresh generated rule config registration")
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun commonConfigUpdateRefreshesRuleConfigCacheBeforeEntryCreation(helper: GameTestHelper) {
+        settingdust.mod_sets.minecraft.ModSetsIngameConfig.setRulesConfigsCacheForTest(false, emptySet(), true)
+        testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
+        if (settingdust.mod_sets.minecraft.ModSetsIngameConfig.rulesConfigsEditModeForTest() != true) {
+            throw GameTestAssertException("Common config update should refresh generated rule config cache before entry creation")
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiGroupsOwnGeneratedChildren(helper: GameTestHelper) {
+        val builder = RuleUiBuilder(creatorContext())
+        builder.ruleSet(
+            RuleUiScope.root("rule").child("sample"),
+            "sample",
+            net.minecraft.network.chat.Component.literal("Sample"),
+            null,
+            listOf(group("Nested", label("Child"))).map {
+                RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, JsonObject().apply {
+                    addProperty("text", "Wrapper")
+                    add("entries", JsonArray().apply { add(it) })
+                }).getOrThrow { GameTestAssertException("Failed to parse generated UI fixture") }.entries.single()
+            }
+        )
+        val scopes = builder.build().map { it.scope }
+        if ("rule.sample" !in scopes) throw GameTestAssertException("Rule group anchor is missing")
+        if ("rule.sample.entry_0" !in scopes) throw GameTestAssertException("Nested group anchor is missing")
+        if ("rule.sample.entry_0.entry_0" !in scopes) throw GameTestAssertException("Nested child did not render under group scope")
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiNestedChildrenInheritConfigGroupContext(helper: GameTestHelper) {
+        val builder = RuleUiBuilder(creatorContext())
+        builder.grouped(RuleUiScope.root("rule").child("group"), net.minecraft.network.chat.Component.literal("Group"), null, true) {
+            builder.label(RuleUiScope.root("rule.group").child("child"), net.minecraft.network.chat.Component.literal("Child"), null)
+        }
+        val entries = builder.build()
+        val child = entries.firstOrNull { it.scope == "rule.group.child" }
+            ?: throw GameTestAssertException("Nested child did not render")
+        val groups = child.javaClass.declaredFields.firstNotNullOfOrNull { field ->
+            if (!List::class.java.isAssignableFrom(field.type)) return@firstNotNullOfOrNull null
+            field.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            field.get(child) as? List<String>
+        } ?: throw GameTestAssertException("Nested child group context was not available")
+        if ("group" !in groups) throw GameTestAssertException("Nested child did not inherit ConfigGroup context")
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiReadOnlyDiagnosticsDoNotRenderTypeEditor(helper: GameTestHelper) {
+        val builder = RuleUiBuilder(creatorContext())
+        builder.editEntryType(RuleUiScope.root("entry"), LabelRuleEntryDefinition(net.minecraft.network.chat.Component.literal("Label"), net.minecraft.network.chat.Component.empty()))
+        val scopes = builder.build().map { it.scope }
+        if (scopes.any { it.endsWith(".type") || it == "entry.type" }) throw GameTestAssertException("Unsupported type editor should not render")
+        helper.succeed()
+    }
+
+    private fun creatorContext() = EntryCreator.CreatorContext(
+        "rule",
+        LinkedList(),
+        false,
+        Translatable.createResult(net.minecraft.network.chat.Component.empty(), null),
+        emptyList(),
+        emptySet(),
+        creatorContextMisc(),
+    )
+
+    private fun creatorContextMisc(): CreatorContextMisc = CreatorContextMisc::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+
+    private fun testCommonConfig(editMode: Boolean) = object : CommonModSetsCommonConfig {
+        override var badgeInModMenu = true
+        override var developerMode = true
+        override var editMode = editMode
+        override var showInternalIds = true
+        override var showMissingTargets = true
+        override fun save() {}
     }
 
     private fun ruleSetJson() = JsonObject().apply {

@@ -1,0 +1,243 @@
+plan_id: 20260519-rule-ui-bugs
+objective: "Fix generated rule UI and migration regressions using debugger diagnosis while preserving rule spec invariants."
+created_at: "2026-05-19"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 1
+  risk_score: medium
+tldr: |
+  Apply minimal fixes in two implementation slices: rule UI/edit-mode registration behavior first, then migration persistence/reader handling. Keep generated metadata diagnostic/read-only unless a real rule editor is added.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "Generated ConfigGroup entries still do not own subsequent child entries, so collapse remains ineffective."
+      likelihood: medium
+      impact: medium
+      mitigation: "Propagate the active group stack from each generated group to its child entry contexts and verify nested config groups collapse their children."
+    - scenario: "Edit-mode toggle remains stale because per-rule config registrations are cached across mode changes."
+      likelihood: medium
+      impact: medium
+      mitigation: "Invalidate or recreate cached rule configs when Common editMode changes; avoid load/save-backed per-rule configs in player mode."
+    - scenario: "Migration writes are skipped or conflict with an open reader."
+      likelihood: low
+      impact: high
+      mitigation: "Parse legacy JSON inside use/close before write and verify migrated files are persisted with backup behavior intact."
+  assumptions:
+    - "Debugger diagnosis is authoritative and has confidence 0.86."
+    - "Generated rule metadata must remain read-only unless a real editor is implemented."
+implementation_specification:
+  code_structure: "Minimal Kotlin changes in generated rule UI builder/config loading plus migration IO handling."
+  affected_areas:
+    - "Generated rule config UI grouping and diagnostic metadata controls"
+    - "Per-rule config registration lifecycle around Common editMode"
+    - "Rule file migration IO persistence"
+  component_details:
+    - component: "RuleUiBuilder"
+      responsibility: "Build generated rule UI entries with correct grouping and read-only diagnostics."
+      interfaces:
+        - "ruleSet(scope, id, text, description, entries)"
+        - "group(scope, text, description, collapsed)"
+      dependencies:
+        - component: "RuleEntries"
+          relationship: "Rule entry definitions call builder methods during render."
+      integration_points:
+        - "fzzy_config EntryCreator.CreatorContext groups stack"
+    - component: "ModSetsIngameConfig / ModSetsRulesConfig"
+      responsibility: "Load rules and register per-rule generated configs according to current editMode."
+      interfaces:
+        - "ModSetsIngameConfig.load()"
+        - "ModSetsRulesConfig.load(ruleIds)"
+      dependencies:
+        - component: "ModSetsCommonConfig"
+          relationship: "editMode controls generated config registration behavior."
+      integration_points:
+        - "ConfigApi register/registerAndLoadConfig"
+    - component: "RuleFileMigrator"
+      responsibility: "Persist legacy-to-current rule JSON migration safely."
+      interfaces:
+        - "migrateIfNeeded(path)"
+      dependencies: []
+      integration_points:
+        - "Rule loading in ModSetsIngameConfig"
+contracts:
+  - from_task: fix-rule-ui-generated-config-behavior
+    to_task: fix-rule-migration-persistence
+    interface: "Rule files remain parsed through RuleSetDefinition.CODEC after migration and UI generation."
+    format: "JSON rule file encoded by RuleSetDefinition.CODEC"
+tasks:
+  - id: fix-rule-ui-generated-config-behavior
+    title: "Fix generated rule UI grouping and edit-mode registration"
+    description: "Make generated rule UI metadata diagnostic/read-only, remove or prevent ineffective Type editing unless a real editor is implemented, propagate ConfigGroup membership to child entries, and ensure Common editMode changes invalidate or recreate per-rule config registrations."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Generated group cannot collapse because children are not in group"
+      - "Rule file must be read-only"
+      - "Type control must follow changed type or be removed unless real editor exists"
+      - "Edit mode toggle still ineffective"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Generated UI builder currently creates groups without propagating group stack and exposes static edit widgets."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+        description: "Per-rule config registration switches load behavior based on editMode."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Caches loaded per-rule configs in rulesConfigs."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from debugger diagnosis and reported regressions"
+        timestamp: "2026-05-19"
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 180
+    focus_area: "rule-ui"
+    verification:
+      - "Run targeted Gradle compile/test task for minecraft source set if available."
+      - "Inspect diff to confirm no writable rule-file or ineffective type editor remains."
+      - "Manual/player-mode check: generated config group collapse hides/shows generated children."
+      - "Toggle Common editMode and reopen generated rule config; UI behavior changes without stale cached registrations."
+    acceptance_criteria:
+      - "Children rendered after a generated ConfigGroup are associated with that group."
+      - "Generated Rule file metadata is read-only/diagnostic."
+      - "Generated Type control is absent unless backed by a real editor that changes the rendered entry type."
+      - "Changing Common editMode updates generated rule config behavior after reload/reopen."
+      - "Player mode does not register load/save-backed per-rule configs."
+    success_criteria:
+      - "rule_ui.group_children_collapsible == true"
+      - "rule_ui.rule_file_control_read_only == true"
+      - "rule_ui.ineffective_type_control_present == false"
+      - "edit_mode_toggle.stale_rule_config_cache == false"
+    failure_modes:
+      - scenario: "Adding group stack propagation changes non-group entry paths or translations."
+        likelihood: medium
+        impact: medium
+        mitigation: "Keep scope.value unchanged and only add context group membership for entries that belong under the generated group."
+      - scenario: "Config cache invalidation duplicates registrations or breaks ConfigApi expectations."
+        likelihood: medium
+        impact: high
+        mitigation: "Prefer the smallest existing lifecycle hook and avoid registering load/save-backed generated configs in player mode."
+    tech_stack:
+      - "Kotlin"
+      - "fzzy_config"
+      - "Minecraft config UI"
+    test_coverage: "Targeted compile plus manual generated config UI verification."
+    debugger_diagnosis:
+      confidence: 0.86
+      minimal_fix_strategy: "Make generated rule metadata diagnostic/read-only; propagate group stack; invalidate/recreate cached per-rule configs when Common editMode changes or avoid load/save-backed per-rule configs in player mode."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Root causes are supplied by debugger diagnosis."
+        - "Do not implement a full rule editor."
+      required_test_first: "If existing tests cover generated rule UI or config registration, add failing regression assertions before the fix; otherwise compile first and use manual UI verification."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+      minimal_change: "Patch current builder/context and config-cache logic only; avoid new abstractions."
+      acceptance_checks:
+        - "Generated groups collapse their generated children."
+        - "Rule file metadata cannot be edited/saved from generated UI."
+        - "No static Type selector remains without actual edit support."
+        - "editMode toggling affects generated config registration behavior."
+    research_sources: []
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: fix-rule-migration-persistence
+    title: "Fix migrated rule file persistence"
+    description: "Close the migration input reader before writing and preserve backup/codec migration behavior so legacy rule files are actually saved after migration."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Migrated rule file not saved"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - fix-rule-ui-generated-config-behavior
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt"
+        description: "Migration currently parses via path.reader() without explicit use before writing."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        description: "Rule entry codecs define current migrated rule format."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Invokes migration before parsing rule files."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from debugger diagnosis and reported regressions"
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 60
+    focus_area: "rule-migration"
+    verification:
+      - "Add or run migration regression test with a legacy controller file and assert file contents change to current format."
+      - "Verify .bak is created once and current file parses through RuleSetDefinition.CODEC after migration."
+      - "Run targeted Gradle tests or compile for minecraft source set."
+    acceptance_criteria:
+      - "Legacy rule JSON is rewritten to current format when migration is needed."
+      - "Migration reader is closed before write."
+      - "Existing backup behavior remains unchanged."
+      - "Current-format rule files are not rewritten unnecessarily."
+    success_criteria:
+      - "migration.reader_closed_before_write == true"
+      - "migration.legacy_file_persisted == true"
+      - "migration.backup_created_once == true"
+      - "RuleSetDefinition.CODEC.parse(migrated_file).success == true"
+    failure_modes:
+      - scenario: "Migration test passes on Unix-like behavior but fails on Windows due to open reader file lock."
+        likelihood: medium
+        impact: high
+        mitigation: "Use Kotlin use around reader before Files.writeString and verify on Windows workspace."
+    tech_stack:
+      - "Kotlin"
+      - "Gson"
+      - "Mojang Codec"
+    test_coverage: "Migration regression test preferred; otherwise targeted manual temp-file verification plus compile."
+    debugger_diagnosis:
+      confidence: 0.86
+      minimal_fix_strategy: "Close migration reader with use."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Migration persistence root cause is open reader handling."
+      required_test_first: "Add or run a regression check that writes a legacy rule file, calls migrateIfNeeded, and asserts persisted current-format JSON."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+      minimal_change: "Wrap parseReader input in use and leave migration mapping semantics intact."
+      acceptance_checks:
+        - "Legacy file is rewritten."
+        - "Backup file is created only if missing."
+        - "Migrated JSON parses as current RuleSetDefinition."
+    research_sources: []
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  patterns_found:
+    - name: "Generated UI builder wraps fzzy_config EntryCreator contexts"
+      description: "RuleUiBuilder centralizes entry creation through withText and can propagate group context without touching rule codecs."
+      confidence: 0.86
+    - name: "Rule load path migrates before codec parse"
+      description: "ModSetsIngameConfig calls RuleFileMigrator.migrateIfNeeded immediately before parsing each rule file."
+      confidence: 0.9

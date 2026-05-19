@@ -1,0 +1,253 @@
+plan_id: 20260519-editmode-reopen-bug
+objective: "Fix bug: after toggling Common editMode and clicking Done, reopening rule config still shows non-edit/player rendering. Reopening should reflect current editMode using generated rule config refresh before entries are built."
+created_at: "2026-05-19"
+created_by: gem-planner
+status: pending
+research_confidence: medium
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 1
+  risk_score: medium
+tldr: |
+  Refresh Common config before rule config cache comparison and before dynamic rule entries are generated, so the generated rule config registration tracks the latest editMode instead of startup-only state.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "Refresh is still invoked after the generated rule config chooses edit/player registration mode, leaving stale non-edit rendering after reopen."
+      likelihood: medium
+      impact: high
+      mitigation: "Call the exposed refresh/ensure method before comparing cached editMode and from the generated entry creation/open path before builder output is created."
+    - scenario: "Verification accidentally uses unsupported common target and gives misleading failures."
+      likelihood: medium
+      impact: medium
+      mitigation: "Use only concrete loader tasks: compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin."
+  assumptions:
+    - "Debugger diagnosis is correct: ModSetsIngameConfig.load currently invalidates rule config cache only from startup/load, and ModSetsRulesEntryCreator refreshes Common too late."
+    - "The minimal fix can stay within existing minecraft common source and 1.21.1 game test coverage."
+implementation_specification:
+  code_structure: "Keep existing generated per-rule Config plus EntryCreator architecture. Add a small public/Java-callable refresh guard on ModSetsIngameConfig and invoke it before generated rule entries are built."
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt"
+    - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+  component_details:
+    - component: "ModSetsIngameConfig rule config cache"
+      responsibility: "Track generated rule config registrations by rule ids and current Common editMode."
+      interfaces:
+        - "ensureRulesConfigsCurrent() or refreshRulesConfigsIfNeeded()"
+        - "shouldReloadRulesConfigsForTest(...)"
+      dependencies:
+        - component: "ModSetsCommonConfig"
+          relationship: "Reads refreshed editMode before cache comparison."
+      integration_points:
+        - "ModSetsIngameConfig.load()"
+        - "ModSetsRulesEntryCreator.createEntry(...)"
+    - component: "ModSetsRulesEntryCreator"
+      responsibility: "Build dynamic rule rows from current rule definition and current editMode."
+      interfaces:
+        - "createEntry(context: EntryCreator.CreatorContext)"
+      dependencies:
+        - component: "ModSetsIngameConfig rule config cache"
+          relationship: "Requests current rule config state before reading rule data and building rows."
+      integration_points:
+        - "Per-version ModSetsRulesConfig.rule transient root"
+contracts:
+  - from_task: task-refresh-rule-config-cache
+    to_task: task-verify-editmode-reopen
+    interface: "ModSetsIngameConfig exposes an idempotent refresh method and ModSetsRulesEntryCreator calls it before dynamic rows are generated."
+    format: "Kotlin API plus concrete loader compile/game-test verification"
+tasks:
+  - id: task-refresh-rule-config-cache
+    title: "Refresh generated rule configs before editMode-dependent rendering"
+    description: "Implement the debugger minimal fix: expose an idempotent ModSetsIngameConfig method that refreshes Common config, compares latest editMode and rule ids, reloads generated rule configs when needed, and call it from the generated rule entry creation path before rule rows are built. Preserve existing load behavior by reusing the same helper."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "editMode reopen bug"
+      - "stale non-edit/player rule rendering after Done"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Owns rule loading and generated rule config cache keyed by editMode/rule ids."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt"
+        description: "Dynamic rule UI entry generation currently refreshes Common after reading rule data."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+        description: "Generated rule config registration chooses edit or normal mode based on ModSetsCommonConfig.instance.editMode."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from user objective and debugger diagnosis."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 80
+    focus_area: "editmode-refresh"
+    verification:
+      - "Run cmd /c gradlew.bat compileFabric211Kotlin --console=plain"
+      - "Run cmd /c gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain"
+      - "If test target is available, run the 1.21.1 rule game tests that include ruleConfigReloadTracksEditModeAndRuleIds or its updated equivalent."
+    acceptance_criteria:
+      - "After Common editMode is toggled and Done is clicked, reopening a generated rule config builds entries using the refreshed editMode."
+      - "No standalone compileMinecraft211Kotlin or common-target compile task is used for verification."
+      - "Existing rule ids and loaded rule definitions continue to populate generated rule configs."
+    success_criteria:
+      - "compileFabric211Kotlin.exitCode == 0"
+      - "compileNeoforgeMinecraft211Kotlin.exitCode == 0"
+      - "updated_tests_failed == 0"
+    failure_modes:
+      - scenario: "Helper refresh recursively reloads configs or duplicates Fzzy registrations on unchanged mode/rules."
+        likelihood: medium
+        impact: high
+        mitigation: "Keep shouldReloadRulesConfigs guard and update cached editMode/ruleIds only when reload occurs."
+      - scenario: "Common config refresh happens after rule lookup/build and rendering remains stale."
+        likelihood: medium
+        impact: high
+        mitigation: "Invoke the new ensure method as the first action in createEntry before creating RuleUiBuilder or reading rule data."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft 1.21.1"
+      - "Fzzy Config"
+      - "Gradle Cloche concrete loader targets"
+    test_coverage: "Add or update focused game/unit coverage for refresh decision behavior if existing test seams allow; otherwise verify with concrete loader compiles and manual reopen scenario notes."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Root cause already diagnosed: startup-only cache invalidation and ModSetsRulesEntryCreator refresh too late."
+        - "Do not validate with minecraft:21.1 common compile target."
+      required_test_first: "Extend existing ruleConfigReloadTracksEditModeAndRuleIds or add a small focused test for the new public refresh decision seam before implementation when feasible."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Extract current generated rule config reload block from load() into a reusable ensure/refresh method; call ModSetsCommonConfig.refresh() before reading editMode; call ensure method first in createEntry."
+      acceptance_checks:
+        - "Reopen generated rule config after toggling editMode shows edit rendering instead of ordinary player rendering."
+        - "compileFabric211Kotlin passes."
+        - "compileNeoforgeMinecraft211Kotlin passes."
+    research_sources:
+      - "/memories/repo/research_dynamic_rule_config_ui.yaml"
+      - "debugger_diagnosis from request"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: task-verify-editmode-reopen
+    title: "Verify editMode reopen behavior on concrete loader targets"
+    description: "Validate the minimal fix using concrete loader tasks and the clarified user scenario: toggle Common editMode, click Done, reopen rule config, and confirm generated edit-mode rows are used instead of ordinary non-edit/player rendering."
+    wave: 2
+    agent: gem-browser-tester
+    prototype: false
+    covers:
+      - "verification"
+      - "manual scenario evidence"
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-refresh-rule-config-cache
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesEntryCreator.kt"
+        description: "Entry build path to validate after reopen."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Refresh/cache invalidation path to validate."
+      - path: "gradle.properties"
+        description: "Concrete loader task environment context."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Verification task added for concrete loader tasks and user-facing reopen scenario."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 0
+    focus_area: "verification"
+    verification:
+      - "Run cmd /c gradlew.bat compileFabric211Kotlin --console=plain"
+      - "Run cmd /c gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain"
+      - "Launch a concrete 1.21.1 loader run config if available and exercise the reopen scenario."
+    acceptance_criteria:
+      - "Both concrete loader compile tasks pass."
+      - "Manual or automated UI evidence confirms reopened rule config reflects current editMode."
+      - "No common compile target is run as the deciding verification."
+    success_criteria:
+      - "compileFabric211Kotlin.exitCode == 0"
+      - "compileNeoforgeMinecraft211Kotlin.exitCode == 0"
+      - "manual_reopen_scenario.current_edit_mode_rendering == true"
+    failure_modes:
+      - scenario: "Compile passes but UI still opens stale non-edit rows because the Fzzy screen reused an already-created config instance."
+        likelihood: medium
+        impact: high
+        mitigation: "Capture reopen evidence and route back to implementer to refresh from generated config open/create path earlier in the lifecycle."
+    tech_stack: []
+    test_coverage: null
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate: []
+      required_test_first: ""
+      target_files: []
+      minimal_change: ""
+      acceptance_checks: []
+    research_sources:
+      - "debugger_diagnosis from request"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix:
+      - scenario: "editMode toggled then generated rule config reopened"
+        steps:
+          - "Open Common config."
+          - "Toggle editMode."
+          - "Click Done."
+          - "Reopen a generated rule config."
+        expected_result: "Rule config displays edit-mode generated rule rows, not ordinary non-edit/player rendering."
+    flows:
+      - flow_id: "editmode-reopen"
+        description: "Reopen generated rule config after toggling Common editMode."
+        setup:
+          - "Use concrete 1.21.1 loader runtime with at least one rule json present."
+        steps:
+          - "Open Common config and toggle editMode."
+          - "Close with Done."
+          - "Open generated rule config."
+        expected_state:
+          rendering: "matches current editMode"
+          stale_non_edit_rendering: false
+        teardown:
+          - "Restore preferred local editMode if changed."
+    fixtures: {}
+    test_data:
+      - "Existing rule json under config/rules or example rule fixture."
+    cleanup: true
+    visual_regression:
+      required: false
+    environment: development
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null

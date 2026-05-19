@@ -1,0 +1,640 @@
+plan_id: 20260519-fzzy-config-research
+objective: "Create implementation-ready design plan from Fzzy Config research: migrated rules load/save through a Fzzy-backed edit model, generated rule UI remains stable transient per-rule configs with explicit group context, Common visibility uses supported no-GUI/screen path, and research findings are persisted for future sessions."
+created_at: "2026-05-19"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 4
+  total_dependencies: 5
+  risk_score: medium
+tldr: |
+  Implement four independent foundations first: a dedicated non-transient rule edit model/save path, generated rule UI grouping/cache fixes, Common no-GUI registration, and durable research indexing. Then review integration and update developer-facing handoff. Keep authored rule JSON parsed by Codec and keep player rule UI transient.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "The edit model is accidentally implemented on the generated per-rule transient Config, so Fzzy skips fields or overwrites authored rule JSON with metadata."
+      likelihood: medium
+      impact: high
+      mitigation: "Use a separate non-transient edit Config/model or explicit Codec rewrite path; never persist the generated EntryTransient rule UI Config in player mode."
+    - scenario: "ConfigGroup anchors render but children are emitted without the active CreatorContext group stack, so collapse still does not affect generated children."
+      likelihood: medium
+      impact: medium
+      mitigation: "Add explicit scoped child context propagation around group rendering and verify nested groups."
+    - scenario: "Common visibility is changed by depending on Fzzy internals, making the implementation fragile across versions."
+      likelihood: low
+      impact: high
+      mitigation: "Use ConfigApi.registerAndLoadNoGuiConfig for hidden Common and avoid filtering the internal default root screen."
+    - scenario: "Research conclusions are duplicated or lost because future agents do not know where to look."
+      likelihood: medium
+      impact: medium
+      mitigation: "Promote compact invariants to SPEC.md and keep short repo-memory pointers to the existing docs/plan research YAML files."
+  assumptions:
+    - "Fzzy Config 0.7.6 APIs inspected in local Gradle cache are authoritative for current target versions."
+    - "Generated rule UI is a player-facing view model and is not the rule editor save model."
+    - "No new Markdown narrative docs should be created unless explicitly requested."
+implementation_specification:
+  code_structure: "Small Kotlin changes in minecraft source sets plus compact durable knowledge updates; no runtime generated Config classes."
+  affected_areas:
+    - "Rule migration/edit-save path"
+    - "Generated per-rule Fzzy Config UI"
+    - "Common config registration visibility"
+    - "Research persistence and implementation handoff"
+  component_details:
+    - component: "Rule edit model"
+      responsibility: "Represent current RuleSetDefinition fields in a non-transient Fzzy-backed edit/save path or explicit Codec rewrite model."
+      interfaces:
+        - "load(rulePath): RuleSetDefinition"
+        - "save(rulePath, definition): Unit"
+      dependencies:
+        - component: "RuleSetDefinition.CODEC"
+          relationship: "Authoritative rule JSON parser/encoder."
+        - component: "RuleFileMigrator"
+          relationship: "Migration feeds the edit/save path before runtime parse."
+      integration_points:
+        - "config/mod_sets/rules/*.json"
+        - "ConfigApi.save or Codec encode write"
+    - component: "RuleUiBuilder"
+      responsibility: "Emit dynamic Fzzy entries from rule JSON with explicit group stack and transient persistence boundaries."
+      interfaces:
+        - "ruleSet(...)"
+        - "group(...)"
+        - "entry(...)"
+      dependencies:
+        - component: "EntryCreator.CreatorContext"
+          relationship: "Carries scope and active groups to generated child entries."
+      integration_points:
+        - "ConfigGroup"
+        - "ValidatedField wrappers"
+    - component: "ModSetsCommonConfig companion"
+      responsibility: "Register/load Common with GUI only when visible; otherwise load without GUI through supported Fzzy API."
+      interfaces:
+        - "register()"
+        - "refresh()"
+        - "instance"
+      dependencies:
+        - component: "ConfigApi"
+          relationship: "Provides registerAndLoadConfig and registerAndLoadNoGuiConfig."
+      integration_points:
+        - "Fzzy ClientConfigRegistry"
+    - component: "Research persistence"
+      responsibility: "Keep future-session routing facts compact and machine-readable."
+      interfaces:
+        - "SPEC.md C/I/V/T/B entries"
+        - "/memories/repo/* concise pointers"
+        - "docs/plan/20260519-fzzy-config-research/*.yaml"
+      dependencies: []
+      integration_points:
+        - "Agent planning/research workflow"
+contracts:
+  - from_task: "add-rule-edit-model-save-path"
+    to_task: "integrate-migration-through-edit-save"
+    interface: "Rule edit save API preserves RuleSetDefinition.CODEC shape and writes config/mod_sets/rules/*.json atomically enough for current IO conventions."
+    format: "RuleSetDefinition JSON"
+  - from_task: "fix-transient-rule-ui-group-context"
+    to_task: "integration-review-fzzy-config-boundaries"
+    interface: "Generated rule Config remains one stable EntryTransient root per rule and reports child group membership through CreatorContext.groups."
+    format: "EntryCreator.Creator list"
+  - from_task: "gate-common-config-visibility"
+    to_task: "integration-review-fzzy-config-boundaries"
+    interface: "Common registration decision exposes either GUI-backed or no-GUI loaded config without duplicating Common fields into rule configs."
+    format: "ModSetsCommonConfig.instance"
+  - from_task: "persist-fzzy-research-findings"
+    to_task: "document-implementation-handoff"
+    interface: "Durable findings are discoverable from SPEC.md, repo memory, and existing docs/plan YAML research files."
+    format: "Compact SPEC entries and repo memory bullets"
+  - from_task: "integration-review-fzzy-config-boundaries"
+    to_task: "document-implementation-handoff"
+    interface: "Reviewed implementation decisions and verification results are summarized for future agents."
+    format: "Plan status/update notes without new narrative Markdown"
+tasks:
+  - id: "add-rule-edit-model-save-path"
+    title: "Add Fzzy-backed rule edit save path"
+    description: "Introduce a dedicated non-transient edit model/save path for authored rule definitions so migrated or edited rules can load through an edit representation and save back as RuleSetDefinition JSON without using the generated transient rule UI Config as persistence."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Migrated rules load as a Fzzy Config edit model then save."
+      - "EntryTransient generated rule configs are not used as save models."
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt"
+        description: "Authoritative rule file schema and Codec."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        description: "Concrete editable rule entry fields and codecs."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+        description: "Existing generated transient per-rule Config boundary to avoid using for persistence."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from fzzy-config edit-model migration research."
+        timestamp: "2026-05-19"
+    estimated_effort: large
+    estimated_files: 3
+    estimated_lines: 260
+    focus_area: "fzzy-config-edit-model-migration"
+    verification:
+      - "Create or run a rule edit save regression that loads a rule definition, modifies an editable field through the edit path, saves, and parses the file with RuleSetDefinition.CODEC."
+      - "Inspect generated per-rule Config classes to confirm their EntryTransient field remains non-persistent."
+      - "Run targeted Gradle compile/test task for minecraft source sets, or ./gradlew.bat build if targeted tasks are unavailable."
+    acceptance_criteria:
+      - "Authored rule JSON persistence is backed by non-transient edit fields or explicit Codec rewrite, not the generated EntryTransient UI Config."
+      - "Saved rule files remain valid RuleSetDefinition.CODEC JSON."
+      - "Player-facing generated rule UI remains transient and does not persist rule definition values."
+      - "No runtime subclasses or reflected properties are generated per rule entry."
+    success_criteria:
+      - "rule_edit_model.persisted_fields_transient == false"
+      - "RuleSetDefinition.CODEC.parse(saved_rule_file).success == true"
+      - "generated_rule_config.entry_transient_persistence == skipped"
+      - "runtime_generated_config_classes == 0"
+    failure_modes:
+      - scenario: "Edit fields mirror only part of the polymorphic rule schema and drop unknown/current fields on save."
+        likelihood: medium
+        impact: high
+        mitigation: "Keep Codec as the authoritative encoder and preserve unsupported fields until a complete editor exists."
+      - scenario: "Fzzy reflection cannot naturally represent recursive/polymorphic entries."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use the edit model as a boundary for stable fields and fall back to explicit RuleSetDefinition.CODEC rewrite for recursive entry lists."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config 0.7.6"
+      - "Mojang Codec"
+    test_coverage: "Regression coverage for rule edit load/save plus compile/build."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Fzzy skips EntryTransient properties during serialization/deserialization."
+        - "Existing per-rule generated Config has only a transient rule field."
+      required_test_first: "Add a failing rule edit save regression before implementing persistence changes when practical."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEntries.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+      minimal_change: "Add the narrowest edit/save boundary needed; do not refactor generated UI into the save model."
+      acceptance_checks:
+        - "Saved JSON parses through RuleSetDefinition.CODEC."
+        - "Generated rule Config remains transient."
+    research_sources:
+      - "docs/plan/20260519-fzzy-config-research/research_findings_fzzy-config-edit-model-migration.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "integrate-migration-through-edit-save"
+    title: "Save migrated rules through the edit model"
+    description: "Route legacy rule migration output through the new edit/save boundary so migration writes close readers, preserve backups, and persist current rule JSON using the same model intended for rule editing."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Migrated rules should load as edit model then save."
+      - "Legacy controller JSON migration remains compatible with current Codec schema."
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "add-rule-edit-model-save-path"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt"
+        description: "Legacy controller migration and backup behavior."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Invokes migration before parsing rule files."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Existing GameTest coverage for rule codec and migration behavior."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Dependent migration integration after edit save boundary exists."
+        timestamp: "2026-05-19"
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 180
+    focus_area: "fzzy-config-edit-model-migration"
+    verification:
+      - "Add or extend migration test: legacy controller file is migrated, saved, backup is created once, and result parses through RuleSetDefinition.CODEC."
+      - "Verify reader/input stream is closed before write on Windows."
+      - "Run targeted GameTest/compile task or ./gradlew.bat build."
+    acceptance_criteria:
+      - "Legacy rule files are rewritten to current format when migration is needed."
+      - "Migration save path uses the rule edit/save boundary from add-rule-edit-model-save-path."
+      - "Current-format rule files are not rewritten unnecessarily."
+      - "Existing .bak behavior remains intact."
+    success_criteria:
+      - "migration.legacy_file_persisted == true"
+      - "migration.save_path == rule_edit_model"
+      - "migration.backup_created_once == true"
+      - "migration.current_file_unmodified_when_no_migration == true"
+    failure_modes:
+      - scenario: "Migration introduces save-order or formatting changes to already-current files."
+        likelihood: medium
+        impact: medium
+        mitigation: "Only invoke save after legacy detection reports a real migration."
+      - scenario: "Windows file locks prevent writing because a reader remains open."
+        likelihood: medium
+        impact: high
+        mitigation: "Use scoped reader handling before invoking the save/write path."
+    tech_stack:
+      - "Kotlin"
+      - "Gson"
+      - "Mojang Codec"
+    test_coverage: "Migration regression test in existing GameTest area plus compile/build."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "RuleFileMigrator currently owns legacy controller conversion."
+        - "RuleSetDefinition.CODEC is the current rule JSON validator."
+      required_test_first: "Add a failing migration persistence regression before routing through the save path."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Keep migration mapping semantics unchanged; only change persistence routing and tests."
+      acceptance_checks:
+        - "Legacy file persists current schema."
+        - "No rewrite for already-current file."
+    research_sources:
+      - "docs/plan/20260519-fzzy-config-research/research_findings_fzzy-config-edit-model-migration.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "fix-transient-rule-ui-group-context"
+    title: "Fix transient generated rule UI group context"
+    description: "Keep dynamic rule UI based on stable per-rule configs with one EntryTransient root, propagate explicit ConfigGroup context to generated children, and invalidate stale per-rule registrations when Common editMode changes."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Dynamic rule UI should use stable transient per-rule configs."
+      - "Generated child entries need explicit group context."
+      - "Common editMode changes should not leave stale generated config behavior."
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Current generated UI builder and context creation."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+        description: "Per-rule generated config registration mode."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+        description: "Caches generated rule config instances."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from dynamic-rule-config-ui research."
+        timestamp: "2026-05-19"
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 180
+    focus_area: "dynamic-rule-config-ui"
+    verification:
+      - "Compile minecraft source sets."
+      - "Manual UI check: nested generated ConfigGroup collapse hides/shows its child generated entries."
+      - "Toggle Common editMode and reopen rule config; edit controls/load-save behavior follows latest mode."
+      - "Inspect versioned per-rule Configs to confirm one stable EntryTransient field remains."
+    acceptance_criteria:
+      - "Per-rule Config classes keep one stable EntryTransient root field."
+      - "No runtime reflected fields/classes are generated per rule entry."
+      - "Generated children under ConfigGroup receive the active group stack."
+      - "editMode toggling refreshes or recreates generated config registration behavior without restart."
+    success_criteria:
+      - "generated_rule_config.stable_transient_root == true"
+      - "config_group.children_have_group_context == true"
+      - "rule_config_cache.stale_after_edit_mode_toggle == false"
+      - "runtime_reflected_rule_fields == 0"
+    failure_modes:
+      - scenario: "Group stack propagation changes entry translation keys or scope identity."
+        likelihood: medium
+        impact: medium
+        mitigation: "Keep existing scope values stable and only augment CreatorContext.groups for group membership."
+      - scenario: "Reloading per-rule configs duplicates Fzzy registrations."
+        likelihood: medium
+        impact: high
+        mitigation: "Prefer existing lifecycle invalidation and avoid registering load/save-backed configs in player mode."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config 0.7.6"
+      - "Minecraft config UI"
+    test_coverage: "Targeted compile plus manual UI validation; add regression coverage where practical."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "ConfigGroup is EntryCreator + EntryTransient and child ownership depends on CreatorContext.groups."
+        - "Runtime generated reflected fields conflict with project invariants."
+      required_test_first: "If a test seam exists for RuleUiBuilder contexts, add a failing group-context assertion first; otherwise compile and manually validate UI."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsIngameConfig.kt"
+      minimal_change: "Patch context propagation and cache lifecycle only; do not implement a full rule editor here."
+      acceptance_checks:
+        - "Group collapse affects generated children."
+        - "Generated rule Config remains transient."
+        - "editMode state is current on reopen/refresh."
+    research_sources:
+      - "docs/plan/20260519-fzzy-config-research/research_findings_dynamic-rule-config-ui.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "gate-common-config-visibility"
+    title: "Gate Common config visibility with supported Fzzy API"
+    description: "Conditionally expose or hide the Common config by choosing Fzzy GUI vs no-GUI registration at registration time from persisted settings, avoiding internal root-screen filtering and keeping Common separate from generated rule configs."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Common config visibility should be conditional."
+      - "Use Fzzy-supported no-GUI/screen path."
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt"
+        description: "Common companion registration and refresh."
+      - path: "src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/game/ModSetsCommonConfig.kt"
+        description: "Versioned Common Config fields and id pattern."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+        description: "Generated rule configs remain separate from Common visibility."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan from conditional-common-config-visibility research."
+        timestamp: "2026-05-19"
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 140
+    focus_area: "conditional-common-config-visibility"
+    verification:
+      - "Compile minecraft source sets."
+      - "Manual/client check: when Common should be hidden, mod_sets:common is loaded but absent from generated Fzzy root GUI."
+      - "Manual/client check: when Common should be visible, mod_sets:common appears as its own config and rule configs do not duplicate Common fields."
+      - "Inspect implementation to confirm no dependency on Fzzy internal screen manager classes."
+    acceptance_criteria:
+      - "Common config uses registerAndLoadNoGuiConfig or equivalent public no-GUI API when hidden."
+      - "Common config uses normal GUI registration when visible."
+      - "Common fields remain only in dedicated Common config."
+      - "Implementation does not filter Fzzy internal root screen classes."
+    success_criteria:
+      - "common.hidden_registration_api == registerAndLoadNoGuiConfig"
+      - "common.visible_registration_api == registerAndLoadConfig"
+      - "common.fields_duplicated_in_rule_configs == false"
+      - "fzzy_internal_screen_filtering_used == false"
+    failure_modes:
+      - scenario: "Visibility setting cannot be known before registration without loading Common."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use existing readOrCreateAndValidate/instance load to inspect persisted values before deciding GUI/no-GUI registration."
+      - scenario: "Once hidden, users lose access to re-enable visibility through GUI."
+        likelihood: medium
+        impact: medium
+        mitigation: "Document or preserve an intentional supported path for changing the persisted developer/edit setting outside the hidden GUI."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config 0.7.6"
+    test_coverage: "Compile plus manual client GUI registration verification."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Fzzy public API includes registerAndLoadNoGuiConfig."
+        - "Default root-screen filtering requires internals and should be avoided."
+      required_test_first: "If registration behavior is testable, add a failing assertion around hidden Common no-GUI registration first; otherwise verify manually."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt"
+        - "src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/game/ModSetsCommonConfig.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsRulesConfig.kt"
+      minimal_change: "Change registration branch only; do not fork Fzzy screens."
+      acceptance_checks:
+        - "Hidden Common is loaded with no GUI."
+        - "Visible Common remains a separate GUI config."
+    research_sources:
+      - "docs/plan/20260519-fzzy-config-research/research_findings_conditional-common-config-visibility.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "persist-fzzy-research-findings"
+    title: "Persist Fzzy research findings for future sessions"
+    description: "Promote distilled research conclusions into compact durable project locations without creating new narrative Markdown: SPEC.md invariants/tasks where needed and concise repo memory pointers to existing YAML research files."
+    wave: 1
+    agent: gem-documentation-writer
+    prototype: false
+    covers:
+      - "Persist research results for future sessions."
+      - "Avoid unnecessary Markdown unless requested."
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "SPEC.md"
+        description: "Canonical compact constraints/invariants/tasks/bugs."
+      - path: "docs/plan/20260519-fzzy-config-research/research_findings_future-session-research-persistence.yaml"
+        description: "Research on durable persistence destinations."
+      - path: "docs/plan/20260519-fzzy-config-research/research_findings_fzzy-config-edit-model-migration.yaml"
+        description: "Research facts to index for future sessions."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User explicitly requested durable persistence by any technical means, avoiding unnecessary Markdown."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 80
+    focus_area: "future-session-research-persistence"
+    verification:
+      - "Inspect SPEC.md for compact non-duplicative Fzzy edit/save, transient UI, Common no-GUI, and persistence routing facts."
+      - "Inspect repo memory for short pointers to docs/plan research YAML and SPEC ids."
+      - "Confirm no new narrative Markdown files were created."
+    acceptance_criteria:
+      - "Future agents can find Fzzy research from repo memory and docs/plan YAML."
+      - "SPEC.md contains only compact durable constraints/invariants/tasks that affect implementation."
+      - "No new docs/superpowers Markdown or other narrative Markdown is created."
+    success_criteria:
+      - "repo_memory.fzzy_research_pointer_present == true"
+      - "spec.durable_fzzy_invariants_present == true"
+      - "new_narrative_markdown_files == 0"
+    failure_modes:
+      - scenario: "SPEC.md duplicates existing invariants and becomes contradictory."
+        likelihood: medium
+        impact: medium
+        mitigation: "Update or cite existing C26/C27/V43-V51/I23-I25 rather than adding overlapping facts."
+      - scenario: "Repo memory stores too much detail and becomes noisy."
+        likelihood: low
+        impact: low
+        mitigation: "Store only short pointers and key conclusions."
+    task_type: "update"
+    audience: "developers"
+    coverage_matrix:
+      - "Edit model persistence"
+      - "Dynamic transient rule UI"
+      - "Common no-GUI visibility"
+      - "Future-session research discovery"
+    research_sources:
+      - "docs/plan/20260519-fzzy-config-research/research_findings_future-session-research-persistence.yaml"
+      - "docs/plan/20260519-fzzy-config-research/research_findings_fzzy-config-edit-model-migration.yaml"
+      - "docs/plan/20260519-fzzy-config-research/research_findings_dynamic-rule-config-ui.yaml"
+      - "docs/plan/20260519-fzzy-config-research/research_findings_conditional-common-config-visibility.yaml"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+  - id: "integration-review-fzzy-config-boundaries"
+    title: "Review Fzzy config persistence and visibility boundaries"
+    description: "Perform read-only review of implemented boundaries: rule edit save path, transient generated UI, ConfigGroup group context, Common no-GUI registration, and absence of Fzzy internal screen filtering."
+    wave: 3
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "Prevent persistence regressions and unsupported Fzzy internals."
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "integrate-migration-through-edit-save"
+      - "fix-transient-rule-ui-group-context"
+      - "gate-common-config-visibility"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/ModSetsCommonConfig.kt"
+        description: "Common visibility registration."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Generated group context and dynamic UI boundary."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleFileMigrator.kt"
+        description: "Migration persistence integration."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Security/compliance-style read-only review after medium/high-risk Fzzy persistence changes."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "review"
+    verification:
+      - "Confirm no generated EntryTransient Config is used to persist authored rule JSON."
+      - "Confirm Common visibility uses public Fzzy no-GUI API and no internal root filtering."
+      - "Confirm generated UI group context is explicit and scope ids remain deterministic."
+    acceptance_criteria:
+      - "No security-sensitive file path expansion or unvalidated external path writes are introduced."
+      - "No unsupported Fzzy internal screen manager dependency is introduced."
+      - "Rule JSON persistence remains under config/mod_sets/rules only."
+    success_criteria:
+      - "review.blocking_findings == 0"
+      - "review.unsupported_fzzy_internal_usage == false"
+      - "review.generated_config_persists_rule_json == false"
+    failure_modes:
+      - scenario: "Review misses behavior because changes are split across versioned source sets."
+        likelihood: medium
+        impact: medium
+        mitigation: "Search all versioned ModSetsCommonConfig/ModSetsRulesConfig implementations during review."
+    requires_review: false
+    review_depth: full
+    review_security_sensitive: false
+    research_sources:
+      - "docs/plan/20260519-fzzy-config-research/research_findings_fzzy-config-edit-model-migration.yaml"
+      - "docs/plan/20260519-fzzy-config-research/research_findings_dynamic-rule-config-ui.yaml"
+      - "docs/plan/20260519-fzzy-config-research/research_findings_conditional-common-config-visibility.yaml"
+  - id: "document-implementation-handoff"
+    title: "Update implementation handoff after Fzzy changes"
+    description: "Update existing machine-readable plan/SPEC status and concise handoff notes after implementation and review, without adding narrative Markdown unless explicitly requested."
+    wave: 4
+    agent: gem-documentation-writer
+    prototype: false
+    covers:
+      - "Final future-session discoverability after implementation."
+    priority: low
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "persist-fzzy-research-findings"
+      - "integration-review-fzzy-config-boundaries"
+    conflicts_with: []
+    context_files:
+      - path: "docs/plan/20260519-fzzy-config-research/plan.yaml"
+        description: "This implementation-ready plan."
+      - path: "SPEC.md"
+        description: "Compact canonical project truth."
+      - path: "docs/plan/20260519-fzzy-config-research/research_findings_future-session-research-persistence.yaml"
+        description: "Persistence convention source."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "New feature/API plans require final documentation/handoff task."
+        timestamp: "2026-05-19"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 60
+    focus_area: "handoff"
+    verification:
+      - "Confirm plan status/tasks reflect implementation outcome."
+      - "Confirm SPEC/memory pointers are concise and non-duplicative."
+      - "Confirm no new narrative Markdown files are created."
+    acceptance_criteria:
+      - "Implementation outcomes are discoverable in existing structured artifacts."
+      - "Durable findings point to exact research YAML files."
+      - "No requested avoidance of unnecessary Markdown is violated."
+    success_criteria:
+      - "handoff.structured_artifacts_updated == true"
+      - "handoff.new_narrative_markdown_files == 0"
+    failure_modes:
+      - scenario: "Handoff updates claim success before verification results are available."
+        likelihood: low
+        impact: medium
+        mitigation: "Only mark completed tasks after implementation/review evidence exists."
+    task_type: "update"
+    audience: "developers"
+    coverage_matrix:
+      - "Plan status"
+      - "SPEC durable facts"
+      - "Repo memory pointers"
+    research_sources:
+      - "docs/plan/20260519-fzzy-config-research/research_findings_future-session-research-persistence.yaml"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  durable_findings_to_write:
+    - destination: "SPEC.md"
+      finding: "Existing generated per-rule Configs are transient view configs; Fzzy edit/save for authored rules requires a separate non-transient edit model or explicit Codec rewrite."
+      source: "research_findings_fzzy-config-edit-model-migration.yaml"
+    - destination: "SPEC.md"
+      finding: "Dynamic rule UI should keep one stable EntryTransient root per rule Config and propagate ConfigGroup child membership through CreatorContext.groups."
+      source: "research_findings_dynamic-rule-config-ui.yaml"
+    - destination: "SPEC.md"
+      finding: "Common config visibility should use public Fzzy no-GUI registration when hidden; avoid internal root-screen filtering."
+      source: "research_findings_conditional-common-config-visibility.yaml"
+    - destination: "/memories/repo/"
+      finding: "Short pointer: before re-researching Fzzy behavior, read SPEC C26/C27/I23-I25/V43-V51 and docs/plan/20260519-fzzy-config-research/*.yaml."
+      source: "research_findings_future-session-research-persistence.yaml"
+  patterns_found:
+    - name: "Stable transient generated rule Config"
+      description: "Versioned per-rule Configs expose one ModSetsRulesEntryCreator EntryTransient field; dynamic rows are emitted by EntryCreator rather than reflected fields."
+      confidence: 0.94
+    - name: "Codec remains authoritative for rule JSON"
+      description: "Rule files are parsed and encoded through RuleSetDefinition.CODEC; Fzzy generated UI is not the authored rule schema."
+      confidence: 0.9
+    - name: "Supported Common no-GUI visibility"
+      description: "Fzzy ConfigApi.registerAndLoadNoGuiConfig loads persisted config without adding the generated GUI, avoiding internal screen manager filtering."
+      confidence: 0.9

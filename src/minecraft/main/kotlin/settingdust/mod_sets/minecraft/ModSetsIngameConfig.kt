@@ -23,6 +23,8 @@ object ModSetsIngameConfig {
     private val definedModSets = HashMap<String, ModSet>()
     private val rules = HashMap<String, RuleSetDefinition>()
     private var rulesConfigs: List<ModSetsRulesConfig>? = null
+    private var rulesConfigsEditMode: Boolean? = null
+    private var rulesConfigsRuleIds: Set<String>? = null
 
     @JvmStatic fun modSets(): Map<String, ModSet> = modSets
     @JvmStatic fun rules(): Map<String, RuleSetDefinition> = rules
@@ -62,6 +64,44 @@ object ModSetsIngameConfig {
                 }
             }
         }.onFailure { ModSets.LOGGER.error("Fail to load rules", it) }
-        if (rulesConfigs == null) rulesConfigs = ModSetsRulesConfig.load(rules.keys)
+        refreshRulesConfigsIfNeeded(false)
     }
+
+    @JvmStatic
+    fun refreshRulesConfigsIfNeeded(refreshCommonConfig: Boolean = true) {
+        if (refreshCommonConfig) ModSetsCommonConfig.refresh()
+        val editMode = ModSetsCommonConfig.instance.editMode
+        val ruleIds = rules.keys.toSet()
+        if (shouldReloadRulesConfigs(rulesConfigsEditMode, rulesConfigsRuleIds, editMode, ruleIds, rulesConfigs != null)) {
+            rulesConfigs = ModSetsRulesConfig.load(ruleIds)
+            rulesConfigsEditMode = editMode
+            rulesConfigsRuleIds = ruleIds
+        }
+    }
+
+    private fun shouldReloadRulesConfigs(
+        previousEditMode: Boolean?,
+        previousRuleIds: Set<String>?,
+        currentEditMode: Boolean,
+        currentRuleIds: Set<String>,
+        hasRulesConfigs: Boolean
+    ) = !hasRulesConfigs || previousEditMode != currentEditMode || previousRuleIds != currentRuleIds
+
+    @JvmStatic
+    fun shouldReloadRulesConfigsForTest(
+        previousEditMode: Boolean?,
+        previousRuleIds: Set<String>?,
+        currentEditMode: Boolean,
+        currentRuleIds: Set<String>,
+        hasRulesConfigs: Boolean = true
+    ) = shouldReloadRulesConfigs(previousEditMode, previousRuleIds, currentEditMode, currentRuleIds, hasRulesConfigs)
+
+    @JvmStatic
+    fun setRulesConfigsCacheForTest(editMode: Boolean?, ruleIds: Set<String>?, hasRulesConfigs: Boolean) {
+        rulesConfigsEditMode = editMode
+        rulesConfigsRuleIds = ruleIds
+        rulesConfigs = if (hasRulesConfigs) emptyList() else null
+    }
+
+    @JvmStatic fun rulesConfigsEditModeForTest(): Boolean? = rulesConfigsEditMode
 }
