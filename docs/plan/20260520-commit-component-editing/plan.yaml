@@ -1,0 +1,145 @@
+plan_id: 20260520-commit-component-editing
+objective: "Commit current component JSON rule editing changes locally."
+created_at: "2026-05-20"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 0
+  risk_score: low
+tldr: |
+  Inspect Git status/diff, stage the RuleUiBuilder component JSON editing change, its 1.21.1 GameTest coverage, and this plan artifact, then create one local Conventional Commit without pushing.
+open_questions: [ ]
+gaps: [ ]
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: "Unrelated local changes are included in the commit."
+      likelihood: low
+      impact: medium
+      mitigation: "Use git status and diff inspection before staging; stage only the component editing source, test, and plan artifact."
+    - scenario: "Validation is accidentally rerun with an invalid common minecraft target."
+      likelihood: low
+      impact: low
+      mitigation: "Reuse existing successful validation and, if rerun is needed, use compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin only."
+  assumptions:
+    - "Existing validation command completed successfully: .\\gradlew.bat compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin."
+implementation_specification:
+  code_structure: "Local Git workflow only; no code edits in this planning step."
+  affected_areas:
+    - "Local Git index"
+    - "Rule component JSON editing changes"
+    - "GameTest coverage for component edit persistence"
+  component_details:
+    - component: "Git working tree"
+      responsibility: "Expose modified source/test files and new plan artifact for staging decision."
+      interfaces:
+        - "git status --short"
+        - "git diff"
+      dependencies: [ ]
+      integration_points:
+        - "Local repository"
+    - component: "Git commit"
+      responsibility: "Record intended changes as a local Conventional Commit."
+      interfaces:
+        - "git add"
+        - "git diff --cached"
+        - "git commit -m"
+      dependencies:
+        - component: "Git index"
+          relationship: "Contains only inspected intended files."
+      integration_points:
+        - "Local repository history"
+contracts: [ ]
+tasks:
+  - id: commit-component-json-editing
+    title: "Create local component editing commit"
+    description: "Inspect status/diff, stage intended component JSON editing files plus plan artifact, verify staged diff, and create one local Conventional Commit without pushing."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "pre-commit status inspection"
+      - "pre-commit diff inspection"
+      - "intended file staging"
+      - "Conventional Commit creation"
+      - "post-commit status/log check"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: [ ]
+    conflicts_with: [ ]
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Component JSON encode/decode UI edit path."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Regression coverage for rich Component JSON edit persistence."
+      - path: "docs/plan/20260520-commit-component-editing/plan.yaml"
+        description: "This local commit workflow plan artifact."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User requested Phase 3 planning for a simple local commit."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 140
+    focus_area: "git workflow"
+    verification:
+      - "git status --short inspected before staging."
+      - "git diff inspected before staging."
+      - "git diff --cached inspected before commit."
+      - "Existing compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin success acknowledged."
+      - "git log -1 --oneline and git status --short checked after commit."
+    acceptance_criteria:
+      - "Only intended modified source/test files and this plan artifact are staged."
+      - "One local commit is created using Conventional Commits."
+      - "Commit message is `feat(config): edit rule components as JSON` or an equivalent concise Conventional Commit."
+      - "No push is performed."
+    success_criteria:
+      - "git.status.inspected == true"
+      - "git.diff.inspected == true"
+      - "git.commit.created == true"
+      - "git.commit.message =~ '^feat\\(config\\): edit rule components as JSON$'"
+      - "git.push.executed == false"
+    failure_modes:
+      - scenario: "A generated/build file or unrelated plan directory is staged by accident."
+        likelihood: low
+        impact: medium
+        mitigation: "Avoid broad git add; stage explicit paths only."
+    tech_stack:
+      - "Git"
+      - "Conventional Commits"
+      - "Gradle validation already completed"
+    test_coverage: "Existing successful compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin validation; no new test run required for commit-only task."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not push."
+        - "Do not create markdown documentation."
+        - "Do not use minecraft:21.1 common target validation."
+      required_test_first: "Not applicable for commit workflow."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        - "docs/plan/20260520-commit-component-editing/plan.yaml"
+      minimal_change: "Stage and commit only inspected current changes."
+      acceptance_checks:
+        - "Pre-stage status and diff inspected."
+        - "Staged diff inspected."
+        - "Local Conventional Commit exists."
+    research_sources:
+      - "/memories/repo/research_plan_conventions.md"
+      - "user_request_existing_validation"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+patterns_found:
+  - name: "Explicit-path local commit workflow"
+    description: "For simple local commits, inspect status/diff, stage explicit intended paths, commit locally, and do not push."
+    confidence: 0.9

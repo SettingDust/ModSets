@@ -1,0 +1,236 @@
+plan_id: 20260520-edit-text-description-components
+objective: Implement ability for rule text and description to be normally editable as Minecraft Components without losing styled/translatable JSON.
+created_at: '2026-05-20'
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 1
+  risk_score: low
+tldr: |
+  Add a component-aware text edit path that stores the currently encoded Component JSON as the editable value, parses edited input through ComponentAdapter.codec, and persists via RuleEditSession.save/RuleSetDefinition.writeJson. Keep transient config rendering only as UI, not as the save boundary.
+open_questions: [ ]
+gaps: [ ]
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: Invalid component JSON entered in the UI fails parsing during save.
+      likelihood: medium
+      impact: medium
+      mitigation: Keep invalid input from replacing the existing Component; surface it as no-op or diagnostic, and add codec-backed tests for styled/translatable JSON edits.
+  assumptions:
+    - ComponentAdapter.codec accepts both plain string JSON and rich object JSON across supported Minecraft versions.
+    - Editing a Component as its JSON representation is acceptable for Phase 3 and avoids building a larger rich-component editor.
+implementation_specification:
+  code_structure: Extend RuleUiBuilder edit helpers with Component JSON encode/decode utilities and reuse existing EditableStringRuleEntry callbacks to update RuleEditSession Component fields.
+  affected_areas:
+    - Rule edit UI rendering
+    - Rule edit persistence boundary
+    - Rule codec/game tests
+  component_details:
+    - component: RuleUiBuilder
+      responsibility: Render text/description edit fields with Component JSON values and save parsed Components.
+      interfaces:
+        - editText(scope, text, description)
+        - editString(scope, name, value, description, onChange)
+      dependencies:
+        - component: ComponentAdapter.codec
+          relationship: Encodes displayed value and parses edited JSON into Component.
+        - component: RuleEditSession
+          relationship: Receives parsed Component updates.
+      integration_points:
+        - EditableRuleEntryRenderer.editText calls
+        - ModSetsIngameConfig.saveRuleEdit
+    - component: RuleEditSession
+      responsibility: Keep text/description updates as Component values and save through RuleSetDefinition.writeJson.
+      interfaces:
+        - updateEntryText(entryPath, text)
+        - updateEntryDescription(entryPath, description)
+      dependencies:
+        - component: RuleSetDefinition
+          relationship: Persists updated rule definitions.
+      integration_points:
+        - RuleUiBuilder save callbacks
+    - component: RuleCodecGameTests
+      responsibility: Verify styled/translatable Component JSON survives UI edits and persistence.
+      interfaces:
+        - GameTest methods
+      dependencies:
+        - component: EditableStringRuleEntry
+          relationship: Test invokes rendered edit callbacks.
+      integration_points:
+        - Existing 1.21.1 rule codec/edit UI test suite
+contracts:
+  - from_task: task-01-component-edit-ui
+    to_task: task-02-component-edit-tests
+    interface: Text and description UI fields expose codec-encoded Component JSON and persist parsed Component values through RuleEditSession.
+    format: EditableStringRuleEntry value/callback behavior; persisted JSON parseable by RuleSetDefinition.CODEC.
+tasks:
+  - id: task-01-component-edit-ui
+    title: Add component-aware rule text and description editing
+    description: Replace plain Component.string/literal conversion in editText with codec-backed Component JSON encode/decode while keeping persistence through RuleEditSession and RuleSetDefinition.writeJson. Preserve existing diagnostic behavior when no edit path/session exists.
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - Rule text fields editable as Minecraft Components
+      - Rule description fields editable as Minecraft Components
+      - Styled/translatable Components not downgraded to literal strings
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: [ ]
+    conflicts_with: [ ]
+    context_files:
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+        description: Current editText uses Component.string and Component.literal(value), causing style/translate loss.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleEditSession.kt
+        description: Existing updateEntryText/updateEntryDescription persistence hooks already accept Component.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/ComponentAdapter.kt
+        description: Existing authoritative Component codec for parsing/encoding rule JSON.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial Phase 3 plan from existing findings.
+        timestamp: '2026-05-20'
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 80
+    focus_area: component-edit-ui
+    verification:
+      - Run targeted 1.21.1 rule codec/game tests or the smallest available Gradle test task for RuleCodecGameTests.
+      - Confirm invalid Component input does not corrupt the rule file.
+    acceptance_criteria:
+      - Text and description edit fields display codec-encoded Component JSON, not Component.string only.
+      - Edited rich Component JSON is parsed with ComponentAdapter.codec and saved through RuleEditSession.
+      - Existing target/collapsed/showMods edit behavior remains unchanged.
+      - Transient ModSetsRulesConfig still does not self-save authored rule JSON.
+    success_criteria:
+      - rule_ui_text_edit_preserves_translate == true
+      - saved_rule_json_parseable_by_RuleSetDefinition_CODEC == true
+      - no_direct_Component_literal_for_component_edit_callbacks == true
+    failure_modes:
+      - scenario: UI accepts malformed JSON and save overwrites a Component with an unintended literal fallback.
+        likelihood: medium
+        impact: medium
+        mitigation: Parse with ComponentAdapter.codec before update; on parse failure, leave existing Component unchanged and avoid writing.
+    tech_stack:
+      - Kotlin
+      - Minecraft Component
+      - Mojang Codec/JsonOps
+      - Fzzy Config EntryCreator
+    test_coverage: Targeted GameTest coverage in RuleCodecGameTests for rich text/description edit persistence.
+    implementation_handoff:
+      do_not_reinvestigate:
+        - RuleEditSession and RuleSetDefinition.writeJson are the required persistence boundary.
+        - ComponentAdapter.codec is the required Component parse/encode boundary.
+        - Do not make ModSetsRulesConfig self-saving.
+      required_test_first: Add or update a failing RuleCodecGameTests case proving a styled/translatable Component edited through the rendered UI remains rich JSON after save.
+      target_files:
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+      minimal_change: Add private encode/decode helpers in RuleUiBuilder and route editText callbacks through parsed Component values instead of Component.literal.
+      acceptance_checks:
+        - ComponentAdapter.codec is used for Component edit values.
+        - updateEntryText/updateEntryDescription receive parsed Components.
+        - Plain text target fields still use string editing unchanged.
+    research_sources:
+      - /memories/repo/research_dynamic_rule_config_ui.yaml
+      - /memories/repo/research_fzzy_config_edit_model.md
+      - user_request_existing_findings
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+  - id: task-02-component-edit-tests
+    title: Verify component edit persistence behavior
+    description: Add targeted test coverage for editing rule text and description as Component JSON through the existing editable UI/session path and confirm saved JSON preserves translate/style fields.
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - Regression test for rich Component preservation
+      - Codec parseability after UI-driven save
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-01-component-edit-ui
+    conflicts_with: [ ]
+    context_files:
+      - path: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt
+        description: Existing GameTest suite covers RuleEditSession save, target edits, UI edit callbacks, and rich Component fixture.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+        description: EditableStringRuleEntry exposes setAndUpdate used by existing tests.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/data/rule/RuleSetDefinition.kt
+        description: CODEC/writeJson parseability boundary for assertions.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial Phase 3 plan from existing findings.
+        timestamp: '2026-05-20'
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 120
+    focus_area: component-edit-tests
+    verification:
+      - Run the targeted Gradle task for 1.21.1 game tests when available; otherwise run compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin.
+      - Inspect saved temp rule JSON assertions for translate/color preservation.
+    acceptance_criteria:
+      - Test edits an entry text Component from one rich JSON value to another rich JSON value via EditableStringRuleEntry callback.
+      - Test edits an entry description Component from one rich JSON value to another rich JSON value via EditableStringRuleEntry callback.
+      - Saved JSON contains expected translate and style fields and remains parseable by RuleSetDefinition.CODEC.
+    success_criteria:
+      - targeted_rule_component_edit_test_passes == true
+      - compileFabric211Kotlin_passes == true
+      - compileNeoforgeMinecraft211Kotlin_passes == true
+    failure_modes:
+      - scenario: GameTest helper cannot inspect current EditableStringRuleEntry value directly.
+        likelihood: low
+        impact: low
+        mitigation: Use existing firstEditableString helper to trigger callbacks and assert persisted JSON rather than widget internals.
+    tech_stack:
+      - Kotlin
+      - Minecraft GameTest
+      - Gson JsonObject assertions
+    test_coverage: Adds regression coverage for component-aware UI edit save path.
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Existing test helper firstEditableString can invoke EditableStringRuleEntry.setAndUpdate.
+        - Avoid compileMinecraft211Kotlin/common-only validation; use concrete loader compile tasks if GameTest is unavailable.
+      required_test_first: Start with a failing test that demonstrates current Component.literal conversion loses translate/color fields.
+      target_files:
+        - src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt
+      minimal_change: Add one focused GameTest and reuse existing styledRuleSetJson/creatorContext helpers where possible.
+      acceptance_checks:
+        - Failing assertion before implementation would detect translate/style loss.
+        - Test does not require markdown docs or new documentation files.
+    research_sources:
+      - /memories/repo/research_dynamic_rule_config_ui.yaml
+      - /memories/repo/research_fzzy_config_edit_model.md
+      - /memories/repo/research_plan_conventions.md
+      - user_request_existing_findings
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  approval_needed: false
+  approval_reason: null
+  patterns_found:
+    - name: EditableStringRuleEntry callback persistence
+      description: Existing target edit UI writes via EditableStringRuleEntry callbacks into RuleEditSession and then ModSetsIngameConfig.saveRuleEdit.
+      confidence: 0.9
+    - name: Codec-owned rule file persistence
+      description: RuleSetDefinition.writeJson encodes and validates through the authoritative CODEC before writing pretty JSON.
+      confidence: 0.92

@@ -1,5 +1,7 @@
 package settingdust.mod_sets.minecraft
 
+import com.google.gson.JsonParser
+import com.mojang.serialization.JsonOps
 import me.fzzyhmstrs.fzzy_config.config.ConfigGroup
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
 import me.fzzyhmstrs.fzzy_config.util.Translatable
@@ -8,6 +10,8 @@ import settingdust.mod_sets.minecraft.data.rule.RuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.RuleEditSession
 import settingdust.mod_sets.minecraft.data.rule.EditableRuleEntryRenderer
 import settingdust.mod_sets.minecraft.data.rule.RuleEntryRenderer
+import settingdust.mod_sets.minecraft.util.ComponentAdapter
+import settingdust.mod_sets.minecraft.util.getOrThrow
 import java.util.*
 
 class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private var editSession: RuleEditSession? = null) {
@@ -41,11 +45,11 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     fun editText(scope: RuleUiScope, text: Component, description: Component) {
         if (!isEditMode()) return
         val entryPath = scope.path ?: return unsupportedEditText(scope, text, description)
-        editString(scope.child("text"), "Text", text.string, Component.literal("Plain text edit; styled component fields remain diagnostic unless changed.")) { value ->
-            saveEdit(editSession?.updateEntryText(entryPath, Component.literal(value)))
+        editString(scope.child("text"), "Text", encodeComponent(text), Component.literal("Edit as Component JSON, or enter plain text for a literal component.")) { value ->
+            parseComponent(value)?.let { component -> saveEdit(editSession?.updateEntryText(entryPath, component)) }
         }
-        editString(scope.child("description"), "Description", description.string, Component.literal("Plain text edit; styled component fields remain diagnostic unless changed.")) { value ->
-            saveEdit(editSession?.updateEntryDescription(entryPath, Component.literal(value)))
+        editString(scope.child("description"), "Description", encodeComponent(description), Component.literal("Edit as Component JSON, or enter plain text for a literal component.")) { value ->
+            parseComponent(value)?.let { component -> saveEdit(editSession?.updateEntryDescription(entryPath, component)) }
         }
     }
 
@@ -146,8 +150,22 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     }
 
     private fun unsupportedEditText(scope: RuleUiScope, text: Component, description: Component) {
-        editString(scope.child("text"), "Text", text.string, Component.literal("This field is diagnostic because no rule edit session is available."))
-        editString(scope.child("description"), "Description", description.string, Component.literal("This field is diagnostic because no rule edit session is available."))
+        editString(scope.child("text"), "Text", encodeComponent(text), Component.literal("This field is diagnostic because no rule edit session is available."))
+        editString(scope.child("description"), "Description", encodeComponent(description), Component.literal("This field is diagnostic because no rule edit session is available."))
+    }
+
+    private fun encodeComponent(component: Component): String = ComponentAdapter.codec.encodeStart(JsonOps.INSTANCE, component)
+        .getOrThrow(::IllegalStateException)
+        .toString()
+
+    private fun parseComponent(input: String): Component? {
+        val trimmed = input.trim()
+        val first = trimmed.firstOrNull()
+        if (first != '{' && first != '[' && first != '"') return Component.literal(input)
+        return runCatching {
+            ComponentAdapter.codec.parse(JsonOps.INSTANCE, JsonParser.parseString(trimmed))
+                .getOrThrow(::IllegalArgumentException)
+        }.getOrNull()
     }
 
     private fun withText(scope: RuleUiScope, name: Component, description: Component?) = EntryCreator.CreatorContext(

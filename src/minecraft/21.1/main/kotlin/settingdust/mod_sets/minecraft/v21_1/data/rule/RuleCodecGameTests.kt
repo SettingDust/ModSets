@@ -209,6 +209,43 @@ object RuleCodecGameTests {
 
     @GameTest(template = "empty")
     @JvmStatic
+    fun ruleUiTextAndDescriptionEditsPreserveComponentJson(helper: GameTestHelper) {
+        testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
+        val directory = Files.createTempDirectory("mod_sets_rule_ui_components")
+        try {
+            RuleSetDefinition.writeJson(directory.resolve("components.json"), RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, componentEntryRuleSetJson())
+                .getOrThrow { GameTestAssertException("Component rule set fixture should parse") })
+            settingdust.mod_sets.minecraft.ModSetsIngameConfig.scanRulesForTest(directory)
+            val editSession = settingdust.mod_sets.minecraft.ModSetsIngameConfig.editRule("components")
+                ?: throw GameTestAssertException("Rule edit session should be available")
+            val builder = RuleUiBuilder(creatorContext(), editSession)
+            builder.editableEntries(RuleUiScope.root("entry"), editSession.ruleSet.entries)
+            val entries = builder.build()
+            val text = entries.firstEditableString("entry.entry_0.text")
+            val description = entries.firstEditableString("entry.entry_0.description")
+
+            text.setAndUpdate("{\"translate\":\"mod_sets.edited.title\",\"color\":\"red\"}")
+            description.setAndUpdate("{\"text\":\"Edited description\",\"italic\":true}")
+            text.setAndUpdate("{")
+
+            val savedJson = JsonParser.parseString(Files.readString(directory.resolve("components.json"))).asJsonObject
+            RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, savedJson)
+                .getOrThrow { GameTestAssertException("Component edits should save parseable JSON") }
+            val entry = savedJson.getAsJsonArray("entries")[0].asJsonObject
+            val savedText = entry.getAsJsonObject("text")
+            if (savedText.get("translate").asString != "mod_sets.edited.title") throw GameTestAssertException("Edited Component translate key was not preserved")
+            if (savedText.get("color").asString != "red") throw GameTestAssertException("Edited Component color was not preserved")
+            val savedDescription = entry.getAsJsonObject("description")
+            if (savedDescription.get("text").asString != "Edited description") throw GameTestAssertException("Edited Component description text was not saved")
+            if (!savedDescription.get("italic").asBoolean) throw GameTestAssertException("Edited Component description style was not preserved")
+        } finally {
+            Files.walk(directory).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
     fun partiallyMigratedEntriesStillMigrateNestedControllers(helper: GameTestHelper) {
         val parsed = RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, RuleFileMigrator.migrateRuleSetForTest(partiallyMigratedRuleSetJson()))
             .getOrThrow { GameTestAssertException("Partially migrated rule set is invalid") }
@@ -438,6 +475,23 @@ object RuleCodecGameTests {
         add("entries", JsonArray().apply { add(label("Heading")) })
     }
 
+
+    private fun componentEntryRuleSetJson() = JsonObject().apply {
+        addProperty("text", "Rules")
+        add("entries", JsonArray().apply {
+            add(JsonObject().apply {
+                addProperty("type", "label")
+                add("text", JsonObject().apply {
+                    addProperty("translate", "mod_sets.original.title")
+                    addProperty("color", "gold")
+                })
+                add("description", JsonObject().apply {
+                    addProperty("text", "Original description")
+                    addProperty("italic", false)
+                })
+            })
+        })
+    }
     private fun legacyRuleSetJson() = JsonObject().apply {
         addProperty("text", "Legacy rules")
         add("rules", JsonArray().apply {
