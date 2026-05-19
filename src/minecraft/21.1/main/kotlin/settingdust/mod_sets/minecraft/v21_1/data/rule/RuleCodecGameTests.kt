@@ -22,6 +22,7 @@ import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
 import settingdust.mod_sets.minecraft.data.rule.RuleSetDefinition
 import settingdust.mod_sets.minecraft.data.rule.ToggleRuleEntryDefinition
 import settingdust.mod_sets.minecraft.util.getOrThrow
+import settingdust.mod_sets.minecraft.v21_1.game.ModSetsRulesConfig as GameModSetsRulesConfig
 import java.nio.file.Files
 import java.util.Comparator
 import java.util.LinkedList
@@ -178,6 +179,15 @@ object RuleCodecGameTests {
 
     @GameTest(template = "empty")
     @JvmStatic
+    fun ruleConfigExposesDynamicDisplayMetadata(helper: GameTestHelper) {
+        val config = GameModSetsRulesConfig("missing_rule")
+        if (!config.hasTranslation()) throw GameTestAssertException("Generated rule config should advertise dynamic translation")
+        if (config.translation(null).string != "missing_rule") throw GameTestAssertException("Generated rule config should use rule id fallback for display name")
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
     fun ruleConfigReloadTracksEditModeAndRuleIds(helper: GameTestHelper) {
         val first = setOf("alpha")
         if (!settingdust.mod_sets.minecraft.ModSetsIngameConfig.shouldReloadRulesConfigsForTest(true, first, true, first, false)) {
@@ -253,6 +263,26 @@ object RuleCodecGameTests {
         if ("rule.sample" !in scopes) throw GameTestAssertException("Rule group anchor is missing")
         if ("rule.sample.entry_0" !in scopes) throw GameTestAssertException("Nested group anchor is missing")
         if ("rule.sample.entry_0.entry_0" !in scopes) throw GameTestAssertException("Nested child did not render under group scope")
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiRootEntriesDoNotDuplicateRuleGroup(helper: GameTestHelper) {
+        val builder = RuleUiBuilder(creatorContext())
+        builder.entries(
+            RuleUiScope.root("rule"),
+            listOf(group("Nested", label("Child"))).map {
+                RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, JsonObject().apply {
+                    addProperty("text", "Wrapper")
+                    add("entries", JsonArray().apply { add(it) })
+                }).getOrThrow { GameTestAssertException("Failed to parse generated UI fixture") }.entries.single()
+            }
+        )
+        val scopes = builder.build().map { it.scope }
+        if ("rule.sample" in scopes) throw GameTestAssertException("Rule title should not render as synthetic outer group")
+        if ("rule.entry_0" !in scopes) throw GameTestAssertException("Nested group anchor should render directly under config root")
+        if ("rule.entry_0.entry_0" !in scopes) throw GameTestAssertException("Nested child did not render under authored group")
         helper.succeed()
     }
 

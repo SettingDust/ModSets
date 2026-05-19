@@ -19,6 +19,8 @@ class ModSetsRulesConfig @JvmOverloads constructor(private val ruleId: String = 
     var rule = ModSetsRulesEntryCreator(ruleId)
     override fun fileType(): FileType = FileType.JSON
     override fun create(ruleId: String): CommonModSetsRulesConfig = ModSetsRulesConfig(ruleId)
+    override fun hasTranslation(): Boolean = true
+    override fun hasDescription(): Boolean = true
     override fun translation(fallback: String?): MutableComponent = CommonModSetsRulesConfig.ruleText(ruleId)
     override fun description(fallback: String?): MutableComponent = CommonModSetsRulesConfig.ruleDescription(ruleId)
 }

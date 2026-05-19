@@ -1,6 +1,7 @@
 package settingdust.mod_sets.minecraft.data.rule
 
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonParser
 import com.mojang.serialization.Codec
 import com.mojang.serialization.JsonOps
 import com.mojang.serialization.codecs.RecordCodecBuilder
@@ -25,7 +26,7 @@ data class RuleSetDefinition(val text: Component, val description: Component, va
 
         @JvmStatic
         fun readJson(path: Path): RuleSetDefinition = Files.newBufferedReader(path).use { reader ->
-            CODEC.parse(JsonOps.INSTANCE, com.google.gson.JsonParser.parseReader(reader))
+            CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
                 .getOrThrow { IllegalStateException("Failed to parse rule file ${path.fileName}: $it") }
         }
 
