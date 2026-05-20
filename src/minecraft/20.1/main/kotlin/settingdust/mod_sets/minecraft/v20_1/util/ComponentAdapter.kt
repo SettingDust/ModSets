@@ -13,11 +13,7 @@ class ComponentAdapter : ComponentAdapter {
     }
 
     override val codec: Codec<Component> = Codec.PASSTHROUGH.xmap(
-        { SERIALIZER.deserialize(it.convert(JsonOps.INSTANCE).value, Component::class.java, null) },
-        { Dynamic(JsonOps.INSTANCE, SERIALIZER.serialize(it, Component::class.java, null)) },
+        { Component.Serializer.fromJson(it.convert(JsonOps.INSTANCE).value) },
+        { Dynamic(JsonOps.INSTANCE, Component.Serializer.toJsonTree(it)) },
     )
-
-    companion object {
-        private val SERIALIZER = Component.Serializer()
-    }
 }

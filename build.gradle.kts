@@ -69,6 +69,20 @@ val MultiversionDependencies.fzzyConfig by maven(
     })
 }
 
+val MultiversionDependencies.modmenu by maven(
+    group = "com.terraformersmc",
+    artifact = "modmenu",
+    version = ""
+) {
+    resolve { _, mcVersion ->
+        when(mcVersion) {
+            MinecraftVersion.`20_1` -> "7.2.2"
+            MinecraftVersion.`21_1` -> "11.0.4"
+            MinecraftVersion.`26_1` -> "18.0.0-beta.1"
+        }
+    }
+}
+
 // endregion
 
 repositories {
@@ -121,9 +135,7 @@ cloche {
         // mixins.from(files("src/minecraft/main/resources/$id.minecraft.mixins.json"))
         // accessWideners.from(file("src/minecraft/main/resources/$id.minecraft.accessWidener"))
 
-        project.dependencies {
-            val implementation = lowerCamelCaseGradleName(name, JavaPlugin.IMPLEMENTATION_CONFIGURATION_NAME)
-
+        dependencies {
             implementation(target(commonMain))
         }
     }
@@ -572,13 +584,14 @@ cloche {
                     modRuntimeOnly(skipIncludeTransformation(project(":"))) { isTransitive = false }
                     modRuntimeOnly(multiversionDependencies.fzzyConfig)
                     modRuntimeOnly(multiversionDependencies.preloadingTricks)
+                    modRuntimeOnly(multiversionDependencies.modmenu)
                 }
 
                 isVersionTarget() && this@all is ForgeLikeTarget -> {
                     modRuntimeOnly(project(":")) { isTransitive = false }
                     modRuntimeOnly(multiversionDependencies.fzzyConfig)
                     when {
-                        this@all is NeoforgeTarget && name.contains("26.1") ->
+                        this@all is NeoforgeTarget && minecraftVersionEnum() == MinecraftVersion.`26_1` ->
                             runtimeOnly(multiversionDependencies.preloadingTricks) { isTransitive = false }
 
                         else -> legacyClasspath(multiversionDependencies.preloadingTricks) { isTransitive = false }
