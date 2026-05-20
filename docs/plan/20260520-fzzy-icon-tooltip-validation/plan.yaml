@@ -1,0 +1,504 @@
+plan_id: 20260520-fzzy-icon-tooltip-validation
+objective: "Match Fzzy Config validation style for Component popup: icon-only validation (ok/error/ongoing), no always-visible error text, error message only as tooltip when hovering the cross icon."
+created_at: "2026-05-20"
+created_by: gem-planner
+status: completed
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 3
+  risk_score: medium
+tldr: |
+  Replace the Component popup's visible SuppliedTextWidget validation row with a Fzzy-style icon-only validation control. Keep the multiline editor and ServiceLoader SPI, drive icon state, tooltip, Done enabled state, and persistence guard from the existing ComponentValidationResult, then validate with .\gradlew.bat build --console=plain.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "Tooltip is attached to the multiline editor or popup instead of the icon, so the error text appears outside the requested cross-icon hover target."
+      likelihood: medium
+      impact: high
+      mitigation: "Create a dedicated icon-only widget/control and set Tooltip.create(result.message) only on that widget when validation is invalid; clear tooltip on valid/ongoing states."
+    - scenario: "Removing the visible status row changes PopupWidget layout enough that Done overlaps the input or the icon."
+      likelihood: medium
+      impact: medium
+      mitigation: "Anchor the icon as a compact control near the input/right edge and anchor Done directly below input or a stable compact row after removing status; keep estimated UI change in RuleUiEntries.kt only."
+    - scenario: "Fzzy TextureIds or RenderUtil imports differ across configured Minecraft/Fzzy targets and break the multi-target build."
+      likelihood: medium
+      impact: high
+      mitigation: "Use the same public Fzzy APIs observed in ValidationBackedTextFieldWidget sources and verify with full .\gradlew.bat build --console=plain; avoid common-target-only validation."
+    - scenario: "Icon state and Done guard drift because validation is recomputed separately with different semantics."
+      likelihood: medium
+      impact: high
+      mitigation: "Use validator(editBox.value) as the single source of truth for icon, tooltip, activeSupplier, and setAndUpdate guard."
+  assumptions:
+    - "No AGENTS.md or docs/PRD.yaml exists in the workspace based on file discovery."
+    - "Research for this plan is in docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml."
+    - "Current RuleUiEntries.kt uses a SuppliedTextWidget status row and componentPopupValidationMessage for always-visible validation text."
+    - "ComponentValidationResult already carries valid plus message and validateComponentInput already blocks malformed JSON-like Component input."
+    - "No Markdown documentation files should be created."
+implementation_specification:
+  code_structure: "Make a focused Kotlin UI change in src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt, with focused GameTest/helper updates in the existing RuleCodecGameTests.kt. Add the smallest icon-only validation widget/control needed to mirror Fzzy ValidationBackedTextFieldWidget status behavior while preserving MultiLineEditBoxFactory and ComponentValidationResult."
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+    - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+  component_details:
+    - component: "Component popup multiline editor"
+      responsibility: "Continue to provide cross-version multiline Component text editing through MultiLineEditBoxFactory."
+      interfaces:
+        - "ComponentPopupRuleEntry.widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget"
+        - "MultiLineEditBoxFactory.create(font, x, y, width, height, placeholder, message)"
+      dependencies:
+        - component: "MultiLineEditBoxFactory"
+          relationship: "Creates the existing multiline editor; must remain unchanged."
+      integration_points:
+        - "RuleUiBuilder.editComponentString"
+        - "PopupWidget.Builder"
+    - component: "Icon-only Component validation control"
+      responsibility: "Render Fzzy TextureIds ENTRY_OK, ENTRY_ERROR, and ENTRY_ONGOING as a 20x20 status icon and expose invalid message only through tooltip on the error icon."
+      interfaces:
+        - "validator(input: String): ComponentValidationResult"
+        - "Tooltip.create(result.message)"
+        - "TextureIds.ENTRY_OK / ENTRY_ERROR / ENTRY_ONGOING"
+        - "RenderUtil.drawTex 20x20 rendering pattern"
+      dependencies:
+        - component: "ComponentValidationResult"
+          relationship: "Provides valid flag and invalid tooltip message."
+        - component: "Fzzy Config TextureIds/RenderUtil"
+          relationship: "Provides visual style parity with ValidationBackedTextFieldWidget."
+      integration_points:
+        - "ComponentPopupRuleEntry.openPopup"
+        - "PopupWidget layout row containing input and Done"
+    - component: "Regression validation"
+      responsibility: "Prove invalid detail remains available without always-visible text, valid inputs stay accepted, malformed input stays blocked, and the full build passes."
+      interfaces:
+        - "RuleCodecGameTests"
+        - ".\gradlew.bat build --console=plain"
+      dependencies:
+        - component: "RuleUiEntries.kt"
+          relationship: "Source under test for validation helper/UI wiring."
+      integration_points:
+        - "Minecraft 21.1 GameTests"
+        - "Gradle multi-target build"
+contracts:
+  - from_task: "T1-icon-only-validation-control"
+    to_task: "T2-popup-layout-and-done-guard"
+    interface: "Icon control accepts a value supplier or validator result supplier and exposes only icon state plus optional invalid tooltip."
+    format: "Kotlin widget/control API local to RuleUiEntries.kt."
+  - from_task: "T2-popup-layout-and-done-guard"
+    to_task: "T3-tests-and-build-validation"
+    interface: "Popup has no visible status text row, keeps MultiLineEditBoxFactory, keeps Done activeSupplier tied to validator(editBox.value).valid, and still rejects invalid persistence."
+    format: "Kotlin source behavior plus GameTest/build assertions."
+  - from_task: "T1-icon-only-validation-control"
+    to_task: "T3-tests-and-build-validation"
+    interface: "Invalid ComponentValidationResult.message remains available for Tooltip.create only when invalid; valid state has no visible message or tooltip."
+    format: "Kotlin helper or focused assertions."
+tasks:
+  - id: "T1-icon-only-validation-control"
+    title: "Add Fzzy-style icon-only validation control"
+    description: "Replace the always-visible validation status concept with a compact icon-only control in RuleUiEntries.kt that reads ComponentValidationResult, renders ENTRY_ERROR for invalid input, ENTRY_OK for stable valid input, and ENTRY_ONGOING during the Fzzy-style ongoing window, with Tooltip.create(result.message) only for invalid state."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Fzzy validation icon parity"
+      - "tooltip-only invalid message"
+      - "removal of always-visible validation text"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Contains ComponentPopupRuleEntry, ComponentValidationResult, validateComponentInput, and the current SuppliedTextWidget status row."
+      - path: "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+        description: "Documents Fzzy ValidationBackedTextFieldWidget TextureIds, RenderUtil.drawTex, tooltip behavior, and current ModSets status row."
+    diagnosis:
+      root_cause: "Current popup uses SuppliedTextWidget to show validation text at all times, which does not match Fzzy's icon-only status with tooltip-only errors."
+      fix_recommendations: "Implement a local icon widget/control that mirrors Fzzy status icon selection and tooltip lifecycle while preserving the existing validator result."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for user-requested Fzzy icon tooltip validation style."
+        timestamp: "2026-05-20"
+    estimated_effort: medium
+    estimated_files: 1
+    estimated_lines: 160
+    focus_area: "fzzy-icon-tooltip-validation"
+    verification:
+      - "RuleUiEntries.kt no longer imports or instantiates SuppliedTextWidget for the Component popup status row."
+      - "Invalid state uses TextureIds.ENTRY_ERROR and sets Tooltip.create(result.message) on the icon control."
+      - "Valid state uses TextureIds.ENTRY_OK or TextureIds.ENTRY_ONGOING and clears the icon tooltip."
+    acceptance_criteria:
+      - "No always-visible Valid/Invalid status text is rendered in the Component popup."
+      - "Error details are available only as tooltip on the error/cross icon."
+      - "Icon rendering uses Fzzy TextureIds ENTRY_OK, ENTRY_ERROR, and ENTRY_ONGOING with 20x20 draw behavior."
+    success_criteria:
+      - "source.RuleUiEntries.contains('TextureIds.ENTRY_ERROR') == true"
+      - "source.RuleUiEntries.contains('TextureIds.ENTRY_OK') == true"
+      - "source.RuleUiEntries.contains('TextureIds.ENTRY_ONGOING') == true"
+      - "source.RuleUiEntries.contains('Tooltip.create') == true"
+      - "component_popup.visible_status_text == false"
+    failure_modes:
+      - scenario: "Local widget cannot receive hover/tooltip events if implemented as a non-widget render helper."
+        likelihood: medium
+        impact: high
+        mitigation: "Implement the icon as an AbstractWidget/control added to PopupWidget layout rather than drawing from an unrelated parent."
+      - scenario: "Ongoing state never appears or never clears because edit timestamps are not updated consistently."
+        likelihood: medium
+        impact: medium
+        mitigation: "Track last observed editBox.value and lastChangedTime in the icon control; after 350 ms of valid unchanged input, switch to ENTRY_OK."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft client GUI"
+      - "Fzzy Config TextureIds"
+      - "Fzzy Config RenderUtil"
+    test_coverage: "Covered by T3 focused assertions and full Gradle build."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not replace MultiLineEditBoxFactory with ValidationBackedTextFieldWidget."
+        - "Do not add a new visible status/error text row."
+        - "Do not attach the invalid tooltip to the edit box or whole popup; attach it to the icon control."
+        - "Do not create Markdown documentation files."
+      required_test_first: "If practical, add/update focused helper assertions showing invalid detail remains available while valid message text is not required for visible UI."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Remove the SuppliedTextWidget status row and add the smallest icon-only validation widget/control needed for Fzzy-style rendering and tooltip lifecycle."
+      acceptance_checks:
+        - ".\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+      - "/memories/repo/research_fzzy_validation_icon_style.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: true
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "T2-popup-layout-and-done-guard"
+    title: "Wire icon control into Component popup layout"
+    description: "Update ComponentPopupRuleEntry.openPopup to remove the status row, add the icon-only validation control near the multiline input/right-side area, anchor Done without depending on status, and keep activeSupplier plus setAndUpdate guard driven by validator(editBox.value).valid."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "popup layout after status row removal"
+      - "Done guard preservation"
+      - "multiline/SPI preservation"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "T1-icon-only-validation-control"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "openPopup currently adds input, status, and Done; Done is anchored below status and uses validator(editBox.value).valid."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MultiLineEditBoxFactory.kt"
+        description: "SPI construction path that must remain intact."
+    diagnosis:
+      root_cause: "The popup layout currently depends on a visible status widget as the anchor between input and Done."
+      fix_recommendations: "Re-anchor Done directly below input or a compact icon row and ensure the icon does not introduce visible text."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial layout task for icon-only validation plan."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 80
+    focus_area: "component-popup-layout"
+    verification:
+      - "ComponentPopupRuleEntry.openPopup still calls MultiLineEditBoxFactory.create."
+      - "Done button activeSupplier remains validator(editBox.value).valid."
+      - "Done button click still checks validator(input).valid before setAndUpdate(input) and PopupWidget.pop()."
+      - "No layout anchor references a removed status widget."
+    acceptance_criteria:
+      - "Component popup remains multiline."
+      - "Done remains disabled/guarded for malformed Component JSON."
+      - "Valid plain text and valid JSON-like Component input can still be saved."
+      - "Popup layout has no visible validation message row."
+    success_criteria:
+      - "source.RuleUiEntries.contains('MultiLineEditBoxFactory.create') == true"
+      - "source.RuleUiEntries.contains('activeSupplier { validator(editBox.value).valid }') == true"
+      - "source.RuleUiEntries.contains('add(\"status\"') == false"
+      - "invalid_input.persisted == false"
+    failure_modes:
+      - scenario: "Done becomes unreachable or misaligned after removing the status row."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use existing PopupWidget/LayoutWidget positions conservatively and keep controls in the current input/done vertical flow."
+      - scenario: "choicePredicate behavior changes accidentally while editing widgetEntry/openPopup."
+        likelihood: low
+        impact: medium
+        mitigation: "Avoid unrelated changes to widgetEntry signature and existing OnClickTextFieldWidget behavior."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config PopupWidget"
+      - "Minecraft MultiLineEditBox"
+    test_coverage: "Covered by T3 focused source/helper assertions and full build."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not modify MultiLineEditBoxFactory SPI providers."
+        - "Do not change RuleUiBuilder parsing/persistence behavior."
+        - "Do not create Markdown documentation files."
+      required_test_first: "No separate layout test required if direct popup UI testing is impractical; preserve existing validation helper/no-overwrite tests."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Rewire PopupWidget.Builder anchors after removing status and add the icon control without changing editor creation."
+      acceptance_checks:
+        - ".\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+      - "/memories/repo/research_component_popup_multiline.yaml"
+      - "/memories/repo/research_multiline_spi_layout.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: true
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "T3-tests-and-build-validation"
+    title: "Update validation assertions and run full build"
+    description: "Adjust existing GameTest/helper assertions away from always-visible valid/error strings, preserve coverage for detailed invalid ComponentValidationResult.message and no-overwrite behavior, and run the requested full Gradle build command."
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "test alignment with tooltip-only UI"
+      - "malformed input no-overwrite regression"
+      - "full build validation"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "T1-icon-only-validation-control"
+      - "T2-popup-layout-and-done-guard"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Contains componentPopupValidationMessageReflectsComponentInputState and no-overwrite tests that need alignment with tooltip-only validation."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Contains validation helper(s) and Component popup UI behavior under test."
+      - path: "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+        description: "Testing notes identify current message-string assertions as affected by status-row removal."
+    diagnosis:
+      root_cause: "Existing tests assert visible valid strings like ✓ Valid, which conflicts with the requested no-always-visible-error/status-text behavior."
+      fix_recommendations: "Keep assertions for valid flag and detailed invalid message, remove assumptions that valid/invalid message is rendered as a status row, and validate no-overwrite plus full build."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial validation task for icon tooltip plan."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 80
+    focus_area: "regression-validation"
+    verification:
+      - "Focused tests no longer require componentPopupValidationMessage('Plain\\ntext').string == '✓ Valid' as visible UI."
+      - "Malformed JSON-like input still returns invalid with a detailed message."
+      - "Malformed input still cannot overwrite previous valid saved Component data."
+      - ".\gradlew.bat build --console=plain exits 0."
+    acceptance_criteria:
+      - "Tests reflect tooltip-only error detail rather than always-visible status text."
+      - "Existing no-overwrite and valid input persistence behavior remains covered."
+      - "Requested Gradle build command succeeds."
+    success_criteria:
+      - "test_results.failed == 0"
+      - "gradle.command == '.\\gradlew.bat build --console=plain'"
+      - "gradle.exit_code == 0"
+      - "invalid_component_result.valid == false"
+      - "invalid_component_result.message.string.length > len('Invalid Component JSON')"
+    failure_modes:
+      - scenario: "Full build fails in an unrelated target after code compiles for the currently edited source set."
+        likelihood: medium
+        impact: high
+        mitigation: "Use the full requested build as the acceptance gate and inspect compile errors for cross-target API incompatibilities before declaring completion."
+      - scenario: "Tests become too implementation-specific for UI hover behavior that GameTest cannot directly exercise."
+        likelihood: medium
+        impact: medium
+        mitigation: "Assert stable validation result/helper semantics and source-level behavior, leaving visual hover behavior to code review/manual verification if no UI harness exists."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft GameTest"
+      - "Gradle"
+    test_coverage: "Existing GameTest class plus full .\gradlew.bat build --console=plain."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not run minecraft:21.1 common target tasks as validation."
+        - "Do not create Markdown documentation files."
+        - "Do not weaken malformed Component JSON no-overwrite coverage."
+      required_test_first: "Update the affected validation-message assertions before final build if they fail because valid status text was removed."
+      target_files:
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Only adjust tests that assume always-visible status text; preserve malformed/valid validation semantics."
+      acceptance_checks:
+        - ".\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+      - "/memories/repo/research_plan_conventions.md"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix:
+      - scenario: "Malformed JSON-like Component input"
+        steps:
+          - "Evaluate validateComponentInput('{')"
+          - "Open/edit Component popup conceptually with malformed input"
+        expected_result: "Result is invalid, Done is disabled/guarded, ENTRY_ERROR icon exposes detailed tooltip only on hover."
+      - scenario: "Plain multiline Component input"
+        steps:
+          - "Evaluate validateComponentInput('Plain\\ntext')"
+          - "Save through ComponentPopupRuleEntry.setAndUpdate"
+        expected_result: "Result is valid, icon uses ENTRY_ONGOING/ENTRY_OK without tooltip, value persists as literal text."
+      - scenario: "Valid JSON-like Component input"
+        steps:
+          - "Evaluate validateComponentInput('{\"text\":\"Styled\",\"bold\":true}')"
+          - "Save through ComponentPopupRuleEntry.setAndUpdate"
+        expected_result: "Result is valid, icon uses ENTRY_ONGOING/ENTRY_OK without tooltip, Component JSON persists."
+    flows: []
+    fixtures: {}
+    test_data:
+      - "{"
+      - "Plain\ntext"
+      - "{\"text\":\"Styled\",\"bold\":true}"
+    cleanup: true
+    visual_regression: {}
+    environment: development
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "T4-review-icon-tooltip-change"
+    title: "Review validation UI change for parity and regressions"
+    description: "Perform a lightweight read-only review of the completed change to verify Fzzy style parity, tooltip-only error detail, no visible status row, multiline/SPI preservation, and no security or persistence regression around malformed Component JSON."
+    wave: 4
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "Fzzy style parity review"
+      - "tooltip-only behavior review"
+      - "malformed JSON persistence safety"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "T3-tests-and-build-validation"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Primary UI implementation to review."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Regression coverage to review."
+      - path: "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+        description: "Reference Fzzy style and implementation constraints."
+    diagnosis:
+      root_cause: "UI changes involve hover-only error visibility and persistence guards that are easy to regress subtly."
+      fix_recommendations: "Review against the research constraints and build evidence after implementation."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Review task added for high-priority UI and validation changes."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 0
+    focus_area: "review"
+    verification:
+      - "Review confirms no visible status row remains."
+      - "Review confirms invalid message appears only through icon tooltip."
+      - "Review confirms MultiLineEditBoxFactory and Done guard remain intact."
+      - "Review confirms build evidence is present from .\gradlew.bat build --console=plain."
+    acceptance_criteria:
+      - "No self-review by implementing agent is required for merge readiness; gem-reviewer performs read-only review."
+      - "Any discovered issue is reported with file and fix recommendation."
+    success_criteria:
+      - "review.findings.blocking == 0"
+      - "review.confirms.tooltip_only_invalid_message == true"
+      - "review.confirms.multiline_spi_preserved == true"
+    failure_modes:
+      - scenario: "Review cannot directly prove hover UI behavior without browser/game harness."
+        likelihood: medium
+        impact: medium
+        mitigation: "Review code-level tooltip attachment and build/test evidence; mark any manual visual check need explicitly if still uncertain."
+    tech_stack: []
+    test_coverage: null
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not implement changes during review."
+      required_test_first: "Not applicable; read-only review."
+      target_files: []
+      minimal_change: "Read-only review report."
+      acceptance_checks: []
+    research_sources:
+      - "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+      - "/memories/repo/research_fzzy_validation_icon_style.yaml"
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: true
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  validation:
+    build:
+      command: ".\\gradlew.bat build --console=plain"
+      exit_code: 0
+      status: passed
+  patterns_found:
+    - name: "Fzzy validation icon render state"
+      description: "ValidationBackedTextFieldWidget selects TextureIds.ENTRY_ONGOING, ENTRY_OK, or ENTRY_ERROR and draws a 20x20 icon at the field right."
+      confidence: 0.93
+    - name: "Tooltip-only validation errors"
+      description: "Fzzy sets Tooltip.create only on validation errors and clears tooltip on valid input."
+      confidence: 0.93
+    - name: "Current visible status row"
+      description: "ComponentPopupRuleEntry currently adds a SuppliedTextWidget below input for visible Valid/Invalid text, so it must be removed."
+      confidence: 0.9

@@ -1,0 +1,207 @@
+plan_id: 20260520-icon-position-top-right
+objective: "Move the Component popup validation icon to the input box top-right corner."
+created_at: "2026-05-20"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 1
+  risk_score: low
+tldr: |
+  Make a local layout-only adjustment in RuleUiEntries.kt so the Component validation icon is anchored at the multiline input's top-right corner, then validate with focused source checks and the existing Gradle build.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: "Icon is still positioned outside the input area because the PopupWidget RIGHT anchor places it beside the input instead of overlaying or aligning within the input bounds."
+      likelihood: medium
+      impact: medium
+      mitigation: "Use the smallest local layout adjustment in RuleUiEntries.kt and verify the icon x/y behavior against the input dimensions."
+  assumptions:
+    - "No AGENTS.md or docs/PRD.yaml exists in the workspace based on file discovery."
+    - "The requested change is a simple local UI layout adjustment in RuleUiEntries.kt."
+    - "Existing ComponentValidationIconWidget, validation tooltip behavior, Done guard, and MultiLineEditBoxFactory behavior should remain unchanged."
+implementation_specification:
+  code_structure: "Modify only the Component popup layout in src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt unless validation exposes a directly related compile issue."
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+  component_details:
+    - component: "Component popup validation icon layout"
+      responsibility: "Place the existing validation icon at the multiline input box top-right corner without changing validation semantics."
+      interfaces:
+        - "ComponentPopupRuleEntry.openPopup(choicePredicate: ChoiceValidator<String>)"
+        - "ComponentValidationIconWidget.build(): CustomButtonWidget"
+      dependencies:
+        - component: "MultiLineEditBoxFactory"
+          relationship: "Provides the input box dimensions and widget used as the positioning reference."
+      integration_points:
+        - "PopupWidget.Builder"
+        - "LayoutWidget positioning"
+contracts:
+  - from_task: "T1-position-validation-icon-top-right"
+    to_task: "T2-validate-icon-layout-change"
+    interface: "Component popup keeps the existing validation icon but positions it at the multiline input box top-right corner."
+    format: "Kotlin UI layout change in RuleUiEntries.kt."
+tasks:
+  - id: "T1-position-validation-icon-top-right"
+    title: "Position validation icon at input top-right"
+    description: "Adjust only the Component popup layout in RuleUiEntries.kt so the existing ComponentValidationIconWidget appears at the multiline input box top-right corner instead of beside or below the input. Preserve tooltip behavior, icon texture selection, multiline input, and Done validation guard."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Component popup validation icon position"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Contains ComponentPopupRuleEntry.openPopup and ComponentValidationIconWidget."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial minimal plan for requested local icon position adjustment."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 40
+    focus_area: "component-popup-icon-layout"
+    verification:
+      - "ComponentValidationIconWidget remains in RuleUiEntries.kt and is still used by ComponentPopupRuleEntry.openPopup."
+      - "The icon is anchored to the input box top-right corner rather than a separate status row or external right-side slot."
+      - "Done activeSupplier and setAndUpdate guard remain based on validator(editBox.value).valid."
+    acceptance_criteria:
+      - "Validation icon is visually located at the input box top-right corner."
+      - "No visible validation text row is reintroduced."
+      - "Invalid tooltip and valid/error/ongoing icon states continue to work."
+    success_criteria:
+      - "estimated_files_changed <= 1"
+      - "rule_ui_entries_uses_component_validation_icon == true"
+      - "done_guard_preserved == true"
+    failure_modes:
+      - scenario: "PopupWidget layout APIs cannot overlay the icon inside the input bounds directly."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use a minimal wrapper/positioning adjustment local to RuleUiEntries.kt while preserving the same icon widget and validation suppliers."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft client GUI"
+      - "Fzzy Config PopupWidget/LayoutWidget"
+    test_coverage: "Covered by T2 source checks and Gradle build."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not change validation semantics."
+        - "Do not replace MultiLineEditBoxFactory."
+        - "Do not reintroduce visible validation text."
+      required_test_first: "No new test-first requirement for this layout-only adjustment."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Change only the popup layout/positioning needed to place the existing icon at the input top-right corner."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: true
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "T2-validate-icon-layout-change"
+    title: "Validate icon layout adjustment"
+    description: "Verify the layout-only change preserves existing validation behavior and compiles across the project with the existing supported build command."
+    wave: 2
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "source validation"
+      - "build validation"
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "T1-position-validation-icon-top-right"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Source file to inspect for positioning and behavior preservation."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial validation task for requested two-task minimal plan."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 0
+    focus_area: "validation"
+    verification:
+      - "Inspect RuleUiEntries.kt for top-right input anchoring and absence of visible validation text."
+      - "Run .\\gradlew.bat build --console=plain."
+    acceptance_criteria:
+      - "Build succeeds."
+      - "Validation icon position change is limited to RuleUiEntries.kt unless a directly related compile fix is required."
+      - "Tooltip, icon texture selection, multiline input, and Done guard remain intact."
+    success_criteria:
+      - "gradle_build.exit_code == 0"
+      - "visible_validation_text_row == false"
+      - "validation_icon_top_right == true"
+    failure_modes:
+      - scenario: "Build fails in an unrelated target after the local UI change."
+        likelihood: low
+        impact: medium
+        mitigation: "Separate unrelated failures from regressions by checking changed files and compiler diagnostics before requesting a replan."
+    tech_stack:
+      - "Gradle"
+      - "Kotlin"
+    test_coverage: "Full project build."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not expand scope beyond validating the icon position and preserved behavior."
+      required_test_first: "Not applicable; read-only validation task."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "No implementation changes; validation only."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-fzzy-icon-tooltip-validation/research_findings_fzzy_icon_tooltip_validation.yaml"
+    requires_review: true
+    review_depth: lightweight
+    review_security_sensitive: false
+    validation_matrix:
+      - scenario: "Component popup validation icon position"
+        steps:
+          - "Open the Component popup after implementation."
+          - "Enter valid and invalid Component values."
+        expected_result: "The validation icon remains at the input box top-right corner and the invalid message is tooltip-only."
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: true
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null

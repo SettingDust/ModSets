@@ -1,0 +1,438 @@
+plan_id: 20260520-component-popup-validation-feedback
+objective: "Component popup multiline editor should show Fzzy-style validation feedback (check/cross) and detailed component validation error messages."
+created_at: "2026-05-20"
+created_by: gem-planner
+status: completed
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 3
+  risk_score: medium
+tldr: |
+  Restore Fzzy-style live validation feedback in the Component multiline popup without reverting to a single-line field. Keep MultiLineEditBoxFactory SPI and RuleUiBuilder as the parse/save boundary, add a message-capable validation result, show ENTRY_OK/ENTRY_ERROR-style status with detailed error text, and validate with .\gradlew.bat build --console=plain.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "Validation only returns Boolean, so the popup can show invalid state but not the detailed parse error requested."
+      likelihood: medium
+      impact: high
+      mitigation: "Introduce the smallest message-capable validation result at the RuleUiBuilder-to-ComponentPopupRuleEntry boundary while preserving Boolean compatibility for existing string entries."
+    - scenario: "Attempting to reuse ValidationBackedTextFieldWidget directly regresses the multiline editor back to a single-line field."
+      likelihood: medium
+      impact: high
+      mitigation: "Only reuse Fzzy validation semantics/assets/patterns from the provided source; keep MultiLineEditBoxFactory.create as the editor construction path."
+    - scenario: "ENTRY_OK/ENTRY_ERROR icon access differs across Fzzy/Minecraft targets and breaks full build."
+      likelihood: medium
+      impact: medium
+      mitigation: "Prefer stable Fzzy constants or the same imports used by ValidationBackedTextFieldWidget; if unavailable, use the smallest common status widget with equivalent check/cross text and styling."
+    - scenario: "Done button and visual validation state drift, allowing invalid values to persist or valid values to remain blocked."
+      likelihood: medium
+      impact: high
+      mitigation: "Drive status, tooltip/message, button active state, and setAndUpdate guard from the same validation result."
+  assumptions:
+    - "Workspace has no AGENTS.md or docs/PRD.yaml based on file discovery."
+    - "No docs/plan/20260520-component-popup-validation-feedback/research_findings_*.yaml files exist; planning uses repository memory, prior plan artifacts, current source, and user-provided diagnosis."
+    - "ComponentPopupRuleEntry currently uses MultiLineEditBoxFactory and SuppliedTextWidget Valid/Invalid feedback."
+    - "RuleUiBuilder remains the only Component parse/save boundary."
+    - "Target/targets behavior and loader targets are unchanged."
+    - "No Markdown documentation files should be created."
+implementation_specification:
+  code_structure: "Make a focused common-source UI change in ComponentPopupRuleEntry and RuleUiBuilder. Add a message-capable Component validation result near the existing component validation helper, pass it into ComponentPopupRuleEntry, and have the popup render Fzzy-style live OK/error state next to the multiline editor while leaving MultiLineEditBoxFactory SPI providers untouched."
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+    - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+  component_details:
+    - component: "Component validation result"
+      responsibility: "Represent accepted/rejected Component popup input plus a detailed user-facing message for parse failures."
+      interfaces:
+        - "isValidComponentInput(input: String): Boolean"
+        - "validateComponentInput(input: String): ComponentValidationResult"
+      dependencies:
+        - component: "ComponentAdapter.codec"
+          relationship: "Authoritative parser for JSON-like Component input."
+      integration_points:
+        - "RuleUiBuilder.editComponentString"
+        - "ComponentPopupRuleEntry status rendering"
+    - component: "ComponentPopupRuleEntry Fzzy-style feedback"
+      responsibility: "Keep the multiline popup editor and show live check/cross status, invalid styling, and detailed error text/tooltip driven by the validation result."
+      interfaces:
+        - "widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget"
+        - "openPopup(choicePredicate: ChoiceValidator<String>)"
+        - "setAndUpdate(input: String)"
+      dependencies:
+        - component: "MultiLineEditBoxFactory"
+          relationship: "Provides cross-version multiline editor construction."
+        - component: "Fzzy ValidationBackedTextFieldWidget source pattern"
+          relationship: "Informs ENTRY_OK/ENTRY_ERROR icon, validation message, and invalid styling semantics."
+        - component: "PopupWidget"
+          relationship: "Hosts editor, status row, error details, and Done button."
+      integration_points:
+        - "Rule text Component edit popup"
+        - "Rule description Component edit popup"
+    - component: "Regression validation"
+      responsibility: "Prove live feedback messages and no-overwrite behavior while preserving multiline and valid JSON-like Component input."
+      interfaces:
+        - "RuleCodecGameTests"
+        - ".\\gradlew.bat build --console=plain"
+      dependencies:
+        - component: "RuleUiEntries.kt"
+          relationship: "Exposes status/message helper behavior for focused tests."
+      integration_points:
+        - "Full Gradle build across configured targets"
+contracts:
+  - from_task: "T1-message-capable-component-validator"
+    to_task: "T2-fzzy-style-multiline-popup-feedback"
+    interface: "Component popup validator returns valid flag plus detailed Component message."
+    format: "Kotlin value type/function used by RuleUiBuilder and ComponentPopupRuleEntry."
+  - from_task: "T2-fzzy-style-multiline-popup-feedback"
+    to_task: "T3-regression-coverage-and-build"
+    interface: "Popup feedback helper exposes valid/invalid message semantics and final commit still uses the same validation result."
+    format: "Kotlin behavior assertions plus Gradle build output."
+  - from_task: "T1-message-capable-component-validator"
+    to_task: "T3-regression-coverage-and-build"
+    interface: "Malformed JSON-like Component input produces a detailed parse error message without changing parse/save boundary."
+    format: "RuleCodecGameTests assertions."
+tasks:
+  - id: "T1-message-capable-component-validator"
+    title: "Add message-capable Component validation result"
+    description: "Upgrade the Component validator path from Boolean-only feedback to a small result carrying accepted/rejected state and a detailed parse error Component, while keeping RuleUiBuilder as the parse/save boundary and preserving Boolean helper compatibility where existing tests or callers need it."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "detailed component validation messages"
+      - "RuleUiBuilder parse/save boundary"
+      - "Boolean validator compatibility"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Supplies ComponentPopupRuleEntry with parse-backed onChange and isValidComponentInput."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Current popup accepts a Boolean validator and renders generic Valid/Invalid text."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Existing regression tests cover popup validation message and no-overwrite behavior."
+    diagnosis:
+      root_cause: "Current validation contract only returns Boolean, so detailed Component parse failures cannot be surfaced in the popup."
+      fix_recommendations: "Add a tiny validation result and derive existing Boolean checks from it instead of duplicating parser logic."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for user-requested Component popup validation feedback restoration."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 80
+    focus_area: "component-validation-result"
+    verification:
+      - "Malformed JSON-like Component input returns invalid with a non-generic parse/error message."
+      - "Plain multiline text returns valid."
+      - "Valid JSON-like Component input returns valid."
+    acceptance_criteria:
+      - "Component validation exposes a message-capable result."
+      - "Existing parse/save behavior remains in RuleUiBuilder."
+      - "Existing Boolean validation call sites remain supported or are updated to the new result without changing semantics."
+    success_criteria:
+      - "validateComponentInput('{').valid == false"
+      - "validateComponentInput('{').message.string != 'Invalid Component JSON'"
+      - "validateComponentInput('Plain\\ntext').valid == true"
+      - "parse_save_boundary == 'RuleUiBuilder'"
+    failure_modes:
+      - scenario: "Detailed exception text is too technical or unstable for assertions."
+        likelihood: medium
+        impact: medium
+        mitigation: "Prefix with a stable user-facing summary and keep raw parser detail as supplemental text where practical."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft Component codec"
+      - "Fzzy Config"
+    test_coverage: "Covered by T3 focused GameTest/source-level assertions."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not move Component persistence out of RuleUiBuilder."
+        - "Do not change target/targets editable string behavior."
+        - "Do not create Markdown documentation files."
+      required_test_first: "Add/update a focused assertion that malformed JSON-like Component input yields a detailed message before wiring popup UI, if practical."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Introduce one small result type/helper and reuse it for Boolean validation."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "/memories/repo/research_component_popup_multiline.yaml"
+      - "/memories/repo/research_fzzy_config_edit_model.md"
+      - "docs/plan/20260520-restore-multiline-format-validation/plan.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "T2-fzzy-style-multiline-popup-feedback"
+    title: "Show Fzzy-style live feedback in multiline popup"
+    description: "Replace generic Valid/Invalid status with live Fzzy-style validation feedback for the MultiLineEditBox value: check/cross indicator, invalid styling, tooltip/message, and detailed component validation error text. Keep Done guarded by the same validation result and keep MultiLineEditBoxFactory SPI unchanged."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Fzzy-style ENTRY_OK/ENTRY_ERROR feedback"
+      - "live validation"
+      - "detailed error display"
+      - "multiline editor preservation"
+      - "SPI preservation"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "T1-message-capable-component-validator"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "ComponentPopupRuleEntry.openPopup currently uses MultiLineEditBoxFactory plus SuppliedTextWidget generic status."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MultiLineEditBoxFactory.kt"
+        description: "Existing SPI that must remain the multiline construction path."
+      - path: "D:/Applications/Scoop/persist/gradle/.gradle/caches/modules-2/files-2.1/me.fzzyhmstrs/fzzy_config/0.7.6+26.1+neoforge/2db43745efbdae7c1d70b806db8b5b396e6d9a25/fzzy_config-0.7.6+26.1+neoforge-sources.jar!/me/fzzyhmstrs/fzzy_config/screen/widget/ValidationBackedTextFieldWidget.kt"
+        description: "User-provided Fzzy 26.1 source pattern for validation icons, message, and styling semantics."
+    diagnosis:
+      root_cause: "MultiLineEditBox replacement lost ValidationBackedTextFieldWidget live validation behavior, icons, tooltip/message, and invalid styling."
+      fix_recommendations: "Port the behavior pattern around the multiline widget instead of reusing the single-line widget."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for restoring Fzzy-style validation behavior while preserving multiline editor."
+        timestamp: "2026-05-20"
+    estimated_effort: medium
+    estimated_files: 1
+    estimated_lines: 180
+    focus_area: "component-popup-live-feedback"
+    verification:
+      - "Popup status updates as editBox.value changes."
+      - "Invalid input shows cross/error state and detailed message before Done."
+      - "Valid input shows check/ok state."
+      - "Done remains inactive/guarded for invalid input."
+      - "RuleUiEntries still calls MultiLineEditBoxFactory.create."
+    acceptance_criteria:
+      - "Component popup remains multiline and uses MultiLineEditBoxFactory."
+      - "Popup shows a Fzzy-style OK indicator for valid plain multiline and valid JSON-like Component input."
+      - "Popup shows a Fzzy-style error indicator for malformed JSON-like Component input."
+      - "Popup exposes detailed validation error text or tooltip for malformed Component JSON."
+      - "Malformed input does not persist and valid input still commits through setAndUpdate."
+    success_criteria:
+      - "grep('MultiLineEditBoxFactory.create', 'src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt') == true"
+      - "component_popup.feedback.valid_indicator == 'ok'"
+      - "component_popup.feedback.invalid_indicator == 'error'"
+      - "component_popup.feedback.invalid_message.length > len('Invalid Component JSON')"
+      - "component_popup.invalid.done_enabled == false"
+    failure_modes:
+      - scenario: "SuppliedTextWidget does not refresh or support the desired tooltip/styling."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use the smallest local widget/wrapper that recomputes from editBox.value during render/tick and mirrors Fzzy status behavior."
+      - scenario: "Icon constants are private or unavailable from common source."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use accessible Fzzy constants if public; otherwise render equivalent check/cross Components with matching colors and tooltip/message."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config PopupWidget"
+      - "Minecraft MultiLineEditBox"
+      - "Java ServiceLoader SPI"
+    test_coverage: "Covered by T3 focused assertions and full build."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not revert to ValidationBackedTextFieldWidget as the editor."
+        - "Do not bypass the Component validation result from T1."
+        - "Do not edit MultiLineEditBoxFactory providers unless the build exposes a compile-only API issue."
+        - "Do not create Markdown documentation files."
+      required_test_first: "Prefer adding status/message helper assertions before the widget wiring if direct popup UI testing is impractical."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Replace generic status text with live Fzzy-style validation feedback around the existing multiline edit box."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "/memories/repo/research_component_popup_multiline.yaml"
+      - "/memories/repo/research_multiline_spi_layout.yaml"
+      - "docs/plan/20260520-multiline-spi/plan.yaml"
+      - "docs/plan/20260520-restore-multiline-format-validation/plan.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "T3-regression-coverage-and-build"
+    title: "Validate feedback regressions and full build"
+    description: "Add or update the smallest practical regression coverage for message-capable validation and multiline popup feedback semantics, then run the requested full Gradle build."
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "detailed invalid message regression"
+      - "valid multiline regression"
+      - "valid JSON-like regression"
+      - "invalid no-overwrite regression"
+      - "full build validation"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "T1-message-capable-component-validator"
+      - "T2-fzzy-style-multiline-popup-feedback"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Existing GameTest file with Component popup validation and save regression coverage."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Feedback helper and popup behavior under test."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Component validation result and parse/save boundary under test."
+    diagnosis:
+      root_cause: "Existing coverage only asserts generic Valid/Invalid strings and build success, not detailed messages or Fzzy-style feedback semantics."
+      fix_recommendations: "Update focused assertions for valid/invalid result messages and preserve existing no-overwrite tests."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial validation task for restored feedback behavior."
+        timestamp: "2026-05-20"
+    estimated_effort: medium
+    estimated_files: 2
+    estimated_lines: 140
+    focus_area: "regression-validation"
+    verification:
+      - ".\\gradlew.bat build --console=plain"
+      - "Build validation passed: .\\gradlew.bat build --console=plain exited successfully."
+    acceptance_criteria:
+      - "Tests/assertions cover detailed invalid Component validation messages."
+      - "Tests/assertions cover plain multiline and valid JSON-like input remaining valid."
+      - "Existing no-overwrite malformed JSON-like behavior remains covered."
+      - "Full Gradle build exits successfully."
+    success_criteria:
+      - "test_results.failed === 0"
+      - "build.failed === 0"
+      - "invalid_component_feedback.message_is_detailed == true"
+      - "plain_multiline_component.valid == true"
+      - "valid_json_like_component.valid == true"
+    failure_modes:
+      - scenario: "GameTest cannot directly instantiate or inspect popup widgets in a headless validation path."
+        likelihood: medium
+        impact: medium
+        mitigation: "Assert helper/result behavior and no-overwrite persistence, then rely on source inspection/build for widget wiring."
+      - scenario: "Full build fails in an unrelated loader/source set."
+        likelihood: low
+        impact: medium
+        mitigation: "Capture the failing task and diagnostics; do not broaden code changes unless failure is caused by the validation feedback implementation."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft GameTest"
+      - "Gradle"
+    test_coverage: "Focused helper/persistence assertions plus requested full build."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not run minecraft:21.1 common target compile tasks in isolation."
+        - "Use the requested .\\gradlew.bat build --console=plain as final validation."
+        - "Do not create Markdown documentation files."
+      required_test_first: "Update existing componentPopupValidationMessageReflectsComponentInputState-style coverage before or alongside implementation changes."
+      target_files:
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Revise existing focused tests instead of adding a new test harness."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "/memories/repo/research_plan_conventions.md"
+      - "docs/plan/20260520-restore-multiline-format-validation/plan.yaml"
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+  - id: "T4-review-feedback-safety"
+    title: "Review validation feedback implementation"
+    description: "Review the finished change for parse/save boundary preservation, multiline/SPI preservation, no invalid persistence path, and absence of unnecessary docs or target changes."
+    wave: 4
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "security and data integrity review"
+      - "scope control"
+      - "no invalid persistence"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "T3-regression-coverage-and-build"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Popup feedback and final setAndUpdate guard."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Component parser, validator, and save boundary."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Regression coverage."
+    diagnosis:
+      root_cause: "Validation UI changes can accidentally bypass the authoritative validator or persist malformed authored rule JSON."
+      fix_recommendations: "Read-only review after build validation; request fixes only for scope, validation, or persistence regressions."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Final review task for medium-risk validation/persistence UI change."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "review"
+    verification:
+      - "Review confirms MultiLineEditBoxFactory remains in use."
+      - "Review confirms invalid input cannot call onChange/persist."
+      - "Review confirms no Markdown docs were created."
+    acceptance_criteria:
+      - "No invalid Component input persistence path is introduced."
+      - "No direct parser/save boundary is added to RuleUiEntries beyond validation display."
+      - "No target/targets UI changes are included."
+      - "No Markdown documentation files are created."
+    success_criteria:
+      - "review.findings.blocking == 0"
+      - "scope.target_changes == 0"
+      - "markdown_docs_created == 0"
+    failure_modes:
+      - scenario: "Review happens before final build output is available."
+        likelihood: low
+        impact: medium
+        mitigation: "Keep dependency on T3 and require build output in review context."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config"
+      - "Minecraft GUI"
+    test_coverage: "Read-only review of implementation and build/test evidence."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not modify files during review."
+      required_test_first: "N/A"
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Read-only review; return findings only."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "/memories/repo/research_fzzy_config_edit_model.md"
+      - "docs/plan/20260520-restore-multiline-format-validation/plan.yaml"
+    requires_review: false
+    review_depth: standard
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null

@@ -4,6 +4,7 @@ import me.fzzyhmstrs.fzzy_config.entry.EntryChecker
 import me.fzzyhmstrs.fzzy_config.screen.widget.LayoutWidget
 import me.fzzyhmstrs.fzzy_config.screen.widget.OnClickTextFieldWidget
 import me.fzzyhmstrs.fzzy_config.screen.widget.PopupWidget
+import me.fzzyhmstrs.fzzy_config.screen.widget.TextureIds
 import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
 import me.fzzyhmstrs.fzzy_config.util.AllowableStrings
 import me.fzzyhmstrs.fzzy_config.validation.ValidatedField
@@ -13,10 +14,16 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ChoiceValidator
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedBoolean
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedChoice
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedString
+import com.google.gson.JsonParser
+import com.mojang.serialization.JsonOps
+import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.AbstractWidget
+import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
+import settingdust.mod_sets.minecraft.util.ComponentAdapter
 import settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
+import settingdust.mod_sets.minecraft.util.getOrThrow
 
 internal class LabelRuleEntry(text: Component, description: Component?) : ValidatedString(text.string) {
     init {
@@ -77,7 +84,7 @@ internal class ComponentPopupRuleEntry(
     text: Component,
     description: Component?,
     private val onChange: (String) -> Unit,
-    private val validator: (String) -> Boolean
+    private val validator: (String) -> ComponentValidationResult
 ) : ValidatedString(value, EntryChecker.any()) {
     init {
         applyText(text, description)
@@ -91,14 +98,15 @@ internal class ComponentPopupRuleEntry(
         }
 
     override fun setAndUpdate(input: String) {
-        if (!validator(input)) return
+            if (!validator(input).valid) return
         super.setAndUpdate(input)
         onChange(input)
     }
 
     private fun openPopup(choicePredicate: ChoiceValidator<String>) {
+        val font = Minecraft.getInstance().font
         val editBox = MultiLineEditBoxFactory.create(
-            Minecraft.getInstance().font,
+            font,
             0,
             0,
             220,
@@ -108,19 +116,90 @@ internal class ComponentPopupRuleEntry(
         )
         editBox.setCharacterLimit(4096)
         editBox.setValue(get())
+        val statusIcon = ComponentValidationIconWidget({ editBox.value }) { validator(editBox.value) }.build()
         val popup = PopupWidget.Builder(translation())
             .add("input", editBox, LayoutWidget.Position.BELOW, LayoutWidget.Position.ALIGN_LEFT)
-            .addDoneWidget({
-                val input = editBox.value
-                if (validator(input)) {
-                    setAndUpdate(input)
-                    PopupWidget.pop()
-                }
-            }, "input")
+            .add(
+                "statusIcon",
+                statusIcon,
+                "input",
+                LayoutWidget.Position.VERTICAL_TO_RIGHT_EDGE,
+                LayoutWidget.Position.HORIZONTAL_TO_TOP_EDGE
+            )
+            .add(
+                "done",
+                CustomButtonWidget.builder(Component.literal("Done")) {
+                    val input = editBox.value
+                    if (validator(input).valid) {
+                        setAndUpdate(input)
+                        PopupWidget.pop()
+                    }
+                }.size(50, 20).activeSupplier { validator(editBox.value).valid }.build(),
+                "input",
+                LayoutWidget.Position.BELOW,
+                LayoutWidget.Position.ALIGN_JUSTIFY_WEAK
+            )
             .noCloseOnClick()
         PopupWidget.push(popup.build())
     }
 }
+
+private class ComponentValidationIconWidget(
+    private val valueSupplier: () -> String,
+    private val resultSupplier: () -> ComponentValidationResult
+) {
+    private var lastValue = ""
+    private var lastChangedTime = 0L
+
+    fun build(): CustomButtonWidget = CustomButtonWidget.builder(Component.empty()) { }
+        .size(20, 20)
+        .noMessage()
+        .textures { _, _ -> currentTexture() }
+        .tooltipSupplier { currentResult().takeUnless(ComponentValidationResult::valid)?.message ?: Component.empty() }
+        .build()
+
+    private fun currentResult(): ComponentValidationResult {
+        val value = valueSupplier()
+        if (value != lastValue) {
+            lastValue = value
+            lastChangedTime = System.currentTimeMillis()
+        } else if (lastChangedTime == 0L) {
+            lastChangedTime = System.currentTimeMillis()
+        }
+        return resultSupplier()
+    }
+
+    private fun currentTexture() = currentResult().let { result ->
+        if (result.valid) {
+            if (System.currentTimeMillis() - lastChangedTime <= 350L) TextureIds.ENTRY_ONGOING else TextureIds.ENTRY_OK
+        } else {
+            TextureIds.ENTRY_ERROR
+        }
+    }
+}
+
+internal data class ComponentValidationResult(val valid: Boolean, val message: Component)
+
+internal fun validateComponentInput(input: String): ComponentValidationResult {
+    val trimmed = input.trim()
+    val first = trimmed.firstOrNull()
+    if (first != '{' && first != '[' && first != '"') return componentValidationOk()
+    return runCatching {
+        ComponentAdapter.codec.parse(JsonOps.INSTANCE, JsonParser.parseString(trimmed))
+            .getOrThrow(::IllegalArgumentException)
+    }.fold(
+        onSuccess = { componentValidationOk() },
+        onFailure = { ComponentValidationResult(false, Component.literal("✕ Invalid Component JSON: ${it.message ?: it::class.java.simpleName}").withStyle(ChatFormatting.RED)) }
+    )
+}
+
+private fun componentValidationOk() = ComponentValidationResult(true, Component.literal("✓ Valid").withStyle(ChatFormatting.GREEN))
+
+internal fun componentPopupValidationTooltip(input: String, validator: (String) -> ComponentValidationResult): Tooltip? =
+    componentPopupValidationTooltip(validator(input))
+
+private fun componentPopupValidationTooltip(result: ComponentValidationResult): Tooltip? =
+    if (result.valid) null else Tooltip.create(result.message)
 
 internal class BooleanRuleEntry(private val id: String, text: Component, description: Component?) :
     ValidatedBoolean(RuleUiState.targetEnabled(id)) {

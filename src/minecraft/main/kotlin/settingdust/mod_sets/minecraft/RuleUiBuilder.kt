@@ -121,7 +121,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     private fun editComponentString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (Component) -> Unit) {
         if (isEditMode()) entry(
             scope,
-            ComponentPopupRuleEntry(value, Component.literal(name), description, { input -> parseComponent(input)?.let(onChange) }, ::isValidComponentInput),
+            ComponentPopupRuleEntry(value, Component.literal(name), description, { input -> parseComponent(input)?.let(onChange) }, ::validateComponentInput),
             Component.literal(name),
             description
         )
@@ -187,9 +187,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     }
 
     private fun isValidComponentInput(input: String): Boolean {
-        val trimmed = input.trim()
-        val first = trimmed.firstOrNull()
-        return first != '{' && first != '[' && first != '"' || parseComponent(input) != null
+        return validateComponentInput(input).valid
     }
 
     private fun withText(scope: RuleUiScope, name: Component, description: Component?) = EntryCreator.CreatorContext(

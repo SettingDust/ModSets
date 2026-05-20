@@ -18,6 +18,8 @@ import settingdust.mod_sets.minecraft.RuleUiScope
 import settingdust.mod_sets.minecraft.ComponentPopupRuleEntry
 import settingdust.mod_sets.minecraft.EditableStringRuleEntry
 import settingdust.mod_sets.minecraft.ModSetsIngameConfig
+import settingdust.mod_sets.minecraft.componentPopupValidationTooltip
+import settingdust.mod_sets.minecraft.validateComponentInput
 import settingdust.mod_sets.minecraft.data.ModSet
 import settingdust.mod_sets.minecraft.data.rule.ChoiceRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
@@ -273,6 +275,26 @@ object RuleCodecGameTests {
             if (savedText.get("color").asString != "red") throw GameTestAssertException("Malformed Component JSON overwrote previous valid style")
         } finally {
             Files.walk(directory).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun componentPopupValidationTooltipReflectsInvalidComponentInputState(helper: GameTestHelper) {
+        val invalid = validateComponentInput("{")
+        if (invalid.valid) throw GameTestAssertException("Malformed JSON-like Component input did not expose invalid popup state")
+        if (invalid.message.string == "Invalid Component JSON") {
+            throw GameTestAssertException("Malformed JSON-like Component input did not expose a detailed validation message")
+        }
+        if (componentPopupValidationTooltip("{", ::validateComponentInput) == null) {
+            throw GameTestAssertException("Malformed JSON-like Component input did not expose detailed invalid popup tooltip state")
+        }
+        if (componentPopupValidationTooltip("Plain\ntext", ::validateComponentInput) != null) {
+            throw GameTestAssertException("Plain multiline Component input exposed visible valid popup status text")
+        }
+        if (componentPopupValidationTooltip("{\"text\":\"Styled\",\"bold\":true}", ::validateComponentInput) != null) {
+            throw GameTestAssertException("Valid Component JSON input exposed visible valid popup status text")
         }
         helper.succeed()
     }
