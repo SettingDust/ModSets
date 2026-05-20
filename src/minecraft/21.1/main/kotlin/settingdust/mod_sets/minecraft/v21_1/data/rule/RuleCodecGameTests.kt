@@ -10,11 +10,15 @@ import me.fzzyhmstrs.fzzy_config.util.Translatable
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.network.chat.Component
 import settingdust.mod_sets.minecraft.ModSetsRulesConfig
 import settingdust.mod_sets.minecraft.ModSetsCommonConfig as CommonModSetsCommonConfig
 import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
+import settingdust.mod_sets.minecraft.ComponentPopupRuleEntry
 import settingdust.mod_sets.minecraft.EditableStringRuleEntry
+import settingdust.mod_sets.minecraft.ModSetsIngameConfig
+import settingdust.mod_sets.minecraft.data.ModSet
 import settingdust.mod_sets.minecraft.data.rule.ChoiceRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.LabelRuleEntryDefinition
@@ -221,10 +225,11 @@ object RuleCodecGameTests {
             val builder = RuleUiBuilder(creatorContext(), editSession)
             builder.editableEntries(RuleUiScope.root("entry"), editSession.ruleSet.entries)
             val entries = builder.build()
-            val text = entries.firstEditableString("entry.entry_0.text")
-            val description = entries.firstEditableString("entry.entry_0.description")
+            val text = entries.firstComponentPopup("entry.entry_0.text")
+            val description = entries.firstComponentPopup("entry.entry_0.description")
 
-            text.setAndUpdate("{\"translate\":\"mod_sets.edited.title\",\"color\":\"red\"}")
+            val multilineText = "Edited\ntitle"
+            text.setAndUpdate(multilineText)
             description.setAndUpdate("{\"text\":\"Edited description\",\"italic\":true}")
             text.setAndUpdate("{")
 
@@ -232,12 +237,123 @@ object RuleCodecGameTests {
             RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, savedJson)
                 .getOrThrow { GameTestAssertException("Component edits should save parseable JSON") }
             val entry = savedJson.getAsJsonArray("entries")[0].asJsonObject
-            val savedText = entry.getAsJsonObject("text")
-            if (savedText.get("translate").asString != "mod_sets.edited.title") throw GameTestAssertException("Edited Component translate key was not preserved")
-            if (savedText.get("color").asString != "red") throw GameTestAssertException("Edited Component color was not preserved")
+            if (entry.get("text").asString != multilineText) throw GameTestAssertException("Edited multiline Component text was not saved")
             val savedDescription = entry.getAsJsonObject("description")
             if (savedDescription.get("text").asString != "Edited description") throw GameTestAssertException("Edited Component description text was not saved")
             if (!savedDescription.get("italic").asBoolean) throw GameTestAssertException("Edited Component description style was not preserved")
+        } finally {
+            Files.walk(directory).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiMalformedComponentJsonDoesNotOverwritePreviousValue(helper: GameTestHelper) {
+        testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
+        val directory = Files.createTempDirectory("mod_sets_rule_ui_malformed_components")
+        try {
+            RuleSetDefinition.writeJson(directory.resolve("components.json"), RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, componentEntryRuleSetJson())
+                .getOrThrow { GameTestAssertException("Component rule set fixture should parse") })
+            ModSetsIngameConfig.scanRulesForTest(directory)
+            val editSession = ModSetsIngameConfig.editRule("components")
+                ?: throw GameTestAssertException("Rule edit session should be available")
+            val builder = RuleUiBuilder(creatorContext(), editSession)
+            builder.editableEntries(RuleUiScope.root("entry"), editSession.ruleSet.entries)
+            val text = builder.build().firstComponentPopup("entry.entry_0.text")
+
+            text.setAndUpdate("{\"translate\":\"mod_sets.edited.title\",\"color\":\"red\"}")
+            text.setAndUpdate("{")
+
+            val savedJson = JsonParser.parseString(Files.readString(directory.resolve("components.json"))).asJsonObject
+            RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, savedJson)
+                .getOrThrow { GameTestAssertException("Malformed Component input should leave parseable JSON") }
+            val savedText = savedJson.getAsJsonArray("entries")[0].asJsonObject.getAsJsonObject("text")
+            if (savedText.get("translate").asString != "mod_sets.edited.title") throw GameTestAssertException("Malformed Component JSON overwrote previous valid translate key")
+            if (savedText.get("color").asString != "red") throw GameTestAssertException("Malformed Component JSON overwrote previous valid style")
+        } finally {
+            Files.walk(directory).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiPlainTextComponentEditsStillSave(helper: GameTestHelper) {
+        testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
+        val directory = Files.createTempDirectory("mod_sets_rule_ui_plain_components")
+        try {
+            RuleSetDefinition.writeJson(directory.resolve("plain.json"), RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, componentEntryRuleSetJson())
+                .getOrThrow { GameTestAssertException("Component rule set fixture should parse") })
+            ModSetsIngameConfig.scanRulesForTest(directory)
+            val editSession = ModSetsIngameConfig.editRule("plain")
+                ?: throw GameTestAssertException("Rule edit session should be available")
+            val builder = RuleUiBuilder(creatorContext(), editSession)
+            builder.editableEntries(RuleUiScope.root("entry"), editSession.ruleSet.entries)
+
+            builder.build().firstComponentPopup("entry.entry_0.text").setAndUpdate("Plain title")
+
+            val savedText = JsonParser.parseString(Files.readString(directory.resolve("plain.json")))
+                .asJsonObject.getAsJsonArray("entries")[0].asJsonObject.get("text").asString
+            if (savedText != "Plain title") throw GameTestAssertException("Plain Component text edit was not saved as a literal")
+        } finally {
+            Files.walk(directory).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiTargetEditsExposeCurrentModSetSuggestions(helper: GameTestHelper) {
+        testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
+        val modSets = ModSetsIngameConfig.modSets() as MutableMap<String, ModSet>
+        modSets.clear()
+        modSets["suggested_core"] = ModSet(Component.literal("Suggested core"), Component.empty(), setOf("minecraft"))
+        modSets["suggested_extra"] = ModSet(Component.literal("Suggested extra"), Component.empty(), setOf("minecraft"))
+
+        val path = Files.createTempFile("mod_sets_rule_ui_target", ".json")
+        try {
+            val builder = RuleUiBuilder(creatorContext(), RuleEditSession("memory", path, RuleSetDefinition(Component.literal("Rules"), Component.empty(), listOf())))
+            builder.editTarget(RuleUiScope.root("entry").at(0), "suggested_core", null)
+            val target = builder.build().firstEditableString("entry.target")
+
+            val checker = target::class.java.superclass.declaredFields.firstNotNullOfOrNull { field ->
+                if (!me.fzzyhmstrs.fzzy_config.entry.EntryChecker::class.java.isAssignableFrom(field.type)) return@firstNotNullOfOrNull null
+                field.isAccessible = true
+                field.get(target) as? me.fzzyhmstrs.fzzy_config.entry.EntryChecker<String>
+            } ?: throw GameTestAssertException("Editable target did not expose a checker")
+            if (checker::class.java.name.substringAfterLast('.') != "AllowableStrings") throw GameTestAssertException("Editable target did not use suggestion-enabled entry checker")
+        } finally {
+            Files.deleteIfExists(path)
+        }
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun ruleUiTargetSuggestionEntryAcceptsUnknownFreeformTarget(helper: GameTestHelper) {
+        testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
+        val modSets = ModSetsIngameConfig.modSets() as MutableMap<String, ModSet>
+        modSets.clear()
+        modSets["suggested_core"] = ModSet(Component.literal("Suggested core"), Component.empty(), setOf("minecraft"))
+
+        val directory = Files.createTempDirectory("mod_sets_rule_ui_freeform_target")
+        try {
+            RuleSetDefinition.writeJson(directory.resolve("targets.json"), RuleSetDefinition.CODEC.parse(JsonOps.INSTANCE, ruleSetJson())
+                .getOrThrow { GameTestAssertException("Rule set fixture should parse") })
+            ModSetsIngameConfig.scanRulesForTest(directory)
+            val editSession = ModSetsIngameConfig.editRule("targets")
+                ?: throw GameTestAssertException("Rule edit session should be available")
+            val builder = RuleUiBuilder(creatorContext(), editSession)
+            builder.editableEntries(RuleUiScope.root("entry"), editSession.ruleSet.entries)
+            val target = builder.build().firstEditableString("entry.entry_1.target")
+
+            target.setAndUpdate("unknown_freeform_target")
+
+            val saved = RuleSetDefinition.readJson(directory.resolve("targets.json"))
+            val toggle = saved.entries[1] as? ToggleRuleEntryDefinition
+                ?: throw GameTestAssertException("Edited toggle should remain a toggle")
+            if (toggle.target != "unknown_freeform_target") throw GameTestAssertException("Suggestion-backed target edit did not accept unknown freeform input")
         } finally {
             Files.walk(directory).sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
         }
@@ -437,11 +553,24 @@ object RuleCodecGameTests {
         ?.findEditableStringEntry()
         ?: throw GameTestAssertException("Editable string entry $scope did not render")
 
+    private fun List<EntryCreator.Creator>.firstComponentPopup(scope: String): ComponentPopupRuleEntry = firstOrNull { it.scope == scope }
+        ?.findComponentPopupEntry()
+        ?: throw GameTestAssertException("Component popup entry $scope did not render")
+
     private fun EntryCreator.Creator.findEditableStringEntry(): EditableStringRuleEntry? {
         entry.javaClass.declaredFields.forEach { field ->
             field.isAccessible = true
             val value = field.get(entry) ?: return@forEach
             (value as? EditableStringRuleEntry)?.let { return it }
+        }
+        return null
+    }
+
+    private fun EntryCreator.Creator.findComponentPopupEntry(): ComponentPopupRuleEntry? {
+        entry.javaClass.declaredFields.forEach { field ->
+            field.isAccessible = true
+            val value = field.get(entry) ?: return@forEach
+            (value as? ComponentPopupRuleEntry)?.let { return it }
         }
         return null
     }

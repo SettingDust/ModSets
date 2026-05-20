@@ -1,0 +1,429 @@
+plan_id: 20260520-multiline-261-build
+objective: "全量 build 作为验证，并修复 MultiLineEditBox 在 26.1 构造参数差异。"
+created_at: "2026-05-20"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 3
+  risk_score: medium
+tldr: |
+  Full build exposed that the shared ComponentPopupRuleEntry MultiLineEditBox constructor is valid for 20.1/21.1 but not 26.1. Add a minimal compatibility construction path for 26.1 while preserving RuleUiBuilder parsing, ComponentPopupRuleEntry validation, and existing 20.1/21.1 behavior. Update the existing multiline plan validation to use full build as the final acceptance check.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "A 26.1-specific constructor fix changes the shared source path and breaks 20.1/21.1 compilation."
+      likelihood: medium
+      impact: high
+      mitigation: "Isolate only MultiLineEditBox construction behind the smallest compatibility seam and validate with full .\\gradlew.bat build --console=plain."
+    - scenario: "Compatibility code reads the wrong value property/API after constructing the widget, so multiline Done saves stale or empty text."
+      likelihood: medium
+      impact: high
+      mitigation: "Keep Done reading the existing compiled widget value API and avoid changing setAndUpdate or RuleUiBuilder callbacks."
+    - scenario: "Plan validation remains task-level compile checks and misses full build failures in generated targets."
+      likelihood: medium
+      impact: medium
+      mitigation: "Update docs/plan/20260520-component-popup-multiline/plan.yaml verification and success criteria to include full build."
+  assumptions:
+    - "Workspace has no AGENTS.md or docs/PRD.yaml based on file discovery."
+    - "The reported build failure is limited to compileFabric261Kotlin and compileNeoforgeMinecraft261Kotlin constructor parameters textColor, textShadow, cursorColor, showBackground, showDecorations."
+    - "Current RuleUiEntries.kt already preserves 20.1/21.1 compatibility except for the 26.1 constructor mismatch."
+    - "No Markdown documentation files should be created for this change."
+implementation_specification:
+  code_structure: "Keep ComponentPopupRuleEntry and RuleUiBuilder semantics unchanged. Introduce the smallest version-compatible MultiLineEditBox construction mechanism needed by the multi-target source layout, using the 7-argument constructor for 20.1/21.1 and the 26.1 constructor defaults for textColor, textShadow, cursorColor, showBackground, and showDecorations where required."
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+    - "src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft"
+    - "docs/plan/20260520-component-popup-multiline/plan.yaml"
+  component_details:
+    - component: "ComponentPopupRuleEntry multiline editor construction"
+      responsibility: "Create a MultiLineEditBox with the correct constructor shape for each targeted Minecraft API while preserving initialization, character limit, and Done validation."
+      interfaces:
+        - "openPopup(choicePredicate: ChoiceValidator<String>)"
+        - "MultiLineEditBox.setCharacterLimit(4096)"
+        - "MultiLineEditBox.setValue(get())"
+        - "Done action reads editBox.value and calls setAndUpdate only when validator accepts input"
+      dependencies:
+        - component: "Minecraft 20.1/21.1 MultiLineEditBox API"
+          relationship: "Uses constructor (Font, x, y, width, height, placeholder, message)."
+        - component: "Minecraft 26.1 MultiLineEditBox API"
+          relationship: "Requires extra constructor values for textColor, textShadow, cursorColor, showBackground, and showDecorations."
+      integration_points:
+        - "Fabric 26.1 compile"
+        - "NeoForge Minecraft 26.1 compile"
+        - "Existing Component popup text/description rule entries"
+    - component: "Existing multiline plan validation"
+      responsibility: "Reflect that full build is now the validation command for the completed Component popup multiline change."
+      interfaces:
+        - "plan_metrics"
+        - "task verification"
+        - "success_criteria"
+        - "extra patterns_found"
+      dependencies:
+        - component: "docs/plan/20260520-component-popup-multiline/plan.yaml"
+          relationship: "Existing plan artifact to update with full build validation."
+      integration_points:
+        - "Plan-driven validation handoff"
+contracts:
+  - from_task: "fix-261-multiline-constructor"
+    to_task: "full-build-validation"
+    interface: "A MultiLineEditBox creation path that compiles for 20.1, 21.1, and 26.1 without changing popup save semantics."
+    format: "Kotlin source in shared and/or version-specific minecraft source sets."
+  - from_task: "fix-261-multiline-constructor"
+    to_task: "review-compatibility-scope"
+    interface: "Minimal diff limited to constructor compatibility and no RuleUiBuilder behavior changes."
+    format: "Git diff and Gradle build output."
+  - from_task: "update-multiline-plan-build-validation"
+    to_task: "full-build-validation"
+    interface: "Plan acceptance requires .\\gradlew.bat build --console=plain as final validation."
+    format: "Updated YAML plan verification and success_criteria fields."
+tasks:
+  - id: "fix-261-multiline-constructor"
+    title: "Fix 26.1 MultiLineEditBox construction compatibility"
+    description: "Apply the minimal source change so ComponentPopupRuleEntry creates MultiLineEditBox with the 26.1-required constructor parameters while preserving the existing 20.1/21.1 constructor path and all popup validation/save behavior."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "compileFabric261Kotlin constructor mismatch"
+      - "compileNeoforgeMinecraft261Kotlin constructor mismatch"
+      - "20.1/21.1 compatibility preservation"
+      - "Component popup multiline behavior preservation"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Current ComponentPopupRuleEntry constructs MultiLineEditBox with only font, position, size, message, and placeholder."
+      - path: "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+        description: "Research found 20.1/21.1 constructor shape and likely 26.1 API drift."
+    diagnosis:
+      root_cause: "Minecraft 26.1 MultiLineEditBox constructor requires extra visual parameters: textColor, textShadow, cursorColor, showBackground, and showDecorations."
+      fix_recommendations: "Use a minimal compatibility construction seam or version-specific source implementation; keep validation, setValue, character limit, and Done handling unchanged."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Extension plan after full build failed in 26.1 compile targets."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 120
+    focus_area: "26.1-multiline-constructor-compatibility"
+    verification:
+      - ".\\gradlew.bat build --console=plain"
+    acceptance_criteria:
+      - "compileFabric261Kotlin no longer fails on MultiLineEditBox missing parameters."
+      - "compileNeoforgeMinecraft261Kotlin no longer fails on MultiLineEditBox missing parameters."
+      - "20.1 and 21.1 targets still compile through the full build."
+      - "ComponentPopupRuleEntry still sets character limit to 4096, initializes from get(), and validates before setAndUpdate/onChange."
+      - "No Markdown documentation files are created."
+    success_criteria:
+      - "build.failed === 0"
+      - "compileFabric261Kotlin.error_missing_MultiLineEditBox_parameters === false"
+      - "compileNeoforgeMinecraft261Kotlin.error_missing_MultiLineEditBox_parameters === false"
+    failure_modes:
+      - scenario: "The compatibility seam introduces duplicate symbols across source sets."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use existing source-set conventions and keep target_files to at most one shared file plus one version-specific file if needed."
+      - scenario: "Visual default values differ from vanilla expectations and make the editor hard to read."
+        likelihood: low
+        impact: medium
+        mitigation: "Use vanilla-equivalent defaults for text color, cursor color, background, shadow, and decorations."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft client GUI MultiLineEditBox"
+      - "Cloche multi-target Gradle build"
+    test_coverage: "Full Gradle build across configured targets."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not change RuleUiBuilder parse/save semantics."
+        - "Do not change target/targets inline behavior."
+        - "Do not create Markdown documentation files."
+      required_test_first: "Use the existing full build failure diagnostics as the failing test; implement the minimal constructor compatibility fix next."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntriesCompat.kt"
+      minimal_change: "Only abstract or specialize MultiLineEditBox construction; leave popup layout and Done callback unchanged."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+      - "/memories/repo/research_component_popup_multiline.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "update-multiline-plan-build-validation"
+    title: "Update multiline plan validation to require full build"
+    description: "Update docs/plan/20260520-component-popup-multiline/plan.yaml so validation and success criteria use .\\gradlew.bat build --console=plain as the final acceptance check instead of relying only on individual compile tasks."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "existing plan validation update"
+      - "full build acceptance"
+      - "no Markdown docs"
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "docs/plan/20260520-component-popup-multiline/plan.yaml"
+        description: "Existing multiline plan whose validation should be updated to full build."
+    diagnosis:
+      root_cause: "Individual compile checks missed the later full build failure in 26.1 targets."
+      fix_recommendations: "Add full build to verification, acceptance checks, and success criteria for validation/review tasks."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Extension plan after full build was requested as validation."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 80
+    focus_area: "plan-validation-update"
+    verification:
+      - "Validate YAML parse for docs/plan/20260520-component-popup-multiline/plan.yaml"
+    acceptance_criteria:
+      - "Existing multiline plan includes .\\gradlew.bat build --console=plain as final validation."
+      - "Plan still records concrete compile tasks where useful for diagnostics."
+      - "YAML remains valid."
+    success_criteria:
+      - "plan.validation.includes_full_build === true"
+      - "plan_yaml.valid === true"
+    failure_modes:
+      - scenario: "Manual YAML edit corrupts indentation or status values."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use a YAML-aware edit path or validate parsing after edit."
+    tech_stack:
+      - "YAML"
+    test_coverage: "YAML parse validation."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not create Markdown docs."
+      required_test_first: "Read existing plan and identify verification/success_criteria fields before editing."
+      target_files:
+        - "docs/plan/20260520-component-popup-multiline/plan.yaml"
+      minimal_change: "Only update validation-related fields and status if needed."
+      acceptance_checks:
+        - "YAML parse succeeds for docs/plan/20260520-component-popup-multiline/plan.yaml"
+    research_sources:
+      - "docs/plan/20260520-component-popup-multiline/plan.yaml"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "full-build-validation"
+    title: "Run full build validation"
+    description: "Run .\\gradlew.bat build --console=plain after the constructor compatibility fix and plan validation update. Treat any remaining failure as either a focused implementation fix if related to MultiLineEditBox or a separate reported blocker if unrelated."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "full build validation"
+      - "26.1 compile verification"
+      - "cross-version compatibility evidence"
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "fix-261-multiline-constructor"
+      - "update-multiline-plan-build-validation"
+    conflicts_with: []
+    context_files:
+      - path: "build.gradle.kts"
+        description: "Defines configured multi-target Gradle build."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Primary code path validated by full build."
+      - path: "docs/plan/20260520-component-popup-multiline/plan.yaml"
+        description: "Plan artifact whose validation should match this build command."
+    diagnosis:
+      root_cause: "Full build is the authoritative validation requested for this compatibility fix."
+      fix_recommendations: "Run only the full build as final validation; use concrete diagnostics only if it fails."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Validation task required by objective."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 0
+    estimated_lines: 0
+    focus_area: "full-build-validation"
+    verification:
+      - ".\\gradlew.bat build --console=plain"
+    acceptance_criteria:
+      - "Full build exits successfully."
+      - "No MultiLineEditBox constructor errors remain in Fabric 26.1 or NeoForge 26.1 compile output."
+    success_criteria:
+      - "build.failed === 0"
+    failure_modes:
+      - scenario: "Full build fails for an unrelated existing issue after the constructor fix."
+        likelihood: medium
+        impact: medium
+        mitigation: "Report unrelated diagnostics separately and do not expand the fix scope without replan."
+    tech_stack:
+      - "Gradle"
+      - "Kotlin"
+    test_coverage: "Full Gradle build."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not run unsupported common minecraft:21.1 compile targets in isolation."
+      required_test_first: "N/A; validation after implementation."
+      target_files: []
+      minimal_change: "No source changes; validation only."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "review-compatibility-scope"
+    title: "Review constructor compatibility scope"
+    description: "Review the fix and validation evidence for minimal scope, cross-version compatibility, validation ordering, and no Markdown documentation changes."
+    wave: 3
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "minimal scope review"
+      - "validation safety review"
+      - "full build evidence review"
+      - "no Markdown docs"
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "full-build-validation"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Primary implementation diff."
+      - path: "docs/plan/20260520-component-popup-multiline/plan.yaml"
+        description: "Validation plan diff."
+      - path: "docs/plan/20260520-multiline-261-build/plan.yaml"
+        description: "This extension plan."
+    diagnosis:
+      root_cause: "Compatibility fixes can accidentally broaden scope or alter validation behavior."
+      fix_recommendations: "Read-only review after full build evidence is available."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Final review task for extension plan."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "review"
+    verification:
+      - "Confirm .\\gradlew.bat build --console=plain evidence."
+      - "Confirm no Markdown documentation files were added."
+      - "Confirm RuleUiBuilder behavior is unchanged."
+    acceptance_criteria:
+      - "Review finds no validation bypass or persistence behavior change."
+      - "Review confirms the constructor fix is limited to MultiLineEditBox compatibility."
+      - "Review confirms full build validation evidence exists."
+    success_criteria:
+      - "review.validation_bypass_findings == 0"
+      - "review.scope_creep_findings == 0"
+      - "review.full_build_evidence == true"
+    failure_modes:
+      - scenario: "Review cannot distinguish unrelated full build failures from this fix."
+        likelihood: low
+        impact: medium
+        mitigation: "Require build output summary with affected task names before review."
+    tech_stack: []
+    test_coverage: null
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not modify files during review."
+      required_test_first: "N/A; read-only review."
+      target_files: []
+      minimal_change: "Read-only review output only."
+      acceptance_checks:
+        - "Diff reviewed."
+        - "Build evidence reviewed."
+    research_sources:
+      - "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+    requires_review: false
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  patterns_found:
+    - name: "Version-specific API compatibility seam"
+      description: "When shared Minecraft GUI source hits constructor drift, isolate only API construction differences and keep behavior in the shared entry."
+      confidence: 0.88
+    - name: "Full build as authoritative multi-target validation"
+      description: "For ModSets multi-target Minecraft changes, full Gradle build catches target-specific compile drift missed by narrower 21.1 validation."
+      confidence: 0.9

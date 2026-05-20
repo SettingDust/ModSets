@@ -1,0 +1,449 @@
+plan_id: 20260520-multiline-spi
+objective: 把 MultiLineEditBox 创建改为 SPI
+created_at: '2026-05-20'
+created_by: GitHub Copilot
+status: completed
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 3
+  risk_score: medium
+tldr: |
+  Replace the reflective MultiLineEditBox constructor seam in RuleUiEntries with an existing project-style ServiceLoader SPI, backed by 20.1, 21.1, and 26.1 providers and service descriptors. Validate with .\gradlew.bat build --console=plain.
+open_questions:
+  - question: Was the last failed build caused only by the MultiLineEditBox constructor mismatch?
+    context: Research found mapping evidence and terminal exit code 1, but no persisted Gradle stderr/stdout with the exact failure.
+    type: nice_to_know
+    affects:
+      - final validation interpretation
+gaps:
+  - description: Exact previous build failure output was not available from workspace artifacts.
+    refinement_requests:
+      - query: Capture full output if the final build still fails.
+        source_hint: terminal output
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: Service descriptor filename or provider FQCN is wrong, so ServiceLoaderUtil cannot find MultiLineEditBoxFactory at runtime.
+      likelihood: medium
+      impact: high
+      mitigation: Mirror existing ComponentAdapter descriptor naming and verify all three version resource sets contain the common interface FQCN file with one provider FQCN.
+    - scenario: 26.1 provider uses constructor defaults that do not compile against current mappings.
+      likelihood: medium
+      impact: high
+      mitigation: Use the 12-arg constructor shape confirmed by 1.21.10 mappings or equivalent builder API, then run the full Gradle build.
+    - scenario: RuleUiEntries behavior changes around validation, character limit, initial value, or Done handling.
+      likelihood: low
+      impact: medium
+      mitigation: Keep popup flow unchanged except replacing the construction call with the factory.
+  assumptions:
+    - Existing ServiceLoaderUtil and minecraft source-set wiring should be reused unchanged.
+    - MultiLineEditBox setCharacterLimit, setValue, and value access remain common across targeted Minecraft versions.
+    - Full build is the requested acceptance gate.
+implementation_specification:
+  code_structure: |
+    Add a common SPI interface in settingdust.mod_sets.minecraft.util. Add version-specific implementation classes in v20_1, v21_1, and v26_1 util packages. Add META-INF/services descriptors in each versioned minecraft resource source set. Update RuleUiEntries to call the common factory and remove the private reflective helper.
+  affected_areas:
+    - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft
+    - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util
+    - src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util
+    - src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/util
+    - src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util
+    - src/minecraft/20.1/main/resources/META-INF/services
+    - src/minecraft/21.1/main/resources/META-INF/services
+    - src/minecraft/26.1/main/resources/META-INF/services
+  component_details:
+    - component: MultiLineEditBoxFactory common interface
+      responsibility: Define the stable creation contract for MultiLineEditBox and load the active provider through ServiceLoaderUtil.
+      interfaces:
+        - create(font: Font, x: Int, y: Int, width: Int, height: Int, placeholder: Component, message: Component): MultiLineEditBox
+        - companion object get(): MultiLineEditBoxFactory
+      dependencies:
+        - component: ServiceLoaderUtil
+          relationship: loads required provider
+      integration_points:
+        - RuleUiEntries.ComponentPopupRuleEntry.openPopup
+    - component: Versioned MultiLineEditBoxFactory providers
+      responsibility: Compile constructor calls against each target Minecraft API and guard runtime version.
+      interfaces:
+        - settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
+      dependencies:
+        - component: MinecraftVersion
+          relationship: requireCurrent guard in init
+        - component: net.minecraft.client.gui.components.MultiLineEditBox
+          relationship: constructs version-specific widget
+      integration_points:
+        - META-INF/services descriptors
+    - component: ComponentPopupRuleEntry
+      responsibility: Keep multiline popup editing flow and delegate only widget construction to the SPI.
+      interfaces:
+        - widgetEntry(choicePredicate)
+        - setAndUpdate(input)
+      dependencies:
+        - component: MultiLineEditBoxFactory common interface
+          relationship: constructs edit box for popup
+      integration_points:
+        - RuleUiBuilder.editComponentString
+contracts:
+  - from_task: T1-common-spi
+    to_task: T2-version-providers
+    interface: settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
+    format: Kotlin interface with create(Font, Int, Int, Int, Int, Component, Component): MultiLineEditBox and ServiceLoader-backed access.
+  - from_task: T1-common-spi
+    to_task: T3-rule-ui-integration
+    interface: MultiLineEditBoxFactory.get().create(...)
+    format: Common factory call returning net.minecraft.client.gui.components.MultiLineEditBox.
+  - from_task: T2-version-providers
+    to_task: T4-build-validation
+    interface: Versioned source sets and META-INF/services descriptors
+    format: One descriptor per 20.1/21.1/26.1 resource set named settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory.
+  - from_task: T3-rule-ui-integration
+    to_task: T4-build-validation
+    interface: RuleUiEntries popup editor behavior
+    format: Compilation and unchanged validation/Done/character-limit flow.
+tasks:
+  - id: T1-common-spi
+    title: Add common MultiLineEditBoxFactory SPI
+    description: Add the shared factory interface in the minecraft util package, following existing ServiceLoaderUtil-backed adapter patterns.
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - common MultiLineEditBoxFactory interface
+      - ServiceLoader loading
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MinecraftAdapter.kt
+        description: Existing memoized ServiceLoader SPI pattern.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/ComponentAdapter.kt
+        description: Existing delegated companion SPI pattern.
+      - path: src/common/main/java/settingdust/mod_sets/util/ServiceLoaderUtil.java
+        description: Required service loading helper.
+    diagnosis: null
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial plan from requested objective and research findings.
+        timestamp: '2026-05-20'
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 40
+    focus_area: common SPI
+    verification:
+      - Common source compiles when referenced from RuleUiEntries.
+      - Interface uses existing ServiceLoaderUtil pattern without reflection.
+    acceptance_criteria:
+      - settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory exists in the common minecraft source set.
+      - The factory contract accepts Font, x, y, width, height, placeholder, and message and returns MultiLineEditBox.
+      - Factory access uses ServiceLoaderUtil.findService.
+    success_criteria:
+      - file_exists('src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MultiLineEditBoxFactory.kt')
+      - grep('ServiceLoaderUtil.findService', 'src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MultiLineEditBoxFactory.kt')
+    failure_modes:
+      - scenario: Interface imports client-only Minecraft classes unavailable to this source set.
+        likelihood: low
+        impact: high
+        mitigation: Place it in the existing minecraft source set that already imports client GUI classes in RuleUiEntries.
+    tech_stack:
+      - Kotlin
+      - Java ServiceLoader
+      - Minecraft client GUI API
+    test_coverage: Build compilation coverage through final Gradle build.
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Existing adapter SPI pattern is already identified in MinecraftAdapter and ComponentAdapter.
+        - ServiceLoaderUtil is the required loading mechanism.
+      required_test_first: No separate unit test required; compile integration is the requested gate.
+      target_files:
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MultiLineEditBoxFactory.kt
+      minimal_change: Add only the new common SPI interface and loader access.
+      acceptance_checks:
+        - .\gradlew.bat build --console=plain
+    research_sources:
+      - docs/plan/20260520-multiline-spi/research_findings_Existing_ServiceLoader_SPI_patterns_and_source_set_layout_for_Minecraft_version_compatibility_in_ModSets.yaml
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: T2-version-providers
+    title: Add 20.1, 21.1, and 26.1 MultiLineEditBoxFactory providers
+    description: Add version-specific providers and META-INF/services descriptors for all targeted Minecraft source sets.
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - 20.1 provider
+      - 21.1 provider
+      - 26.1 provider
+      - META-INF/services descriptors
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - T1-common-spi
+    conflicts_with: []
+    context_files:
+      - path: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/MinecraftAdapter.kt
+        description: 20.1 provider package and version guard pattern.
+      - path: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/util/MinecraftAdapter.kt
+        description: 21.1 provider package and version guard pattern.
+      - path: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/MinecraftAdapter.kt
+        description: 26.1 provider package and version guard pattern.
+    diagnosis: null
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial plan from requested objective and research findings.
+        timestamp: '2026-05-20'
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 120
+    focus_area: version providers
+    verification:
+      - Each version source set has a provider class implementing the common interface.
+      - Each version resource set has a descriptor named after the common interface FQCN.
+      - 20.1 and 21.1 providers use the 7-argument constructor; 26.1 uses the mapped 12-argument constructor or builder equivalent.
+    acceptance_criteria:
+      - src/minecraft/20.1 includes provider and descriptor for MultiLineEditBoxFactory.
+      - src/minecraft/21.1 includes provider and descriptor for MultiLineEditBoxFactory.
+      - src/minecraft/26.1 includes provider and descriptor for MultiLineEditBoxFactory.
+      - Providers call MinecraftVersion.V1201, V1211, and V261 requireCurrent respectively.
+    success_criteria:
+      - service_descriptor_count('settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory') == 3
+      - build_results.compile_errors == 0
+    failure_modes:
+      - scenario: Service descriptor is placed in the wrong source-set path or has the wrong provider name.
+        likelihood: medium
+        impact: high
+        mitigation: Mirror existing ComponentAdapter descriptor paths and package suffixes exactly.
+      - scenario: 26.1 constructor parameters are wrong for the target mapping.
+        likelihood: medium
+        impact: high
+        mitigation: Use the mapping-confirmed 12-arg order and run full build.
+    tech_stack:
+      - Kotlin
+      - Java ServiceLoader
+      - Minecraft 1.20.1
+      - Minecraft 1.21.1
+      - Minecraft 1.21.10/26.1
+    test_coverage: Build compilation coverage through final Gradle build.
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - 20.1 and 21.1 mapped constructor shape is 7 args.
+        - 26.1 mapped constructor shape is 12 args with text color, shadow/background/decorations flags.
+      required_test_first: No separate unit test required; compile integration is the requested gate.
+      target_files:
+        - src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/MultiLineEditBoxFactory.kt
+        - src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/util/MultiLineEditBoxFactory.kt
+        - src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/MultiLineEditBoxFactory.kt
+      minimal_change: Add providers and service descriptors only; do not change existing adapters.
+      acceptance_checks:
+        - .\gradlew.bat build --console=plain
+    research_sources:
+      - docs/plan/20260520-multiline-spi/research_findings_Existing_ServiceLoader_SPI_patterns_and_source_set_layout_for_Minecraft_version_compatibility_in_ModSets.yaml
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: T3-rule-ui-integration
+    title: Use MultiLineEditBoxFactory in RuleUiEntries
+    description: Replace the private reflective MultiLineEditBox helper with the common SPI factory while preserving popup behavior.
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - RuleUiEntries uses factory
+      - reflective constructor logic removed
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - T1-common-spi
+    conflicts_with: []
+    context_files:
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+        description: Current reflective helper and popup edit flow.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+        description: Caller and validation/save boundary for component string editing.
+    diagnosis: null
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial plan from requested objective and research findings.
+        timestamp: '2026-05-20'
+    estimated_effort: small
+    estimated_files: 1
+    estimated_lines: 40
+    focus_area: Rule UI integration
+    verification:
+      - RuleUiEntries no longer imports or uses Font solely for the removed helper.
+      - RuleUiEntries no longer calls MultiLineEditBox constructors through reflection.
+      - Popup flow still sets character limit, initial value, validates Done, calls setAndUpdate, and pops the widget.
+    acceptance_criteria:
+      - ComponentPopupRuleEntry.openPopup obtains its edit box through MultiLineEditBoxFactory.
+      - The private multiLineEditBox reflective helper is removed.
+      - Validation and onChange behavior are unchanged.
+    success_criteria:
+      - not grep('constructors.firstOrNull', 'src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt')
+      - grep('MultiLineEditBoxFactory', 'src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt')
+    failure_modes:
+      - scenario: Removing the helper accidentally changes popup validation or save flow.
+        likelihood: low
+        impact: medium
+        mitigation: Limit edit to construction call and imports; leave all post-construction statements unchanged.
+    tech_stack:
+      - Kotlin
+      - Fzzy Config UI
+      - Minecraft client GUI API
+    test_coverage: Build compilation coverage through final Gradle build.
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Current reflective helper is the only MultiLineEditBox construction site found in RuleUiEntries.
+      required_test_first: No separate unit test required; compile integration is the requested gate.
+      target_files:
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+      minimal_change: Replace only the construction helper call and remove now-unused imports/helper.
+      acceptance_checks:
+        - .\gradlew.bat build --console=plain
+    research_sources:
+      - docs/plan/20260520-multiline-spi/research_findings_Existing_ServiceLoader_SPI_patterns_and_source_set_layout_for_Minecraft_version_compatibility_in_ModSets.yaml
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: T4-build-validation
+    title: Validate SPI conversion with full Gradle build
+    description: Run the requested build command and capture any remaining compile or packaging failures for replan if needed.
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - .\gradlew.bat build --console=plain validation
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - T2-version-providers
+      - T3-rule-ui-integration
+    conflicts_with: []
+    context_files:
+      - path: build.gradle.kts
+        description: Multi-target Cloche build configuration.
+      - path: gradle.properties
+        description: Gradle and project build properties.
+    diagnosis: null
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial plan from requested objective and research findings.
+        timestamp: '2026-05-20'
+    estimated_effort: small
+    estimated_files: 0
+    estimated_lines: 0
+    focus_area: validation
+    verification:
+      - Run .\gradlew.bat build --console=plain from the workspace root.
+      - If build fails, preserve the first actionable compiler or resource-processing error for debugger/replan.
+      - Build passed with .\gradlew.bat build --console=plain on 2026-05-20.
+    acceptance_criteria:
+      - Gradle build exits with code 0.
+      - No compile errors remain from MultiLineEditBox construction or ServiceLoader descriptors.
+    success_criteria:
+      - command('.\\gradlew.bat build --console=plain').exitCode == 0
+    failure_modes:
+      - scenario: Build fails for an unrelated pre-existing issue after SPI changes compile.
+        likelihood: medium
+        impact: medium
+        mitigation: Record the first failure and classify whether it is related to the changed files before replanning.
+    tech_stack:
+      - Gradle
+      - Kotlin
+      - Cloche
+    test_coverage: Full requested Gradle build.
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - User explicitly requested .\gradlew.bat build --console=plain as validation.
+      required_test_first: Not applicable.
+      target_files: []
+      minimal_change: Run validation only; do not modify files in this task unless a replan is requested.
+      acceptance_checks:
+        - .\gradlew.bat build --console=plain
+    research_sources:
+      - docs/plan/20260520-multiline-spi/research_findings_Existing_ServiceLoader_SPI_patterns_and_source_set_layout_for_Minecraft_version_compatibility_in_ModSets.yaml
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: development
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  patterns_found:
+    - name: ServiceLoader SPI adapter
+      description: Common minecraft util interfaces load version-specific providers with ServiceLoaderUtil; providers and descriptors live in versioned source sets.
+      confidence: 0.95
+    - name: Version provider package/resource symmetry
+      description: Version packages use v20_1/v21_1/v26_1 and resource descriptors use the common interface FQCN.
+      confidence: 0.95
+    - name: Reflective constructor seam isolation
+      description: Existing RuleUiEntries private helper already isolates MultiLineEditBox construction and can be replaced without altering popup flow.
+      confidence: 0.9

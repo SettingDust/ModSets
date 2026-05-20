@@ -45,11 +45,11 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     fun editText(scope: RuleUiScope, text: Component, description: Component) {
         if (!isEditMode()) return
         val entryPath = scope.path ?: return unsupportedEditText(scope, text, description)
-        editString(scope.child("text"), "Text", encodeComponent(text), Component.literal("Edit as Component JSON, or enter plain text for a literal component.")) { value ->
-            parseComponent(value)?.let { component -> saveEdit(editSession?.updateEntryText(entryPath, component)) }
+        editComponentString(scope.child("text"), "Text", encodeComponent(text), Component.literal("Edit as Component JSON, or enter plain text for a literal component.")) { component ->
+            saveEdit(editSession?.updateEntryText(entryPath, component))
         }
-        editString(scope.child("description"), "Description", encodeComponent(description), Component.literal("Edit as Component JSON, or enter plain text for a literal component.")) { value ->
-            parseComponent(value)?.let { component -> saveEdit(editSession?.updateEntryDescription(entryPath, component)) }
+        editComponentString(scope.child("description"), "Description", encodeComponent(description), Component.literal("Edit as Component JSON, or enter plain text for a literal component.")) { component ->
+            saveEdit(editSession?.updateEntryDescription(entryPath, component))
         }
     }
 
@@ -64,7 +64,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     fun editTarget(scope: RuleUiScope, target: String, description: Component?) {
         if (!isEditMode()) return
         val entryPath = scope.path ?: return editString(scope.child("target"), "Target", target, description)
-        editString(scope.child("target"), "Target", target, description) { value ->
+        editTargetString(scope.child("target"), "Target", target, description) { value ->
             saveEdit(editSession?.updateEntryTarget(entryPath, value))
         }
     }
@@ -80,7 +80,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
                 if (entryPath == null) {
                     editString(childScope, name, value, description)
                 } else {
-                    editString(childScope, name, value, description) { input ->
+                    editTargetString(childScope, name, value, description) { input ->
                         currentTargets[index] = input
                         saveEdit(editSession?.updateEntryTargets(entryPath, currentTargets.toList()))
                     }
@@ -116,6 +116,24 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
 
     private fun editString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (String) -> Unit) {
         if (isEditMode()) entry(scope, EditableStringRuleEntry(value, Component.literal(name), description, onChange), Component.literal(name), description)
+    }
+
+    private fun editComponentString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (Component) -> Unit) {
+        if (isEditMode()) entry(
+            scope,
+            ComponentPopupRuleEntry(value, Component.literal(name), description, { input -> parseComponent(input)?.let(onChange) }, ::isValidComponentInput),
+            Component.literal(name),
+            description
+        )
+    }
+
+    private fun editTargetString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (String) -> Unit) {
+        if (isEditMode()) entry(
+            scope,
+            EditableStringRuleEntry(value, Component.literal(name), description, onChange, suggestions = { ModSetsIngameConfig.modSets().keys.toList() }),
+            Component.literal(name),
+            description
+        )
     }
 
     fun group(scope: RuleUiScope, text: Component, description: Component?, collapsed: Boolean) =
@@ -166,6 +184,12 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
             ComponentAdapter.codec.parse(JsonOps.INSTANCE, JsonParser.parseString(trimmed))
                 .getOrThrow(::IllegalArgumentException)
         }.getOrNull()
+    }
+
+    private fun isValidComponentInput(input: String): Boolean {
+        val trimmed = input.trim()
+        val first = trimmed.firstOrNull()
+        return first != '{' && first != '[' && first != '"' || parseComponent(input) != null
     }
 
     private fun withText(scope: RuleUiScope, name: Component, description: Component?) = EntryCreator.CreatorContext(

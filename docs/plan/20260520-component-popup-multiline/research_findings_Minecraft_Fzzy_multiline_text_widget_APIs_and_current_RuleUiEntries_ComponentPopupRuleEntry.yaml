@@ -1,0 +1,333 @@
+plan_id: 20260520-component-popup-multiline
+objective: Make Component popup editor textbox support newlines/multiline input.
+focus_area: Minecraft/Fzzy multiline text widget APIs and current RuleUiEntries.kt ComponentPopupRuleEntry
+created_at: "2026-05-20"
+created_by: gem-researcher
+status: completed
+tldr: |
+  - ComponentPopupRuleEntry currently opens a Fzzy PopupWidget containing ValidationBackedTextFieldWidget, a single-line Fzzy TextFieldWidget wrapper, then applies editBox.value in the Done action.
+  - Minecraft mapped sources for 1.20.1 and 1.21.1 expose net.minecraft.client.gui.components.MultiLineEditBox with constructor (Font, x, y, width, height, placeholder, message), setCharacterLimit(Int), setValueListener(Consumer<String>), setValue(String), getValue().
+  - MultiLineEditBox is usable as an AbstractWidget inside PopupWidget.Builder.add; validation/apply can be handled in the Done button before setAndUpdate, preserving current ComponentAdapter codec boundary.
+  - 1.21.10 mappings add a builder and a larger constructor, but current compiled validation targets were Fabric 1.21.1 and NeoForge 1.21.1; no 26.1 client mapping file was present in build/tmp.
+research_metadata:
+  methodology: semantic_search + grep_search across src and build mappings, direct read_file of current RuleUiEntries.kt, RuleUiBuilder.kt, Fzzy source stubs, and Minecraft mappings
+  scope: Read-only API and implementation research for Component popup multiline editing in the current Minecraft/Fzzy config UI path
+  confidence: high
+  coverage: 88
+  decision_blockers: 0
+  research_blockers: 1
+files_analyzed:
+  - file: RuleUiEntries.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+    purpose: Current ComponentPopupRuleEntry implementation and widget integration point
+    key_elements:
+      - element: ComponentPopupRuleEntry
+        type: class
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:65
+        description: ValidatedString subclass rendering a clickable inline text widget and opening the component edit popup.
+        language: Kotlin
+      - element: widgetEntry
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:78
+        description: Uses OnClickTextFieldWidget with storedValue display and width 110; click opens popup.
+        language: Kotlin
+      - element: openPopup
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:89
+        description: Creates ValidationBackedTextFieldWidget(220, 180, ...), sets max length 4096, adds it to PopupWidget, and Done applies editBox.value.
+        language: Kotlin
+    lines: 136
+  - file: RuleUiBuilder.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+    purpose: Source of ComponentPopupRuleEntry values, validation, parsing, and edit-session save boundary
+    key_elements:
+      - element: editComponentString
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:119
+        description: Creates ComponentPopupRuleEntry for text/description edits; onChange parses input with parseComponent(input)?.let(onChange).
+        language: Kotlin
+      - element: parseComponent
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:181
+        description: Plain non-JSON-like text becomes Component.literal(input); JSON-like input parses through ComponentAdapter.codec.
+        language: Kotlin
+      - element: isValidComponentInput
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:191
+        description: Allows plain text and rejects malformed JSON-like component input.
+        language: Kotlin
+    lines: 225
+  - file: minecraft-client-mappings-1.21.1.txt
+    path: build/tmp/resolveVersionFabric211ClientMappings/minecraft-client-mappings-1.21.1.txt
+    purpose: Mojang-named API availability for 1.21.1 Fabric target
+    key_elements:
+      - element: MultiLineEditBox
+        type: class
+        location: build/tmp/resolveVersionFabric211ClientMappings/minecraft-client-mappings-1.21.1.txt:12481
+        description: net.minecraft.client.gui.components.MultiLineEditBox mapped class.
+        language: mappings
+      - element: MultiLineEditBox constructor
+        type: function
+        location: build/tmp/resolveVersionFabric211ClientMappings/minecraft-client-mappings-1.21.1.txt:12493
+        description: Constructor signature (Font, int, int, int, int, Component placeholder, Component message).
+        language: mappings
+      - element: setCharacterLimit / setValueListener / setValue / getValue
+        type: function
+        location: build/tmp/resolveVersionFabric211ClientMappings/minecraft-client-mappings-1.21.1.txt:12494-12497
+        description: Usable value and limit APIs for multiline widget.
+        language: mappings
+    lines: 127905
+  - file: minecraft-client-mappings-1.20.1.txt
+    path: build/tmp/resolveVersionFabric201ClientMappings/minecraft-client-mappings-1.20.1.txt
+    purpose: Mojang-named API availability for 1.20.1 Fabric/Forge-era target
+    key_elements:
+      - element: MultiLineEditBox
+        type: class
+        location: build/tmp/resolveVersionFabric201ClientMappings/minecraft-client-mappings-1.20.1.txt:10325
+        description: net.minecraft.client.gui.components.MultiLineEditBox mapped class also exists in 1.20.1.
+        language: mappings
+      - element: MultiLineEditBox constructor
+        type: function
+        location: build/tmp/resolveVersionFabric201ClientMappings/minecraft-client-mappings-1.20.1.txt:10335
+        description: Same constructor shape (Font, int, int, int, int, Component, Component).
+        language: mappings
+      - element: setCharacterLimit / setValueListener / setValue / getValue
+        type: function
+        location: build/tmp/resolveVersionFabric201ClientMappings/minecraft-client-mappings-1.20.1.txt:10336-10339
+        description: Same value and character limit APIs present for 1.20.1.
+        language: mappings
+    lines: 104080
+  - file: minecraft-client-mappings-1.21.10.txt
+    path: build/tmp/resolveVersionNeoforge12110ClientMappings/minecraft-client-mappings-1.21.10.txt
+    purpose: Newer mapped API comparison for 26.1-style Minecraft version
+    key_elements:
+      - element: MultiLineEditBox
+        type: class
+        location: build/tmp/resolveVersionNeoforge12110ClientMappings/minecraft-client-mappings-1.21.10.txt:15079
+        description: Class still present but constructor and key input event signatures differ from 1.21.1.
+        language: mappings
+      - element: builder
+        type: function
+        location: build/tmp/resolveVersionNeoforge12110ClientMappings/minecraft-client-mappings-1.21.10.txt:15113
+        description: Static builder() returns MultiLineEditBox.Builder.
+        language: mappings
+      - element: Builder.build
+        type: function
+        location: build/tmp/resolveVersionNeoforge12110ClientMappings/minecraft-client-mappings-1.21.10.txt:15133
+        description: Builder build(Font, int width, int height, Component message) returns MultiLineEditBox.
+        language: mappings
+    lines: 160059
+  - file: ValidationBackedTextFieldWidget.kt
+    path: build/tmp/fzzy-src-121/me/fzzyhmstrs/fzzy_config/screen/widget/ValidationBackedTextFieldWidget.kt
+    purpose: Fzzy single-line validation widget behavior currently used by popup
+    key_elements:
+      - element: ValidationBackedTextFieldWidget
+        type: class
+        location: build/tmp/fzzy-src-121/me/fzzyhmstrs/fzzy_config/screen/widget/ValidationBackedTextFieldWidget.kt:41
+        description: Extends TextFieldWidget, validates on change/render, stores accepted value, and exposes getValue().
+        language: Kotlin
+      - element: renderWidget
+        type: function
+        location: build/tmp/fzzy-src-121/me/fzzyhmstrs/fzzy_config/screen/widget/ValidationBackedTextFieldWidget.kt:61
+        description: Syncs wrapped value and delayed-applies valid ongoing changes while rendering validation status.
+        language: Kotlin
+    lines: 120
+  - file: PopupWidget.kt
+    path: build/tmp/fzzy-src-121/me/fzzyhmstrs/fzzy_config/screen/widget/PopupWidget.kt
+    purpose: Fzzy popup builder APIs used around the textbox
+    key_elements:
+      - element: Builder.addDoneWidget
+        type: function
+        location: build/tmp/fzzy-src-121/me/fzzyhmstrs/fzzy_config/screen/widget/PopupWidget.kt:701
+        description: Adds a Done button below a parent element and accepts Consumer<CustomButtonWidget> press action.
+        language: Kotlin
+      - element: Builder.contentWidth
+        type: function
+        location: build/tmp/fzzy-src-121/me/fzzyhmstrs/fzzy_config/screen/widget/PopupWidget.kt:729
+        description: Can force popup content width when a wider multiline editor is used.
+        language: Kotlin
+    lines: 735
+patterns_found:
+  - category: architecture
+    pattern: Popup-backed component edit
+    description: Component text/description editing is intentionally routed through ComponentPopupRuleEntry rather than inline string entry, with RuleUiBuilder preserving parse/save boundaries.
+    examples:
+      - file: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:119
+        snippet: ComponentPopupRuleEntry(value, Component.literal(name), description, { input -> parseComponent(input)?.let(onChange) }, ::isValidComponentInput)
+    prevalence: common
+  - category: validation
+    pattern: Validate before setAndUpdate/onChange
+    description: ComponentPopupRuleEntry.setAndUpdate guards validator(input) before ValidatedString state update and onChange callback.
+    examples:
+      - file: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:84
+        snippet: if (!validator(input)) return
+    prevalence: common
+  - category: structure
+    pattern: Fzzy PopupWidget layout by keyed elements
+    description: Popup content is added with stable string keys and positioned relative to prior elements; Done is parented to input.
+    examples:
+      - file: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:102
+        snippet: .add("input", editBox, LayoutWidget.Position.BELOW, LayoutWidget.Position.ALIGN_LEFT)
+    prevalence: common
+  - category: testing
+    pattern: Source-level GameTest validation for Rule UI behavior
+    description: RuleCodecGameTests already inspects rendered EntryCreator creators and ComponentPopupRuleEntry types without requiring UI automation.
+    examples:
+      - file: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt
+        location: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt:557
+        snippet: private fun List<EntryCreator.Creator>.firstComponentPopup(scope: String): ComponentPopupRuleEntry
+    prevalence: occasional
+related_architecture:
+  components_relevant_to_domain:
+    - component: ComponentPopupRuleEntry
+      responsibility: Popup editor widget for Component JSON/plain literal strings.
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:65
+      relationship_to_domain: Direct implementation target for replacing single-line textbox with multiline editor.
+    - component: RuleUiBuilder
+      responsibility: Builds Fzzy EntryCreator rows and owns component parse/validation/save callbacks.
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:17
+      relationship_to_domain: Supplies validator and onChange callback used by popup Done action.
+    - component: PopupWidget.Builder
+      responsibility: Hosts popup content and Done action.
+      location: build/tmp/fzzy-src-121/me/fzzyhmstrs/fzzy_config/screen/widget/PopupWidget.kt:701
+      relationship_to_domain: Existing popup container accepts AbstractWidget/ClickableWidget children such as MultiLineEditBox.
+  interfaces_used_by_domain:
+    - interface: EntryCreator
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:151
+      usage_pattern: Rule UI entries create Fzzy Creator rows from custom ValidatedField subclasses.
+    - interface: ChoiceValidator<String>
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:78
+      usage_pattern: Passed to existing ValidationBackedTextFieldWidget but not materially needed for ComponentPopupRuleEntry because constructor uses EntryChecker.any() and component validator handles input.
+  data_flow_involving_domain: RuleUiBuilder.encodeComponent -> ComponentPopupRuleEntry(value) -> openPopup textbox -> Done reads widget value -> setAndUpdate validates -> parseComponent(input)?.let(onChange) -> RuleEditSession save through RuleUiBuilder.saveEdit.
+  key_relationships_to_domain:
+    - from: RuleUiBuilder.editComponentString
+      to: ComponentPopupRuleEntry
+      relationship: composes
+    - from: ComponentPopupRuleEntry.openPopup
+      to: PopupWidget.Builder
+      relationship: calls
+    - from: ComponentPopupRuleEntry.openPopup
+      to: ValidationBackedTextFieldWidget
+      relationship: composes
+    - from: Proposed ComponentPopupRuleEntry.openPopup
+      to: MultiLineEditBox
+      relationship: composes
+related_technology_stack:
+  languages_used_in_domain:
+    - Kotlin
+    - Minecraft mappings text
+  frameworks_used_in_domain:
+    - name: Fzzy Config 0.7.6
+      usage_in_domain: Provides ValidatedField, EntryCreator, PopupWidget, LayoutWidget, OnClickTextFieldWidget, and current ValidationBackedTextFieldWidget.
+    - name: Minecraft client GUI
+      usage_in_domain: Provides net.minecraft.client.gui.components.AbstractWidget, MultiLineEditBox, and Font/Minecraft singleton access.
+  libraries_used_in_domain:
+    - name: Gson / Mojang Serialization
+      purpose_in_domain: Parse/encode Component JSON in RuleUiBuilder.
+  external_apis_used_in_domain:
+    - name: net.minecraft.client.gui.components.MultiLineEditBox
+      integration_point: Replace ValidationBackedTextFieldWidget in ComponentPopupRuleEntry.openPopup.
+related_conventions:
+  naming_patterns_in_domain: Internal Kotlin entry classes use *RuleEntry suffix; popup internals use local editBox variable and Fzzy widget naming.
+  structure_of_domain: Shared UI entries live under src/minecraft/main/kotlin/settingdust/mod_sets/minecraft and target multiple loaders/MC versions through mapped names.
+  error_handling_in_domain: Component parse failures return null; validation blocks setAndUpdate rather than throwing.
+  testing_in_domain: Existing RuleCodecGameTests are under src/minecraft/21.1/main/kotlin and use GameTestAssertException plus helper.succeed().
+  documentation_in_domain: Current behavior is documented mostly through code and repo memory; no AGENTS.md or docs/PRD.yaml found in workspace root.
+related_dependencies:
+  internal:
+    - component: RuleEditSession
+      relationship_to_domain: Receives parsed Component updates after popup Done applies valid input.
+      direction: outbound
+    - component: ComponentAdapter.codec
+      relationship_to_domain: Validates JSON-like Component input and encodes current values for display.
+      direction: outbound
+    - component: RuleCodecGameTests
+      relationship_to_domain: Can validate construction/type behavior after implementation.
+      direction: inbound
+  external:
+    - name: me.fzzyhmstrs:fzzy_config:0.7.6
+      purpose_for_domain: Popup container and Fzzy config entry system.
+    - name: Minecraft client GUI API
+      purpose_for_domain: MultiLineEditBox multiline text editing widget.
+domain_security_considerations:
+  sensitive_areas:
+    - area: Rule component JSON parsing
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:181
+      concern: Input is local config UI data; malformed JSON-like text must not be saved as parsed Component.
+  authentication_patterns_in_domain: Not applicable; local client config UI.
+  authorization_patterns_in_domain: Not applicable; local client config UI.
+  data_validation_in_domain: Keep validator(input) gate before setAndUpdate/onChange; MultiLineEditBox has no built-in Fzzy validation wrapper.
+testing_patterns:
+  framework: Minecraft GameTest plus Gradle Kotlin compile tasks
+  coverage_areas:
+    - Rule UI entry creation
+    - Component popup entry type discovery
+    - Component JSON/plain literal validation and save callbacks
+  test_organization: Tests reside in version-specific minecraft/21.1 source set; generic UI classes are in shared minecraft main source set.
+  mock_patterns:
+    - creatorContext() manually constructs EntryCreator.CreatorContext
+    - reflection finds private entry fields inside EntryCreator.Creator
+usable_classes_imports_constructors_methods:
+  current_imports_to_add:
+    - net.minecraft.client.Minecraft
+    - net.minecraft.client.gui.components.MultiLineEditBox
+  current_imports_to_remove_if_unused:
+    - me.fzzyhmstrs.fzzy_config.screen.widget.ValidationBackedTextFieldWidget
+    - me.fzzyhmstrs.fzzy_config.util.ValidationResult
+  stable_1_20_1_and_1_21_1_api:
+    class: net.minecraft.client.gui.components.MultiLineEditBox
+    constructor: MultiLineEditBox(Minecraft.getInstance().font, 0, 0, width, height, Component.empty(), translation())
+    methods:
+      - setCharacterLimit(4096)
+      - setValue(get())
+      - getValue()
+      - setValueListener { value: String -> ... }
+    notes:
+      - x/y can be 0 because PopupWidget/LayoutWidget positions child widgets after add.
+      - height should be larger than 20; current 180 height can be retained or adjusted with popup contentWidth/width.
+  newer_1_21_10_api_observed:
+    class: net.minecraft.client.gui.components.MultiLineEditBox
+    constructor: Constructor differs and builder exists.
+    builder_methods:
+      - MultiLineEditBox.builder()
+      - setX(int)
+      - setY(int)
+      - setPlaceholder(Component)
+      - build(Font, int, int, Component)
+    notes:
+      - 1.21.10 mappings show setValue(String), setValue(String, boolean), getValue(), setCharacterLimit(Int), setLineLimit(Int), setValueListener(Consumer<String>).
+minimal_implementation_strategy:
+  - In ComponentPopupRuleEntry.openPopup, instantiate MultiLineEditBox instead of ValidationBackedTextFieldWidget using Minecraft.getInstance().font, x=0, y=0, width around 300, height around 140-180, placeholder Component.empty(), message translation().
+  - Call setCharacterLimit(4096), setValue(get()), and optionally setValueListener only for lightweight local validity tracking if visual feedback is added; otherwise validate in Done action.
+  - In addDoneWidget action, read val input = editBox.value/getValue depending Kotlin property resolution; if validator(input) then setAndUpdate(input) and PopupWidget.pop(); if invalid, do not pop.
+  - Keep ComponentPopupRuleEntry.setAndUpdate unchanged so validation remains the final boundary and RuleUiBuilder.parseComponent remains the codec/apply boundary.
+  - Consider PopupWidget.Builder.contentWidth(width) or width(width + padding) if multiline editor needs stable popup width.
+affected_files:
+  - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+tests_validation_commands:
+  - .\gradlew.bat compileFabric211Kotlin --console=plain
+  - .\gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain
+  - .\gradlew.bat compileFabric201Kotlin --console=plain
+  - .\gradlew.bat build --console=plain
+open_questions:
+  - question: Does the 26.1 target compile against Minecraft 1.21.10-style MultiLineEditBox builder-only constructor or retain a compatibility shim for the 1.21.1 constructor?
+    context: build/tmp contained 1.21.10 mappings showing changed constructor plus builder, but no resolveVersionFabric261ClientMappings or equivalent 26.1 mapping file was present.
+    type: research
+    affects:
+      - Cross-version implementation choice
+      - Whether direct constructor is sufficient for all targets
+gaps:
+  - area: 26.1 mapped source verification
+    description: No build/tmp 26.1 client mapping file was found; only 1.21.10 NeoForge mapping and 1.20.1/1.21.1 target mappings were available.
+    impact: research_blocker
+    affects:
+      - compileFabric261Kotlin
+      - compileNeoforgeMinecraft261Kotlin
+  - area: Runtime visual validation feedback
+    description: MultiLineEditBox has no Fzzy ValidationBackedTextFieldWidget equivalent in observed sources; invalid input can be blocked on Done, but existing red validation affordance would require custom wrapper or extra UI.
+    impact: nice_to_know
+    affects:
+      - Component popup UX

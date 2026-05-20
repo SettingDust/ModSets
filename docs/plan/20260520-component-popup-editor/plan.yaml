@@ -1,0 +1,393 @@
+plan_id: 20260520-component-popup-editor
+objective: "编辑 component 的文本框需要改成弹出的长文本编辑框"
+created_at: "2026-05-20"
+created_by: gem-planner
+status: completed
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 2
+  risk_score: medium
+tldr: |
+  Replace only Component text/description edit controls with a popup-backed long text editor. Keep target and targets editing inline with existing suggestions/freeform behavior. Preserve the current ComponentAdapter.codec parsing, validation callback no-overwrite behavior, and RuleEditSession save path, then verify source-level GameTest coverage and concrete loader compilation.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "Popup entry bypasses existing validation and saves malformed JSON-like Component text."
+      likelihood: medium
+      impact: high
+      mitigation: "Route popup confirmation through the same parseComponent/isValidComponentInput behavior before invoking the existing onChange callback."
+    - scenario: "Target or targets fields accidentally switch from inline suggestion-backed entries to popup editing."
+      likelihood: low
+      impact: medium
+      mitigation: "Limit the new entry type to RuleUiBuilder.editComponentString; keep editTargetString using EditableStringRuleEntry unchanged."
+    - scenario: "Fzzy popup widget API differs from assumptions and causes loader-specific compile failures."
+      likelihood: medium
+      impact: medium
+      mitigation: "Use available Fzzy PopupWidget/CustomButtonWidget patterns discovered in dependencies and validate both compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin."
+  assumptions:
+    - "Workspace has no AGENTS.md or docs/PRD.yaml, based on file discovery."
+    - "Existing RuleUiBuilder component parsing and RuleEditSession persistence are the authoritative behavior to preserve."
+    - "Fzzy Config popup support is available in project dependencies or can be integrated via CustomButtonWidget with the available popup API."
+implementation_specification:
+  code_structure: "Add one focused component-popup rule entry beside existing rule UI entries, then wire only Component text/description edit construction to it. Keep codec parsing and persistence in RuleUiBuilder, and extend existing source-level GameTest helpers to locate/use the component entry without changing target edit behavior."
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+    - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+  component_details:
+    - component: "Component popup rule entry"
+      responsibility: "Render a compact Fzzy entry that opens a long text editor popup for Component JSON/plain text edits and commits only valid input."
+      interfaces:
+        - "EntryCreator widgetEntry(choicePredicate)"
+        - "setAndUpdate(input: String)"
+        - "validation callback: (String) -> Boolean"
+      dependencies:
+        - component: "Fzzy Config widgets"
+          relationship: "Use PopupWidget/CustomButtonWidget where available for popup launch and commit controls."
+        - component: "RuleUiBuilder"
+          relationship: "Receives initial encoded Component string plus parse/validation callbacks."
+      integration_points:
+        - "Generated rule edit UI for text and description fields"
+        - "RuleCodecGameTests source-level UI regression coverage"
+    - component: "RuleUiBuilder component edit wiring"
+      responsibility: "Use the component-specific popup entry for text/description edits while preserving ComponentAdapter.codec parse/encode and RuleEditSession update calls."
+      interfaces:
+        - "editText(scope, text, description)"
+        - "editComponentString(scope, name, value, description, onChange)"
+      dependencies:
+        - component: "ComponentAdapter.codec"
+          relationship: "Parses JSON-like Component input and encodes current values."
+        - component: "RuleEditSession"
+          relationship: "Persists updateEntryText/updateEntryDescription results through ModSetsIngameConfig.saveRuleEdit."
+      integration_points:
+        - "Editable rule entry rendering"
+        - "Authored rule JSON save path"
+    - component: "RuleCodecGameTests component popup coverage"
+      responsibility: "Assert component edit entries are popup-specific, keep codec/no-overwrite behavior, and confirm target entries remain inline EditableStringRuleEntry."
+      interfaces:
+        - "GameTest regression cases"
+        - "reflection helpers for generated EntryCreator.Creator internals"
+      dependencies:
+        - component: "RuleUiEntries"
+          relationship: "Provides concrete entry classes inspected by source-level tests."
+      integration_points:
+        - "Minecraft 1.21.1 rule codec/edit UI test suite"
+contracts:
+  - from_task: "component-popup-entry"
+    to_task: "wire-component-popup"
+    interface: "Component-specific editable entry accepts initial string, display text/description, onChange, and validator while exposing popup-backed editing."
+    format: "Kotlin class in RuleUiEntries.kt compatible with Fzzy EntryCreator/ValidatedString usage."
+  - from_task: "wire-component-popup"
+    to_task: "component-popup-tests"
+    interface: "Generated scopes for entry.entry_N.text and entry.entry_N.description contain the component popup entry; target scopes still contain EditableStringRuleEntry."
+    format: "EntryCreator.Creator list with stable scopes and reflected entry instances."
+tasks:
+  - id: "component-popup-entry"
+    title: "Add popup-backed Component edit entry"
+    description: "Create a component-specific rule UI entry in RuleUiEntries.kt that opens a long text editing popup using Fzzy PopupWidget/CustomButtonWidget if available, validates proposed text, and invokes the supplied change callback only after accepted edits."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Component text edit popup entry"
+      - "Component description edit popup entry"
+      - "existing validation callback preservation"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Existing Fzzy entry classes and CustomButtonWidget usage."
+      - path: "/memories/repo/research_dynamic_rule_config_ui.yaml"
+        description: "Repository memory for dynamic Fzzy rule UI patterns."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for component popup editor request."
+        timestamp: "2026-05-20"
+    estimated_effort: medium
+    estimated_files: 1
+    estimated_lines: 140
+    focus_area: "component-popup-entry"
+    verification:
+      - ".\\gradlew.bat compileFabric211Kotlin --console=plain"
+      - ".\\gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain"
+    acceptance_criteria:
+      - "Component text/description edit entries render as popup-launching controls rather than inline text boxes."
+      - "Popup edits call the provided onChange only when validator accepts the input."
+      - "Malformed JSON-like Component input does not trigger persistence callback."
+    success_criteria:
+      - "component_entry.uses_popup == true"
+      - "component_entry.invalid_input_calls_onChange == false"
+      - "compileFabric211Kotlin.failed === 0"
+      - "compileNeoforgeMinecraft211Kotlin.failed === 0"
+    failure_modes:
+      - scenario: "Popup confirmation mutates the displayed value before validation succeeds."
+        likelihood: medium
+        impact: medium
+        mitigation: "Run validator before setAndUpdate/onChange and leave existing value unchanged on rejection."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config"
+      - "Minecraft client widgets"
+    test_coverage: "Covered by RuleCodecGameTests source-level UI regression and loader compile tasks."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not change target/targets edit entry behavior."
+        - "Keep RuleUiEntries.kt as the home for concrete rule UI entries."
+        - "Do not add Markdown documentation."
+      required_test_first: "Add/update a RuleCodecGameTests assertion that component text/description scopes use the popup entry and reject invalid Component input without saving."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Add a focused component popup entry; avoid broad RuleUiEntries refactors."
+      acceptance_checks:
+        - "Component entry class can be found from generated creator for text/description scopes."
+        - "Invalid Component JSON-like input is rejected before callback."
+        - ".\\gradlew.bat compileFabric211Kotlin --console=plain"
+        - ".\\gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain"
+    research_sources:
+      - "/memories/repo/research_dynamic_rule_config_ui.yaml"
+      - "/memories/repo/research_fzzy_config_edit_model.md"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "wire-component-popup"
+    title: "Wire Component text and description edits to popup entry"
+    description: "Update RuleUiBuilder.editComponentString so only Component text and description edits use the new popup entry while target and targets continue using inline EditableStringRuleEntry with suggestions."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "RuleUiBuilder.editComponentString popup wiring"
+      - "target/targets remain inline"
+      - "ComponentAdapter.codec behavior preservation"
+      - "RuleEditSession save behavior preservation"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "component-popup-entry"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Component parse/validation and editable field construction."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "New component popup entry API."
+      - path: "/memories/repo/research_dynamic_rule_config_ui.yaml"
+        description: "Notes about target/targets suggestions and component validation behavior."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for component popup editor request."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 60
+    focus_area: "component-popup-wiring"
+    verification:
+      - "Run ./gradlew.bat compileFabric211Kotlin --console=plain."
+      - "Run ./gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain."
+    acceptance_criteria:
+      - "RuleUiBuilder.editText renders text and description through the component popup entry."
+      - "RuleUiBuilder.editTarget and editTargets still render inline suggestion-backed string entries."
+      - "Valid Component JSON-like edits persist through RuleEditSession updateEntryText/updateEntryDescription."
+      - "Plain text Component edits still persist as literal Components."
+      - "Malformed JSON-like Component input still leaves previous persisted values unchanged."
+    success_criteria:
+      - "component_text.scope.entry_type == popup"
+      - "component_description.scope.entry_type == popup"
+      - "target.scope.entry_type == EditableStringRuleEntry"
+      - "component_plain_text.accepted == true"
+      - "component_json_like.malformed.overwrites_existing == false"
+    failure_modes:
+      - scenario: "The popup entry receives raw strings but skips ComponentAdapter.codec parsing, changing saved JSON semantics."
+        likelihood: medium
+        impact: high
+        mitigation: "Keep parsing/validation functions in RuleUiBuilder and pass callbacks into the entry instead of duplicating codec logic."
+    tech_stack:
+      - "Kotlin"
+      - "Mojang Codec/JsonOps"
+      - "Gson"
+      - "Fzzy Config"
+    test_coverage: "Existing and updated RuleCodecGameTests for rich JSON preservation, malformed no-overwrite, plain text save, and target inline behavior."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "ComponentAdapter.codec is the parse/encode boundary."
+        - "RuleEditSession updateEntryText/updateEntryDescription are the save boundary."
+        - "Target suggestions/freeform behavior is already implemented and should remain inline."
+      required_test_first: "Extend RuleCodecGameTests to fail if component edit scopes still expose EditableStringRuleEntry or if target scopes no longer do."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Replace only the editComponentString entry construction with the component popup entry."
+      acceptance_checks:
+        - "compileFabric211Kotlin passes."
+        - "compileNeoforgeMinecraft211Kotlin passes."
+    research_sources:
+      - "/memories/repo/research_dynamic_rule_config_ui.yaml"
+      - "/memories/repo/research_fzzy_config_edit_model.md"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: "component-popup-tests"
+    title: "Cover popup Component editing and validate loaders"
+    description: "Add or update source-level GameTest coverage in RuleCodecGameTests to assert component edit fields use the popup entry, preserve validation and codec persistence, and target/targets remain inline, then validate concrete Fabric and NeoForge Kotlin compile tasks."
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "component popup entry source-level coverage"
+      - "target inline regression coverage"
+      - "compileFabric211Kotlin validation"
+      - "compileNeoforgeMinecraft211Kotlin validation"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "wire-component-popup"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Existing source-level GameTest coverage and reflection helpers for generated rule UI entries."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Concrete entry classes under test."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Generated scope wiring under test."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for component popup editor request."
+        timestamp: "2026-05-20"
+    estimated_effort: medium
+    estimated_files: 1
+    estimated_lines: 120
+    focus_area: "component-popup-tests"
+    verification:
+      - "./gradlew.bat compileFabric211Kotlin --console=plain"
+      - "./gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain"
+      - "YAML plan parses successfully."
+    acceptance_criteria:
+      - "RuleCodecGameTests can identify popup component entries for text and description scopes."
+      - "RuleCodecGameTests continue to prove valid rich Component JSON persists."
+      - "RuleCodecGameTests continue to prove malformed JSON-like input does not overwrite previous Component values."
+      - "RuleCodecGameTests assert target/targets edit entries remain inline EditableStringRuleEntry."
+      - "Both requested loader compile tasks pass."
+    success_criteria:
+      - "tests.component_popup_entry_present == true"
+      - "tests.target_inline_entry_present == true"
+      - "compileFabric211Kotlin.failed === 0"
+      - "compileNeoforgeMinecraft211Kotlin.failed === 0"
+    failure_modes:
+      - scenario: "Tests overfit private field names and fail after harmless widget composition changes."
+        likelihood: medium
+        impact: medium
+        mitigation: "Reuse existing type-based reflection helpers and assert observable entry types/scopes rather than field names."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft GameTest"
+      - "Gradle Cloche"
+    test_coverage: "Source-level GameTests plus requested concrete loader compile tasks."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Use concrete loader tasks, not compileMinecraft211Kotlin or minecraft:21.1 common target."
+        - "No Markdown docs."
+      required_test_first: "Add assertions before final wiring if following TDD, then make compile tasks pass."
+      target_files:
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Extend existing RuleCodecGameTests helpers instead of creating a new test suite."
+      acceptance_checks:
+        - "./gradlew.bat compileFabric211Kotlin --console=plain"
+        - "./gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain"
+    research_sources:
+      - "/memories/repo/research_dynamic_rule_config_ui.yaml"
+      - "/memories/repo/research_plan_conventions.md"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+  - id: "review-component-popup-editor"
+    title: "Review popup editor implementation"
+    description: "Perform a focused read-only review for validation bypass, target inline regressions, codec persistence regressions, and loader-specific compile risks."
+    wave: 4
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "security and correctness review"
+      - "regression review"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "component-popup-tests"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Popup entry implementation under review."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Component edit wiring and codec parse/validation boundary."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Regression coverage under review."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for component popup editor request."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "review"
+    verification:
+      - ".\\gradlew.bat compileFabric211Kotlin --console=plain"
+      - ".\\gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain"
+      - "Confirm source-level review checks for validation bypass, target inline regressions, and unrelated changes are completed."
+      - "Confirm no Markdown docs were created."
+    acceptance_criteria:
+      - "No path allows malformed JSON-like Component input to overwrite existing persisted Component data."
+      - "Target/targets controls remain inline."
+      - "No broad refactor or unrelated behavior change is introduced."
+    success_criteria:
+      - "review.validation_bypass_findings == 0"
+      - "review.target_inline_regressions == 0"
+      - "review.unrelated_changes == 0"
+    failure_modes:
+      - scenario: "Review misses a UI path that updates component text directly without validation."
+        likelihood: low
+        impact: high
+        mitigation: "Trace all calls to editComponentString and all callbacks exposed by the new popup entry."
+    tech_stack: []
+    test_coverage: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Review only; do not modify files."
+      required_test_first: "Not applicable for review."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Report findings only."
+      acceptance_checks:
+        - ".\\gradlew.bat compileFabric211Kotlin --console=plain passed."
+        - ".\\gradlew.bat compileNeoforgeMinecraft211Kotlin --console=plain passed."
+        - "Source-level review traces all editComponentString call paths and popup entry callbacks."
+    research_sources:
+      - "/memories/repo/research_dynamic_rule_config_ui.yaml"
+      - "/memories/repo/research_fzzy_config_edit_model.md"
+    requires_review: false
+    review_depth: full
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  validation_passed: true

@@ -1,0 +1,356 @@
+plan_id: 20260520-multiline-spi
+objective: Replace reflective MultiLineEditBox factory with SPI/version-specific implementation.
+focus_area: Existing ServiceLoader/SPI patterns and source-set layout for Minecraft version compatibility in ModSets.
+created_at: 2026-05-20
+created_by: GitHub Copilot
+status: completed
+tldr: |
+  - ModSets already uses Java ServiceLoader via ServiceLoaderUtil for version-specific Minecraft adapters.
+  - Common API interfaces live under src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util and version providers live under src/minecraft/{20.1,21.1,26.1}/main/kotlin/settingdust/mod_sets/minecraft/v{20_1,21_1,26_1}/util.
+  - Service descriptors live under src/minecraft/{20.1,21.1,26.1}/main/resources/META-INF/services/{interface-fqcn}.
+  - Current RuleUiEntries.kt contains a reflective private multiLineEditBox factory; ComponentPopupRuleEntry calls it from openPopup and reads editBox.value in Done.
+  - 20.1/21.1 MultiLineEditBox has a 7-arg constructor; 26.1 has a 12-arg constructor plus builder() APIs.
+research_metadata:
+  methodology: semantic_search + grep_search + read_file + build artifact inspection
+  scope: Read-only inspection of ModSets SPI/source-set patterns, current RuleUiEntries implementation, MultiLineEditBox API mapping artifacts, and available build failure artifacts.
+  confidence: high
+  coverage: 90
+  decision_blockers: 0
+  research_blockers: 1
+files_analyzed:
+  - file: RuleUiEntries.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+    purpose: Current ComponentPopupRuleEntry and reflective MultiLineEditBox construction seam.
+    key_elements:
+      - element: ComponentPopupRuleEntry
+        type: class
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:65
+        description: ValidatedString entry used by RuleUiBuilder for Component JSON/plain-text editing.
+        language: Kotlin
+      - element: openPopup
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:89
+        description: Creates MultiLineEditBox, sets 4096 character limit, initializes with get(), and applies editBox.value through validator/setAndUpdate on Done.
+        language: Kotlin
+      - element: multiLineEditBox
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:165
+        description: Private reflective factory choosing 7-arg or 12-arg MultiLineEditBox constructor by parameter count.
+        language: Kotlin
+    lines: 193
+  - file: RuleUiBuilder.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt
+    purpose: Source of ComponentPopupRuleEntry usage and edit/save boundary.
+    key_elements:
+      - element: editComponentString
+        type: function
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:120
+        description: Instantiates ComponentPopupRuleEntry with parseComponent(input)?.let(onChange) and ::isValidComponentInput.
+        language: Kotlin
+    lines: 170
+  - file: ServiceLoaderUtil.java
+    path: src/common/main/java/settingdust/mod_sets/util/ServiceLoaderUtil.java
+    purpose: Existing Java ServiceLoader helper used by common interfaces.
+    key_elements:
+      - element: findService
+        type: function
+        location: src/common/main/java/settingdust/mod_sets/util/ServiceLoaderUtil.java:11
+        description: Loads required service from ServiceLoader.load(clazz), logs providers, returns first successful instance.
+        language: Java
+    lines: 63
+  - file: MinecraftAdapter.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MinecraftAdapter.kt
+    purpose: Common SPI interface pattern in minecraft source set.
+    key_elements:
+      - element: MinecraftAdapter
+        type: class
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MinecraftAdapter.kt:6
+        description: Interface with memoized companion loading ServiceLoaderUtil.findService(MinecraftAdapter::class.java).
+        language: Kotlin
+    lines: 11
+  - file: ComponentAdapter.kt
+    path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/ComponentAdapter.kt
+    purpose: Common SPI interface pattern for version-specific codec behavior.
+    key_elements:
+      - element: ComponentAdapter
+        type: class
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/ComponentAdapter.kt:7
+        description: Interface with companion delegated to ServiceLoaderUtil.findService(ComponentAdapter::class.java).
+        language: Kotlin
+    lines: 10
+  - file: ComponentAdapter.kt
+    path: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/ComponentAdapter.kt
+    purpose: 20.1 version-specific SPI implementation example.
+    key_elements:
+      - element: ComponentAdapter
+        type: class
+        location: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/ComponentAdapter.kt:10
+        description: Implements common ComponentAdapter and guards runtime version with MinecraftVersion.V1201.requireCurrent().
+        language: Kotlin
+    lines: 23
+  - file: ComponentAdapter.kt
+    path: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/ComponentAdapter.kt
+    purpose: 26.1 version-specific SPI implementation example.
+    key_elements:
+      - element: ComponentAdapter
+        type: class
+        location: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/ComponentAdapter.kt:9
+        description: Implements common ComponentAdapter and guards runtime version with MinecraftVersion.V261.requireCurrent().
+        language: Kotlin
+    lines: 13
+  - file: settingdust.mod_sets.minecraft.util.ComponentAdapter
+    path: src/minecraft/20.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.ComponentAdapter
+    purpose: Service descriptor naming/content example.
+    key_elements:
+      - element: service provider entry
+        type: pattern
+        location: src/minecraft/20.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.ComponentAdapter:1
+        description: Contains provider FQCN settingdust.mod_sets.minecraft.v20_1.util.ComponentAdapter.
+        language: text
+    lines: 1
+  - file: build.gradle.kts
+    path: build.gradle.kts
+    purpose: Cloche source-set/target layout and dependency graph.
+    key_elements:
+      - element: minecraft
+        type: variable
+        location: build.gradle.kts:120
+        description: Common minecraft target; depends on commonMain.
+        language: Kotlin DSL
+      - element: minecraft201/minecraft211/minecraft261
+        type: variable
+        location: build.gradle.kts:130
+        description: Versioned minecraft common targets depend on minecraft.
+        language: Kotlin DSL
+      - element: fabric201/fabric211/fabric261
+        type: variable
+        location: build.gradle.kts:143
+        description: Loader targets depend on matching common and minecraft version targets.
+        language: Kotlin DSL
+    lines: 230
+  - file: minecraft-client-mappings-1.20.1.txt
+    path: build/tmp/resolveFabric201ClientMappings/minecraft-client-mappings-1.20.1.txt
+    purpose: Current 20.1 MultiLineEditBox mapped API.
+    key_elements:
+      - element: MultiLineEditBox constructor
+        type: function
+        location: build/tmp/resolveFabric201ClientMappings/minecraft-client-mappings-1.20.1.txt:10334
+        description: Constructor shape is (Font, int, int, int, int, Component, Component); getValue/setValue/setCharacterLimit exist.
+        language: mapping
+    lines: 36
+  - file: minecraft-client-mappings-1.21.1.txt
+    path: build/tmp/resolveFabric211ClientMappings/minecraft-client-mappings-1.21.1.txt
+    purpose: Current 21.1 MultiLineEditBox mapped API.
+    key_elements:
+      - element: MultiLineEditBox constructor
+        type: function
+        location: build/tmp/resolveFabric211ClientMappings/minecraft-client-mappings-1.21.1.txt:12492
+        description: Constructor shape is (Font, int, int, int, int, Component, Component); getValue/setValue/setCharacterLimit exist.
+        language: mapping
+    lines: 40
+  - file: minecraft-client-mappings-1.21.10.txt
+    path: build/tmp/resolveVersionNeoforge12110ClientMappings/minecraft-client-mappings-1.21.10.txt
+    purpose: Current 26.1/1.21.10 MultiLineEditBox mapped API.
+    key_elements:
+      - element: MultiLineEditBox constructor
+        type: function
+        location: build/tmp/resolveVersionNeoforge12110ClientMappings/minecraft-client-mappings-1.21.10.txt:15092
+        description: Constructor shape is (Font, int, int, int, int, Component, Component, int, boolean, int, boolean, boolean); getValue/setValue/setCharacterLimit exist.
+        language: mapping
+      - element: MultiLineEditBox.Builder
+        type: class
+        location: build/tmp/resolveVersionNeoforge12110ClientMappings/minecraft-client-mappings-1.21.10.txt:15114
+        description: Builder has setX, setY, setPlaceholder, setTextColor, setTextShadow, setCursorColor, setShowBackground, setShowDecorations, and build(Font,int,Component).
+        language: mapping
+    lines: 62
+patterns_found:
+  - category: architecture
+    pattern: Common interface plus version-specific ServiceLoader provider
+    description: Interfaces live in shared source set and load a version-specific implementation with ServiceLoaderUtil; providers live under versioned source-set package names and are registered through META-INF/services files.
+    examples:
+      - file: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MinecraftAdapter.kt
+        location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MinecraftAdapter.kt:10
+        snippet: private val instance = Suppliers.memoize { ServiceLoaderUtil.findService(MinecraftAdapter::class.java) }
+      - file: src/minecraft/26.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.MinecraftAdapter
+        location: src/minecraft/26.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.MinecraftAdapter:1
+        snippet: settingdust.mod_sets.minecraft.v26_1.util.MinecraftAdapter
+    prevalence: common
+  - category: structure
+    pattern: Version source-set package suffix mirrors Minecraft target
+    description: 20.1, 21.1, and 26.1 implementations use v20_1, v21_1, and v26_1 packages respectively under src/minecraft/{version}/main/kotlin.
+    examples:
+      - file: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/ComponentAdapter.kt
+        location: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/ComponentAdapter.kt:1
+        snippet: package settingdust.mod_sets.minecraft.v20_1.util
+      - file: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/ComponentAdapter.kt
+        location: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/ComponentAdapter.kt:1
+        snippet: package settingdust.mod_sets.minecraft.v26_1.util
+    prevalence: common
+  - category: error_handling
+    pattern: Version providers guard runtime version in init
+    description: Existing version-specific providers call MinecraftVersion.Vxxx.requireCurrent() in init.
+    examples:
+      - file: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/MinecraftAdapter.kt
+        location: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/MinecraftAdapter.kt:7
+        snippet: MinecraftVersion.V1201.requireCurrent()
+      - file: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/MinecraftAdapter.kt
+        location: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/MinecraftAdapter.kt:7
+        snippet: MinecraftVersion.V261.requireCurrent()
+    prevalence: common
+related_architecture:
+  components_relevant_to_domain:
+    - component: ComponentPopupRuleEntry
+      responsibility: Popup Component string editor and validation/apply boundary.
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt:65
+      relationship_to_domain: Caller of the MultiLineEditBox factory to be moved behind SPI.
+    - component: ServiceLoaderUtil
+      responsibility: Shared Java ServiceLoader wrapper for single/multiple providers with logging and required-service failure.
+      location: src/common/main/java/settingdust/mod_sets/util/ServiceLoaderUtil.java:11
+      relationship_to_domain: Existing SPI loading mechanism to mirror.
+    - component: Minecraft version targets
+      responsibility: Cloche target hierarchy separates shared minecraft source from 20.1/21.1/26.1 implementations.
+      location: build.gradle.kts:120
+      relationship_to_domain: Determines where version-specific MultiLineEditBox implementations compile.
+  interfaces_used_by_domain:
+    - interface: settingdust.mod_sets.minecraft.util.MinecraftAdapter
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MinecraftAdapter.kt:6
+      usage_pattern: Common interface, memoized companion, versioned implementations, META-INF/services descriptors.
+    - interface: settingdust.mod_sets.minecraft.util.ComponentAdapter
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/ComponentAdapter.kt:7
+      usage_pattern: Common interface delegated companion, provider per Minecraft version.
+  data_flow_involving_domain: RuleUiBuilder.editComponentString -> ComponentPopupRuleEntry -> openPopup -> MultiLineEditBox factory -> setCharacterLimit/setValue -> PopupWidget Done -> validator -> setAndUpdate -> parseComponent/onChange/saveEdit.
+  key_relationships_to_domain:
+    - from: RuleUiBuilder
+      to: ComponentPopupRuleEntry
+      relationship: calls
+    - from: ComponentPopupRuleEntry.openPopup
+      to: MultiLineEditBox
+      relationship: calls
+    - from: Common SPI interface companion
+      to: ServiceLoaderUtil
+      relationship: calls
+    - from: META-INF/services descriptor
+      to: versioned provider class
+      relationship: composes
+related_technology_stack:
+  languages_used_in_domain:
+    - Kotlin
+    - Java
+    - Gradle Kotlin DSL
+  frameworks_used_in_domain:
+    - name: Cloche
+      usage_in_domain: Defines common and versioned Minecraft source targets.
+    - name: Fzzy Config
+      usage_in_domain: Provides ValidatedString, EntryCreator, PopupWidget, LayoutWidget, OnClickTextFieldWidget.
+  libraries_used_in_domain:
+    - name: Java ServiceLoader
+      purpose_in_domain: Runtime selection of version-specific implementations.
+    - name: Guava Suppliers.memoize
+      purpose_in_domain: Lazy singleton loading for some adapters.
+  external_apis_used_in_domain:
+    - name: net.minecraft.client.gui.components.MultiLineEditBox
+      integration_point: Popup multiline text widget constructed from version-specific Minecraft API.
+related_conventions:
+  naming_patterns_in_domain: Common SPI interfaces in settingdust.mod_sets.minecraft.util; version implementations in settingdust.mod_sets.minecraft.v20_1.util, v21_1.util, v26_1.util.
+  structure_of_domain: Shared code in src/minecraft/main/kotlin; versioned code/resources in src/minecraft/{20.1,21.1,26.1}/main/{kotlin,resources}; services under META-INF/services using interface FQCN as file name.
+  error_handling_in_domain: ServiceLoaderUtil throws IllegalStateException when required service cannot be loaded; providers often guard with MinecraftVersion.Vxxx.requireCurrent().
+  testing_in_domain: Build validation spans multiple loader/version targets; user-specified final validation command is .\\gradlew.bat build --console=plain.
+  documentation_in_domain: Existing research/plan docs under docs/plan; this request is read-only and no implementation changes were made.
+related_dependencies:
+  internal:
+    - component: settingdust.mod_sets.util.ServiceLoaderUtil
+      relationship_to_domain: Existing loader for SPI implementations.
+      direction: outbound
+    - component: settingdust.mod_sets.util.MinecraftVersion
+      relationship_to_domain: Version-specific providers use requireCurrent guards.
+      direction: outbound
+    - component: RuleUiBuilder
+      relationship_to_domain: Supplies component strings and validators to ComponentPopupRuleEntry.
+      direction: inbound
+  external:
+    - name: net.minecraft.client.gui.components.MultiLineEditBox
+      purpose_for_domain: Multiline editor widget with different constructor shapes across versions.
+    - name: me.fzzyhmstrs.fzzy_config.screen.widget.PopupWidget
+      purpose_for_domain: Popup container accepting the MultiLineEditBox widget and Done handler.
+domain_security_considerations:
+  sensitive_areas:
+    - area: Component JSON input
+      location: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt:124
+      concern: User-entered text is parsed through ComponentAdapter codec after isValidComponentInput validation.
+  authentication_patterns_in_domain: Not applicable in inspected client config UI path.
+  authorization_patterns_in_domain: Not applicable in inspected client config UI path.
+  data_validation_in_domain: ComponentPopupRuleEntry validates input before setAndUpdate; RuleUiBuilder.parseComponent gates save through codec parse success.
+testing_patterns:
+  framework: Gradle/Cloche multi-target build
+  coverage_areas:
+    - Kotlin compilation for fabric/neoforge/forge Minecraft target combinations
+    - Resource/service descriptor packaging through source sets
+  test_organization: Versioned source sets and generated build artifacts per target.
+  mock_patterns: No mock pattern observed for this UI/SPI seam.
+affected_files:
+  - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+    role: Remove private reflective multiLineEditBox factory and call a common SPI interface instead.
+  - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MultiLineEditBoxFactory.kt
+    role: New common SPI interface in existing util package; should expose creation of MultiLineEditBox with Font, x, y, width, height, placeholder, message.
+  - path: src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/MultiLineEditBoxFactory.kt
+    role: New 20.1 provider using the 7-arg MultiLineEditBox constructor and MinecraftVersion.V1201.requireCurrent().
+  - path: src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/util/MultiLineEditBoxFactory.kt
+    role: New 21.1 provider using the 7-arg MultiLineEditBox constructor and MinecraftVersion.V1211.requireCurrent().
+  - path: src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/MultiLineEditBoxFactory.kt
+    role: New 26.1 provider using the 12-arg constructor or builder defaults with MinecraftVersion.V261.requireCurrent().
+  - path: src/minecraft/20.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
+    role: New service descriptor containing settingdust.mod_sets.minecraft.v20_1.util.MultiLineEditBoxFactory.
+  - path: src/minecraft/21.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
+    role: New service descriptor containing settingdust.mod_sets.minecraft.v21_1.util.MultiLineEditBoxFactory.
+  - path: src/minecraft/26.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
+    role: New service descriptor containing settingdust.mod_sets.minecraft.v26_1.util.MultiLineEditBoxFactory.
+existing_patterns:
+  - name: ServiceLoader SPI adapter
+    files:
+      - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/MinecraftAdapter.kt
+      - src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/MinecraftAdapter.kt
+      - src/minecraft/26.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.MinecraftAdapter
+    description: Common interface delegates/lazily loads provider via ServiceLoaderUtil; each version source set supplies implementation and service descriptor.
+  - name: Version provider package/resource symmetry
+    files:
+      - src/minecraft/20.1/main/kotlin/settingdust/mod_sets/minecraft/v20_1/util/ComponentAdapter.kt
+      - src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/util/ComponentAdapter.kt
+      - src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util/ComponentAdapter.kt
+    description: Version-specific code is isolated by source set and package suffix while sharing the same interface FQCN descriptor name.
+  - name: Current reflective seam
+    files:
+      - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+    description: Existing private multiLineEditBox function already isolates constructor compatibility but uses reflection; this is the exact seam to replace with SPI.
+minimal_strategy:
+  - Define settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory in src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util with a companion that loads ServiceLoaderUtil.findService(MultiLineEditBoxFactory::class.java), matching MinecraftAdapter/IdentifierFactory style.
+  - Move only construction logic out of RuleUiEntries.kt: ComponentPopupRuleEntry.openPopup should keep setCharacterLimit(4096), setValue(get()), Done validator, setAndUpdate(input), and PopupWidget.pop() unchanged.
+  - Add 20.1 and 21.1 providers under src/minecraft/{20.1,21.1}/main/kotlin/settingdust/mod_sets/minecraft/v{20_1,21_1}/util that call MultiLineEditBox(font, x, y, width, height, placeholder, message).
+  - Add 26.1 provider under src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/v26_1/util that calls MultiLineEditBox(font, x, y, width, height, placeholder, message, 0xE0E0E0, true, -3092272, true, true) or equivalent builder API observed in mappings.
+  - Add one META-INF/services file per versioned minecraft resource set using the common interface FQCN as file name and the version provider FQCN as content.
+  - Do not change RuleUiBuilder parse/save boundaries or ComponentPopupRuleEntry validation semantics.
+build_failure_inspection:
+  last_command: .\\gradlew.bat build --console=plain
+  terminal_exit_code: 1
+  available_artifacts:
+    - build/tmp/resolveVersionNeoforge12110ClientMappings/minecraft-client-mappings-1.21.10.txt
+    - build/tmp/resolveFabric201ClientMappings/minecraft-client-mappings-1.20.1.txt
+    - build/tmp/resolveFabric211ClientMappings/minecraft-client-mappings-1.21.1.txt
+  findings:
+    - No VS Code Problems diagnostics were available for the workspace at inspection time.
+    - build/reports/problems did not contain readable problem files.
+    - Available mapping artifacts confirm the likely previous 26.1 constructor mismatch: 26.1 exposes a 12-arg MultiLineEditBox constructor while 20.1/21.1 expose 7-arg constructors.
+  gap: Exact terminal build error text from the last failed build was not available through workspace files; only terminal metadata reported exit code 1.
+validation_command: .\\gradlew.bat build --console=plain
+open_questions:
+  - question: Was the last build failure exclusively the 26.1 MultiLineEditBox constructor mismatch, or did another later task fail after that point?
+    context: Terminal metadata shows exit code 1, but persisted Gradle/Kotlin problem output was not found; mappings and existing docs indicate the constructor mismatch was observed previously.
+    type: research
+    affects:
+      - validation scope
+      - implementation verification
+gaps:
+  - area: Build failure log
+    description: Exact stderr/stdout for the last .\\gradlew.bat build --console=plain failure was not available in inspected build files or VS Code Problems.
+    impact: nice_to_know
+    affects:
+      - build_failure_inspection

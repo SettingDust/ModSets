@@ -1,0 +1,324 @@
+plan_id: 20260520-rule-edit-validation-completion
+objective: "Create standard plan artifact for the completed rule edit validation and autocomplete work."
+created_at: "2026-05-20"
+created_by: gem-planner
+status: completed
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 2
+  risk_score: low
+tldr: |
+  Rule edit validation and autocomplete work is complete. The completed implementation adds dynamic target/targets suggestions from ModSetsIngameConfig.modSets().keys while preserving unknown freeform target saves, rejects malformed JSON-like Component input without overwriting existing values while allowing plain text, and is verified by compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin.
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: "Autocomplete only permits known mod set names and blocks unknown custom targets."
+      likelihood: low
+      impact: medium
+      mitigation: "Completed implementation keeps target fields freeform while sourcing suggestions from ModSetsIngameConfig.modSets().keys."
+    - scenario: "Malformed JSON-like Component input overwrites a valid existing Component."
+      likelihood: low
+      impact: medium
+      mitigation: "Completed implementation rejects malformed JSON-like input as no-overwrite while continuing to accept plain text input."
+  assumptions:
+    - "Workspace has no AGENTS.md or docs/PRD.yaml, based on planning context review."
+    - "Implementation summary and validation results were provided by the user after the work was completed."
+implementation_specification:
+  code_structure: "Record the completed Kotlin UI/test changes as a standard docs/plan YAML artifact; no further code implementation is required in this planning step."
+  affected_areas:
+    - "Rule edit target and targets UI suggestions"
+    - "Rule Component edit validation"
+    - "Rule edit regression coverage"
+    - "Concrete loader Kotlin compile validation"
+  component_details:
+    - component: "RuleUiEntries"
+      responsibility: "Support editable rule entries with suggestion-capable freeform string editing behavior."
+      interfaces:
+        - "EditableStringRuleEntry"
+        - "setAndUpdate(value)"
+      dependencies:
+        - component: "RuleUiBuilder"
+          relationship: "Constructs rule edit entries and supplies suggestions/validation callbacks."
+      integration_points:
+        - "Generated rule edit UI"
+        - "RuleCodecGameTests"
+    - component: "RuleUiBuilder"
+      responsibility: "Populate target/targets suggestions from configured mod set keys and validate Component edits before saving."
+      interfaces:
+        - "editTarget"
+        - "editTargets"
+        - "editText"
+      dependencies:
+        - component: "ModSetsIngameConfig"
+          relationship: "Provides current mod set keys for target suggestions and saves rule edits."
+        - component: "ComponentAdapter.codec"
+          relationship: "Parses JSON-like Component input and preserves valid Component values."
+      integration_points:
+        - "Rule edit session persistence"
+        - "Fzzy Config generated entries"
+    - component: "RuleCodecGameTests"
+      responsibility: "Verify target suggestions/freeform persistence and Component validation no-overwrite behavior."
+      interfaces:
+        - "GameTest regression cases"
+      dependencies:
+        - component: "EditableStringRuleEntry"
+          relationship: "Invokes edit callbacks for UI-driven persistence assertions."
+      integration_points:
+        - "Minecraft 1.21.1 rule codec/edit UI test suite"
+contracts:
+  - from_task: task-01-target-autocomplete
+    to_task: task-02-component-validation
+    interface: "EditableStringRuleEntry remains freeform and can carry optional suggestions without changing persistence semantics."
+    format: "Kotlin UI entry behavior"
+  - from_task: task-02-component-validation
+    to_task: task-03-verify-rule-edit-completion
+    interface: "Completed UI validation and persistence behavior is covered by regression tests and concrete loader compile tasks."
+    format: "Source/test diff plus Gradle validation results"
+tasks:
+  - id: task-01-target-autocomplete
+    title: "Add target autocomplete while preserving freeform save"
+    description: "Use current configured mod set keys as dynamic suggestions for target and targets edit fields while continuing to allow unknown target values to be saved."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "target suggestions from ModSetsIngameConfig.modSets().keys"
+      - "targets suggestions from ModSetsIngameConfig.modSets().keys"
+      - "unknown freeform target persistence"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Editable string entry behavior and suggestion support."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Target/targets edit field construction and suggestion source integration."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Regression coverage for suggestions and unknown target persistence."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User requested standard plan artifact after completed rule edit validation/autocomplete work."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "target-autocomplete"
+    verification:
+      - "compileFabric211Kotlin passed."
+      - "compileNeoforgeMinecraft211Kotlin passed."
+      - "Final review passed."
+    acceptance_criteria:
+      - "target edit suggestions are sourced dynamically from ModSetsIngameConfig.modSets().keys."
+      - "targets edit suggestions are sourced dynamically from ModSetsIngameConfig.modSets().keys."
+      - "Unknown freeform target values remain saveable."
+    success_criteria:
+      - "target.suggestions.dynamic == true"
+      - "targets.suggestions.dynamic == true"
+      - "unknown_target.freeform_save == true"
+    failure_modes:
+      - scenario: "Suggestions become a whitelist and reject unknown target names."
+        likelihood: low
+        impact: medium
+        mitigation: "Keep entry input freeform and treat configured keys as suggestions only."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config"
+      - "Minecraft generated config UI"
+      - "Gradle Cloche"
+    test_coverage: "RuleCodecGameTests coverage plus compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Implementation is already completed."
+        - "Do not create markdown documentation."
+        - "Do not use minecraft:21.1 common target validation."
+      required_test_first: "Completed work already includes regression coverage."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Record completed suggestion behavior without further code changes."
+      acceptance_checks:
+        - "Configured mod set names appear as suggestions."
+        - "Unknown freeform target save remains accepted."
+    research_sources:
+      - "/memories/repo/research_plan_conventions.md"
+      - "user_request_completed_implementation_summary"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+  - id: task-02-component-validation
+    title: "Validate Component edits without corrupting existing values"
+    description: "Reject malformed JSON-like Component input without overwriting the existing Component while still allowing plain text Component edits."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "malformed JSON-like Component rejection"
+      - "no-overwrite behavior on invalid Component input"
+      - "plain text Component edit acceptance"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-01-target-autocomplete
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Component edit parse/validation behavior."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Editable entry callback behavior for accepted/rejected edits."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Regression coverage for malformed JSON-like no-overwrite and plain text acceptance."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User requested completed task record in normal plan format."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "component-validation"
+    verification:
+      - "compileFabric211Kotlin passed."
+      - "compileNeoforgeMinecraft211Kotlin passed."
+      - "Final review passed."
+    acceptance_criteria:
+      - "Malformed JSON-like Component input is rejected."
+      - "Rejected Component input does not overwrite the previous persisted value."
+      - "Plain text Component input remains accepted."
+    success_criteria:
+      - "component_json_like.malformed.rejected == true"
+      - "component_invalid_input.overwrites_existing == false"
+      - "component_plain_text.accepted == true"
+    failure_modes:
+      - scenario: "Plain text is incorrectly treated as invalid JSON and rejected."
+        likelihood: low
+        impact: medium
+        mitigation: "Differentiate JSON-like malformed input from plain text before applying Component parsing fallback."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft Component"
+      - "Mojang Codec/JsonOps"
+      - "Fzzy Config"
+    test_coverage: "RuleCodecGameTests coverage plus compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Implementation is already completed."
+        - "Preserve ComponentAdapter.codec as the Component parse/encode boundary."
+      required_test_first: "Completed work already includes regression coverage."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Record completed validation behavior without further code changes."
+      acceptance_checks:
+        - "Malformed JSON-like input leaves existing Component unchanged."
+        - "Plain text input saves normally."
+    research_sources:
+      - "/memories/repo/research_dynamic_rule_config_ui.yaml"
+      - "/memories/repo/research_fzzy_config_edit_model.md"
+      - "user_request_completed_implementation_summary"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+  - id: task-03-verify-rule-edit-completion
+    title: "Verify completed rule edit validation and autocomplete work"
+    description: "Confirm the completed implementation and regression tests compile on concrete loader targets and pass final review."
+    wave: 3
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "compileFabric211Kotlin validation"
+      - "compileNeoforgeMinecraft211Kotlin validation"
+      - "final review"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-02-component-validation
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Completed editable entry changes under review."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Completed autocomplete and validation changes under review."
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Completed regression tests under review."
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "User provided completed validation and final review results."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "verification"
+    verification:
+      - ".\\gradlew.bat compileFabric211Kotlin --console=plain exited 0."
+      - "compileNeoforgeMinecraft211Kotlin passed per user-provided completed summary."
+      - "Final review passed per user-provided completed summary."
+    acceptance_criteria:
+      - "Fabric 1.21.1 Kotlin compile passes."
+      - "Neoforge Minecraft 1.21.1 Kotlin compile passes."
+      - "Final review passes with no blocking findings."
+    success_criteria:
+      - "compileFabric211Kotlin.exit_code == 0"
+      - "compileNeoforgeMinecraft211Kotlin.exit_code == 0"
+      - "final_review.blocking_findings == 0"
+    failure_modes:
+      - scenario: "Validation accidentally targets the unsupported/common minecraft:21.1 target instead of concrete loaders."
+        likelihood: low
+        impact: medium
+        mitigation: "Use compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin; avoid compileMinecraft211Kotlin/common-only validation."
+    tech_stack:
+      - "Gradle"
+      - "Kotlin"
+      - "Cloche"
+    test_coverage: "Concrete loader compile validation and regression test compilation."
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Validation already passed."
+        - "Do not rerun unsupported common-only minecraft:21.1 compile task."
+      required_test_first: "Not applicable; completed verification record."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Record completed validation and review status."
+      acceptance_checks:
+        - "Fabric compile pass recorded."
+        - "Neoforge compile pass recorded."
+        - "Final review pass recorded."
+    research_sources:
+      - "/memories/repo/research_plan_conventions.md"
+      - "user_request_completed_validation_summary"
+    requires_review: true
+    review_depth: lightweight
+    review_security_sensitive: false
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  validation:
+    plan_yaml_created: true
+    compileFabric211Kotlin: passed
+    compileNeoforgeMinecraft211Kotlin: passed
+    final_review: passed
+  patterns_found:
+    - name: "Suggestion-only freeform editing"
+      description: "Editable string entries can show dynamic suggestions while preserving freeform values for compatibility with unknown rule targets."
+      confidence: 0.9
+    - name: "No-overwrite validation on malformed Component JSON"
+      description: "JSON-like Component input should be parsed before save and rejected without replacing the previous Component when malformed; plain text remains valid input."
+      confidence: 0.9

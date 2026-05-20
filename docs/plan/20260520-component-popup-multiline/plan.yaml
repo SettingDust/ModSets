@@ -1,0 +1,493 @@
+plan_id: 20260520-component-popup-multiline
+objective: "让 Component 弹窗编辑器的文本框支持换行/多行输入。"
+created_at: "2026-05-20"
+created_by: gem-planner
+status: completed
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 3
+  risk_score: medium
+tldr: |
+  Replace the single-line ValidationBackedTextFieldWidget used by ComponentPopupRuleEntry.openPopup with a multiline Minecraft text widget while preserving the existing compact inline launcher, RuleUiBuilder parse/save boundary, target/targets inline behavior, and validation-before-onChange semantics. Use full Gradle build as final validation so 20.1, 21.1, and 26.1 target API drift is covered.
+open_questions:
+  - question: "Does the 26.1 target expose the same MultiLineEditBox constructor as 1.20.1/1.21.1, or must implementation use a version-compatible factory/builder path?"
+    context: "Research found stable constructor and value APIs for 1.20.1/1.21.1, while 1.21.10 mappings show a changed constructor plus builder APIs."
+    type: research
+    affects:
+      - "compileFabric261Kotlin"
+      - "compileNeoforgeMinecraft261Kotlin"
+gaps:
+  - description: "No direct 26.1 target mapping file was available in the research snapshot; only 1.21.10 NeoForge-style mappings indicated constructor drift."
+    refinement_requests:
+      - query: "Verify MultiLineEditBox construction API for Fabric/NeoForge 26.1 target before finalizing cross-version compile support."
+        source_hint: "build/tmp resolved client mappings or concrete 26.1 compile diagnostics"
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: "Multiline popup reads or writes the wrong widget value API, so edits are lost or always empty."
+      likelihood: medium
+      impact: high
+      mitigation: "Use researched MultiLineEditBox setValue/getValue APIs and validate with compile plus a source-level callback test."
+    - scenario: "Done action bypasses Component validation and saves malformed JSON-like component text."
+      likelihood: medium
+      impact: high
+      mitigation: "Keep ComponentPopupRuleEntry.setAndUpdate as the final gate and call validator before popup close or onChange."
+    - scenario: "26.1 mappings differ from 1.20.1/1.21.1 and break shared minecraft source compilation."
+      likelihood: medium
+      impact: medium
+      mitigation: "If compile261 fails on constructor shape, add the smallest version-source or compatibility factory path rather than changing RuleUiBuilder behavior."
+    - scenario: "Target or targets fields accidentally switch to popup editing and lose suggestion-backed inline behavior."
+      likelihood: low
+      impact: medium
+      mitigation: "Limit changes to ComponentPopupRuleEntry.openPopup; do not change RuleUiBuilder target/targets entry creation."
+  assumptions:
+    - "Workspace has no AGENTS.md or docs/PRD.yaml based on file discovery."
+    - "RuleUiBuilder.parseComponent and isValidComponentInput remain the authoritative parse/validation boundary."
+    - "ComponentPopupRuleEntry already handles Component text/description popup launch; this plan only changes its textbox to multiline."
+    - "No Markdown documentation files should be created for this change."
+implementation_specification:
+  code_structure: "Make a focused replacement inside ComponentPopupRuleEntry.openPopup. Use Minecraft MultiLineEditBox as the popup content, keep OnClickTextFieldWidget as the compact launcher, and keep RuleUiBuilder callbacks unchanged. If 26.1 compile proves API drift, isolate only construction behind a minimal compatibility seam or version-specific source without broad refactors."
+  affected_areas:
+    - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+    - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+    - "26.1 minecraft source set only if required by compile diagnostics"
+  component_details:
+    - component: "ComponentPopupRuleEntry multiline popup"
+      responsibility: "Open a popup with a multiline text editor initialized from storedValue/get(), accept newline input, and commit only valid text."
+      interfaces:
+        - "widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget"
+        - "setAndUpdate(input: String)"
+        - "openPopup(choicePredicate: ChoiceValidator<String>)"
+      dependencies:
+        - component: "Minecraft MultiLineEditBox"
+          relationship: "Provides multiline input, character limit, setValue/getValue, and optional value listener."
+        - component: "Fzzy PopupWidget"
+          relationship: "Hosts the multiline widget and Done action."
+        - component: "RuleUiBuilder"
+          relationship: "Supplies parser-backed onChange and validator callbacks; remains unchanged unless tests require no-op wiring assertions."
+      integration_points:
+        - "Generated rule edit UI Component text field"
+        - "Generated rule edit UI Component description field"
+    - component: "RuleUiBuilder Component parse/save boundary"
+      responsibility: "Continue converting plain text to Component.literal, parsing JSON-like values through ComponentAdapter.codec, and persisting accepted edits through the existing edit session."
+      interfaces:
+        - "editComponentString(...)"
+        - "parseComponent(input: String)"
+        - "isValidComponentInput(input: String)"
+      dependencies:
+        - component: "ComponentAdapter.codec"
+          relationship: "Authoritative JSON-like Component parser/encoder."
+        - component: "RuleEditSession"
+          relationship: "Receives parsed Component changes after validation."
+      integration_points:
+        - "Rule text update"
+        - "Rule description update"
+    - component: "Regression validation"
+      responsibility: "Prove multiline input commits through existing callbacks and malformed JSON-like input remains rejected."
+      interfaces:
+        - "GameTest/source-level rule UI tests"
+        - "Gradle concrete loader compile tasks"
+      dependencies:
+        - component: "RuleUiEntries.kt"
+          relationship: "Provides the popup entry behavior under test."
+      integration_points:
+        - "compileFabric211Kotlin"
+        - "compileNeoforgeMinecraft211Kotlin"
+        - "compileFabric201Kotlin"
+        - "compileFabric261Kotlin or compileNeoforgeMinecraft261Kotlin"
+contracts:
+  - from_task: "multiline-popup-widget"
+    to_task: "component-popup-regression-tests"
+    interface: "Popup editor accepts a String containing newline characters and exposes the complete accepted value to setAndUpdate."
+    format: "Kotlin ComponentPopupRuleEntry behavior with MultiLineEditBox getValue/setValue semantics."
+  - from_task: "multiline-popup-widget"
+    to_task: "cross-version-compile-validation"
+    interface: "Shared or compatibility construction compiles for 1.20.1, 1.21.1, and 26.1 target APIs."
+    format: "Gradle Kotlin compile tasks for concrete loader/version targets."
+  - from_task: "component-popup-regression-tests"
+    to_task: "cross-version-compile-validation"
+    interface: "Tests confirm behavior; compile tasks confirm mapping/API compatibility."
+    format: "GameTest/source-level assertions plus Gradle task results."
+tasks:
+  - id: "multiline-popup-widget"
+    title: "Replace Component popup textbox with multiline editor"
+    description: "Update ComponentPopupRuleEntry.openPopup to use Minecraft MultiLineEditBox instead of ValidationBackedTextFieldWidget, initialize it from the existing Component string, allow newline input, preserve the 4096 character limit, and call setAndUpdate only after validator accepts the full widget value."
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "Component popup multiline input"
+      - "existing compact inline launcher"
+      - "validation before setAndUpdate/onChange"
+      - "no RuleUiBuilder parse/save refactor"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Current ComponentPopupRuleEntry.openPopup uses single-line ValidationBackedTextFieldWidget."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Owns component parsing, validation callbacks, and edit-session persistence boundary to preserve."
+      - path: "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+        description: "Research source for MultiLineEditBox APIs and current popup behavior."
+      - path: "/memories/repo/research_component_popup_multiline.yaml"
+        description: "Repository memory summary of researched multiline widget API."
+    diagnosis:
+      root_cause: "Component popup currently embeds a single-line Fzzy text field, so newline input is not supported."
+      fix_recommendations: "Use MultiLineEditBox for popup content while retaining ComponentPopupRuleEntry.setAndUpdate validation and RuleUiBuilder callbacks."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for multiline Component popup request."
+        timestamp: "2026-05-20"
+    estimated_effort: medium
+    estimated_files: 1
+    estimated_lines: 90
+    focus_area: "component-popup-multiline-widget"
+    verification:
+      - ".\\gradlew.bat build --console=plain"
+    acceptance_criteria:
+      - "Component popup editor accepts newline characters in text and description values."
+      - "Existing compact inline Component entry remains a launcher rather than becoming a large inline control."
+      - "Done reads the complete multiline widget value."
+      - "Invalid JSON-like Component input does not call onChange and does not close over a saved invalid value."
+      - "RuleUiBuilder parse/save behavior is unchanged."
+      - "Target and targets fields remain inline suggestion-backed entries."
+    success_criteria:
+      - "component_popup.input.contains_newline === true"
+      - "component_popup.done_value == full_multiline_text"
+      - "invalid_component_input.onChange_calls === 0"
+      - "target_entries.remain_inline === true"
+      - "build.failed === 0"
+    failure_modes:
+      - scenario: "MultiLineEditBox has no Fzzy validation styling, so invalid input appears accepted until Done."
+        likelihood: medium
+        impact: medium
+        mitigation: "Block popup close/save on invalid Done and optionally add only minimal status feedback if already supported by existing widgets."
+      - scenario: "The multiline widget dimensions break PopupWidget layout."
+        likelihood: medium
+        impact: medium
+        mitigation: "Use researched PopupWidget contentWidth/layout positioning and keep dimensions modest."
+    tech_stack:
+      - "Kotlin"
+      - "Fzzy Config 0.7.6"
+      - "Minecraft client GUI MultiLineEditBox"
+    test_coverage: "Behavior covered by focused source-level tests plus concrete loader compile tasks."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not move Component parsing into RuleUiEntries.kt."
+        - "Do not change editTargetString or target/targets inline behavior."
+        - "Do not create Markdown documentation files."
+      required_test_first: "Add or update a source-level test that simulates accepted multiline Component text and rejected malformed JSON-like input before changing popup internals, if practical."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "docs/plan/20260520-component-popup-multiline/plan.yaml"
+      minimal_change: "Replace only the popup textbox internals and imports; keep existing class shape and setAndUpdate guard."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+      - "/memories/repo/research_component_popup_multiline.yaml"
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "component-popup-regression-tests"
+    title: "Add regression coverage for multiline Component popup behavior"
+    description: "Add the smallest practical test coverage proving Component popup edits preserve newlines, malformed JSON-like Component input is rejected before persistence, and target/targets edit controls remain inline."
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "multiline value preservation"
+      - "malformed Component rejection"
+      - "target/targets inline regression"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "multiline-popup-widget"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        description: "Existing source-level rule UI validation patterns and helpers."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Component parse/validation functions and target/targets wiring to verify indirectly."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Concrete entry classes and popup behavior."
+    diagnosis:
+      root_cause: "Existing compile checks do not prove newline preservation or no-overwrite validation behavior."
+      fix_recommendations: "Use existing GameTest/source-level helper style where possible instead of adding a browser/UI automation layer."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for multiline Component popup request."
+        timestamp: "2026-05-20"
+    estimated_effort: medium
+    estimated_files: 2
+    estimated_lines: 140
+    focus_area: "component-popup-regression"
+    verification:
+      - ".\\gradlew.bat build --console=plain"
+    acceptance_criteria:
+      - "A regression check covers a valid multiline plain-text Component edit path."
+      - "A regression check covers invalid JSON-like input not reaching the save callback."
+      - "A regression check or assertion confirms target/targets controls are not converted to Component popup entries."
+    success_criteria:
+      - "multiline_component_edit.preserved_newlines === true"
+      - "invalid_json_like_component.saved === false"
+      - "target_field.entry_type != ComponentPopupRuleEntry"
+      - "build.failed === 0"
+    failure_modes:
+      - scenario: "Tests become too coupled to private widget internals and fail on harmless layout changes."
+        likelihood: medium
+        impact: medium
+        mitigation: "Assert entry behavior/callback boundaries rather than pixel positions or PopupWidget internals."
+    tech_stack:
+      - "Kotlin"
+      - "Minecraft GameTest/source-level validation"
+      - "Gradle Kotlin compile"
+    test_coverage: "Adds regression coverage for behavior not guaranteed by compilation."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not add Markdown documentation."
+        - "Do not add end-to-end UI automation for this small behavior unless source-level coverage is impossible."
+      required_test_first: "Create assertions around callback values and target entry types before or alongside implementation."
+      target_files:
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+      minimal_change: "Reuse existing RuleCodecGameTests helpers; add only focused assertions for Component popup multiline behavior."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "cross-version-compile-validation"
+    title: "Validate multiline popup across targeted Minecraft versions"
+    description: "Run full Gradle build as final validation across configured targets. If 26.1 fails only because MultiLineEditBox construction API differs, route back to a minimal compatibility implementation without changing RuleUiBuilder semantics."
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - "1.21.1 Fabric compile"
+      - "1.21.1 NeoForge compile"
+      - "1.20.1 compile coverage"
+      - "26.1 API drift detection"
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "multiline-popup-widget"
+      - "component-popup-regression-tests"
+    conflicts_with: []
+    context_files:
+      - path: "build.gradle.kts"
+        description: "Gradle target/task definitions for concrete loader/version compilation."
+      - path: "gradle.properties"
+        description: "Project version and target properties that may affect compile task availability."
+      - path: "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+        description: "Documents known 1.20.1/1.21.1 APIs and 26.1 uncertainty."
+    diagnosis:
+      root_cause: "MultiLineEditBox constructor appears stable on 1.20.1/1.21.1 but may differ for 26.1."
+      fix_recommendations: "Treat compile261 failure as actionable API compatibility feedback; do not broaden scope unless diagnostics require it."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for multiline Component popup request."
+        timestamp: "2026-05-20"
+    estimated_effort: medium
+    estimated_files: 3
+    estimated_lines: 120
+    focus_area: "cross-version-validation"
+    verification:
+      - ".\\gradlew.bat build --console=plain"
+    acceptance_criteria:
+      - "Full Gradle build passes after multiline popup change."
+      - "1.20.1, 1.21.1, and 26.1 configured targets compile through the full build."
+      - "26.1 Fabric and NeoForge compile no longer fail on MultiLineEditBox constructor parameters, or the plan is sent back for a targeted compatibility replan with diagnostics."
+      - "No changes are made to common source sets or RuleUiBuilder save semantics solely for compile compatibility."
+    success_criteria:
+      - "build.failed === 0"
+    failure_modes:
+      - scenario: "26.1 compile fails with constructor mismatch, tempting a broad UI rewrite."
+        likelihood: medium
+        impact: medium
+        mitigation: "Add only a minimal version-specific adapter/factory for MultiLineEditBox construction and rerun the failed compile tasks."
+      - scenario: "Full build is slow or fails for unrelated runtime/resource issues."
+        likelihood: low
+        impact: medium
+        mitigation: "Use concrete compile tasks as primary acceptance for this UI source change; escalate unrelated failures separately."
+    tech_stack:
+      - "Gradle Kotlin DSL"
+      - "Cloche multi-target Minecraft project"
+      - "Kotlin"
+    test_coverage: "Compile matrix validates mapped API compatibility across targeted Minecraft versions."
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not run the unsupported minecraft:21.1 common target compile in isolation."
+        - "Do not use destructive git operations."
+      required_test_first: "Run 1.21.1 compile tasks before attempting 26.1 compatibility changes."
+      target_files:
+        - "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        - "src/minecraft/26.1/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntriesCompat.kt"
+        - "src/minecraft/21.1/main/kotlin/settingdust/mod_sets/minecraft/v21_1/data/rule/RuleCodecGameTests.kt"
+      minimal_change: "Only add a 26.1 compatibility file if compile diagnostics prove shared-source construction is incompatible."
+      acceptance_checks:
+        - ".\\gradlew.bat build --console=plain"
+    research_sources:
+      - "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+      - "/memories/repo/research_component_popup_multiline.yaml"
+    requires_review: false
+    review_depth: null
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: "review-multiline-popup"
+    title: "Review multiline popup change for minimal scope and validation safety"
+    description: "Review the completed change for validation ordering, cross-version API assumptions, unchanged target/targets inline behavior, and absence of unnecessary documentation or broad refactors."
+    wave: 4
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - "validation safety"
+      - "minimal scope"
+      - "cross-version compile evidence"
+      - "no Markdown docs"
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - "cross-version-compile-validation"
+    conflicts_with: []
+    context_files:
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt"
+        description: "Primary changed implementation."
+      - path: "src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiBuilder.kt"
+        description: "Should preserve parse/save boundary and target/targets inline behavior."
+      - path: "docs/plan/20260520-component-popup-multiline/plan.yaml"
+        description: "Plan acceptance criteria and validation matrix."
+    diagnosis:
+      root_cause: "Small UI widget changes can accidentally alter persistence semantics or over-expand scope."
+      fix_recommendations: "Read-only review against acceptance criteria before completion."
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: "Initial plan for multiline Component popup request."
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: "review"
+    verification:
+      - "Confirm evidence for .\\gradlew.bat build --console=plain."
+      - "Confirm 26.1 outcome or targeted replan if blocked."
+      - "Confirm no Markdown documentation files were added."
+    acceptance_criteria:
+      - "Review finds no validation bypass before setAndUpdate/onChange."
+      - "Review confirms target and targets edit behavior remains inline."
+      - "Review confirms implementation remains focused on Component popup multiline editing."
+      - "Review confirms no Markdown docs were created."
+    success_criteria:
+      - "review.validation_bypass_findings == 0"
+      - "review.scope_creep_findings == 0"
+      - "review.markdown_docs_added == false"
+    failure_modes:
+      - scenario: "Review happens before compile evidence is available."
+        likelihood: low
+        impact: medium
+        mitigation: "Depend on cross-version-compile-validation and require compile evidence in review inputs."
+    tech_stack: []
+    test_coverage: null
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - "Do not modify files during review."
+      required_test_first: "N/A; read-only review."
+      target_files: []
+      minimal_change: "Read-only review output only."
+      acceptance_checks:
+        - "Compile evidence reviewed."
+        - "Diff reviewed for validation ordering and scope."
+    research_sources:
+      - "docs/plan/20260520-component-popup-multiline/research_findings_Minecraft_Fzzy_multiline_text_widget_APIs_and_current_RuleUiEntries_ComponentPopupRuleEntry.yaml"
+    requires_review: false
+    review_depth: full
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  patterns_found:
+    - name: "Popup-backed Component edit"
+      description: "Component text/description editing already routes through ComponentPopupRuleEntry; only popup textbox internals need to change."
+      confidence: 0.93
+    - name: "RuleUiBuilder parse/save boundary"
+      description: "RuleUiBuilder owns Component parsing/validation callbacks and RuleEditSession persistence; widget code should not duplicate codec logic."
+      confidence: 0.91
+    - name: "Concrete loader compile validation"
+      description: "ModSets uses concrete loader/version Gradle compile tasks for Minecraft API compatibility validation."
+      confidence: 0.88
