@@ -1,10 +1,11 @@
 package settingdust.mod_sets.minecraft
 
+import com.google.gson.JsonParser
+import com.mojang.serialization.JsonOps
 import me.fzzyhmstrs.fzzy_config.entry.EntryChecker
 import me.fzzyhmstrs.fzzy_config.screen.widget.LayoutWidget
 import me.fzzyhmstrs.fzzy_config.screen.widget.OnClickTextFieldWidget
 import me.fzzyhmstrs.fzzy_config.screen.widget.PopupWidget
-import me.fzzyhmstrs.fzzy_config.screen.widget.TextureIds
 import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
 import me.fzzyhmstrs.fzzy_config.util.AllowableStrings
 import me.fzzyhmstrs.fzzy_config.validation.ValidatedField
@@ -14,16 +15,20 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ChoiceValidator
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedBoolean
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedChoice
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedString
-import com.google.gson.JsonParser
-import com.mojang.serialization.JsonOps
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
+import settingdust.mod_sets.minecraft.util.CommonIdentifier
 import settingdust.mod_sets.minecraft.util.ComponentAdapter
 import settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
+import settingdust.mod_sets.minecraft.util.TextureProviderFactory
 import settingdust.mod_sets.minecraft.util.getOrThrow
+
+private val ENTRY_OK_TEXTURE = CommonIdentifier.of("fzzy_config", "widget/entry_ok")
+private val ENTRY_ERROR_TEXTURE = CommonIdentifier.of("fzzy_config", "widget/entry_error")
+private val ENTRY_ONGOING_TEXTURE = CommonIdentifier.of("fzzy_config", "widget/entry_ongoing")
 
 internal class LabelRuleEntry(text: Component, description: Component?) : ValidatedString(text.string) {
     init {
@@ -98,7 +103,7 @@ internal class ComponentPopupRuleEntry(
         }
 
     override fun setAndUpdate(input: String) {
-            if (!validator(input).valid) return
+        if (!validator(input).valid) return
         super.setAndUpdate(input)
         onChange(input)
     }
@@ -154,7 +159,7 @@ private class ComponentValidationIconWidget(
     fun build(): CustomButtonWidget = CustomButtonWidget.builder(Component.empty()) { }
         .size(20, 20)
         .noMessage()
-        .textures { _, _ -> currentTexture() }
+        .textures(TextureProviderFactory.create { currentTexture() })
         .tooltipSupplier { currentResult().takeUnless(ComponentValidationResult::valid)?.message ?: Component.empty() }
         .build()
 
@@ -171,9 +176,9 @@ private class ComponentValidationIconWidget(
 
     private fun currentTexture() = currentResult().let { result ->
         if (result.valid) {
-            if (System.currentTimeMillis() - lastChangedTime <= 350L) TextureIds.ENTRY_ONGOING else TextureIds.ENTRY_OK
+            if (System.currentTimeMillis() - lastChangedTime <= 350L) ENTRY_ONGOING_TEXTURE else ENTRY_OK_TEXTURE
         } else {
-            TextureIds.ENTRY_ERROR
+            ENTRY_ERROR_TEXTURE
         }
     }
 }
@@ -189,13 +194,23 @@ internal fun validateComponentInput(input: String): ComponentValidationResult {
             .getOrThrow(::IllegalArgumentException)
     }.fold(
         onSuccess = { componentValidationOk() },
-        onFailure = { ComponentValidationResult(false, Component.literal("✕ Invalid Component JSON: ${it.message ?: it::class.java.simpleName}").withStyle(ChatFormatting.RED)) }
+        onFailure = {
+            ComponentValidationResult(
+                false,
+                Component.literal("✕ Invalid Component JSON: ${it.message ?: it::class.java.simpleName}")
+                    .withStyle(ChatFormatting.RED)
+            )
+        }
     )
 }
 
-private fun componentValidationOk() = ComponentValidationResult(true, Component.literal("✓ Valid").withStyle(ChatFormatting.GREEN))
+private fun componentValidationOk() =
+    ComponentValidationResult(true, Component.literal("✓ Valid").withStyle(ChatFormatting.GREEN))
 
-internal fun componentPopupValidationTooltip(input: String, validator: (String) -> ComponentValidationResult): Tooltip? =
+internal fun componentPopupValidationTooltip(
+    input: String,
+    validator: (String) -> ComponentValidationResult
+): Tooltip? =
     componentPopupValidationTooltip(validator(input))
 
 private fun componentPopupValidationTooltip(result: ComponentValidationResult): Tooltip? =
