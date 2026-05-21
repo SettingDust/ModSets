@@ -1,0 +1,220 @@
+plan_id: 20260521-check-mixin-config-references
+objective: 汇总 mixin config 文件在 Gradle 构建脚本中的引用缺失检查结果；不修改文件。基于研究结果制定低复杂度验证/汇报计划。
+created_at: "2026-05-21T00:00:00+08:00"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 2
+  total_dependencies: 1
+  risk_score: low
+tldr: |
+  只做只读验证与汇报：确认仓库内已有 mixin config JSON 与 build.gradle.kts 中活动/注释 mixins.from 引用的对应关系，并汇总疑似缺失引用。当前高置信发现是 minecraft:20.1 目标引用了 21_1 文件名，导致已有 mod_sets.minecraft.20_1.mixins.json 未被活动引用。
+open_questions: []
+gaps: []
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: 将注释掉的空 mixin config 误判为必须启用的缺失引用
+      likelihood: medium
+      impact: medium
+      mitigation: 区分活动引用、注释引用、文件内容是否为空；汇报时标记为非阻断观察项。
+  assumptions:
+    - 本计划不修改文件，只验证并汇总结果。
+    - 仅检查仓库内已有 mixin config 文件与 Gradle 配置引用关系。
+implementation_specification:
+  code_structure: |
+    Read-only inspection of build.gradle.kts mixins.from declarations and src/**/resources/**/*mixins*.json files, followed by a concise report.
+  affected_areas:
+    - build.gradle.kts
+    - src/**/resources/**/*mixins*.json
+  component_details:
+    - component: Gradle mixin declarations
+      responsibility: Declare which mixin config files are included per Cloche target.
+      interfaces:
+        - mixins.from(path-or-file)
+      dependencies:
+        - component: Mixin config resource files
+          relationship: Referenced by path using the project mod id variable.
+      integration_points:
+        - cloche target configuration
+    - component: Mixin config resource files
+      responsibility: Define Mixin package and mixin class list for each source-set/version scope.
+      interfaces:
+        - JSON mixin config schema
+      dependencies: []
+      integration_points:
+        - Gradle mixins.from declarations
+contracts:
+  - from_task: validate-mixin-reference-map
+    to_task: report-mixin-reference-findings
+    interface: Reference audit matrix with file path, reference status, declaration line, and classification.
+    format: Structured notes/table suitable for final user-facing summary.
+tasks:
+  - id: validate-mixin-reference-map
+    title: Verify mixin config reference map
+    description: Cross-check every existing src/**/resources/**/*mixins*.json file against build.gradle.kts mixins.from declarations, preserving distinctions between active and commented references.
+    wave: 1
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - Existing mixin config files
+      - Gradle mixins.from declarations
+      - Read-only missing-reference classification
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: build.gradle.kts
+        description: Cloche target mixins.from declarations.
+      - path: src/minecraft/20.1/main/resources/mod_sets.minecraft.20_1.mixins.json
+        description: Existing 20.1 minecraft mixin config with ResourceLocationMixin.
+      - path: src/minecraft/21.1/main/resources/mod_sets.minecraft.21_1.mixins.json
+        description: Existing 21.1 minecraft mixin config with ResourceLocationMixin.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial read-only validation plan from supplied research summary.
+        timestamp: "2026-05-21T00:00:00+08:00"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 0
+    focus_area: mixin-config-reference-audit
+    verification:
+      - Confirm build.gradle.kts line 144 currently points minecraft:20.1 at src/minecraft/20.1/main/resources/$id.minecraft.21_1.mixins.json.
+      - Confirm src/minecraft/20.1/main/resources/mod_sets.minecraft.20_1.mixins.json exists and is not actively referenced.
+      - Confirm commented common and fabric mixins.from declarations correspond to empty JSON configs.
+    acceptance_criteria:
+      - All 9 existing mixin config JSON files are classified as actively referenced, commented-only, or unreferenced/mismatched.
+      - The minecraft:20.1 filename mismatch is identified as the only high-confidence actionable finding.
+      - No repository files are modified by this validation task.
+    success_criteria:
+      - audit.files_checked == 9
+      - audit.high_confidence_findings includes "minecraft:20.1 references 21_1 filename instead of 20_1"
+      - git.diff.files_changed == 0
+    failure_modes:
+      - scenario: Variable interpolation with $id obscures exact file names in direct text matching.
+        likelihood: medium
+        impact: medium
+        mitigation: Resolve $id from observed mod_sets filenames and compare normalized paths manually.
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+    research_sources:
+      - user_request.research_summary
+  - id: assess-build-check-need
+    title: Decide whether read-only Gradle verification is necessary
+    description: Determine whether a build or compile task adds evidence beyond static path inspection without violating the no-modification constraint.
+    wave: 1
+    agent: gem-devops
+    prototype: false
+    covers:
+      - Verification command selection
+      - No-change safety
+    priority: low
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: build.gradle.kts
+        description: Gradle target declarations and task names.
+      - path: gradle.properties
+        description: Project Gradle settings if a verification command is considered.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial optional verification planning for low-complexity read-only request.
+        timestamp: "2026-05-21T00:00:00+08:00"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 0
+    focus_area: verification-safety
+    verification:
+      - Prefer static audit as sufficient because request is to summarize missing references.
+      - If command evidence is required, choose a non-destructive Gradle help/task inspection before any compile.
+    acceptance_criteria:
+      - Verification approach is documented without changing source files.
+      - No destructive or publishing tasks are proposed.
+    success_criteria:
+      - verification.requires_build == false or verification.command_is_read_only == true
+      - git.diff.files_changed == 0
+    failure_modes: []
+    requires_approval: false
+    environment: development
+    devops_security_sensitive: false
+    research_sources:
+      - user_request.research_summary
+  - id: report-mixin-reference-findings
+    title: Report mixin config reference findings
+    description: Produce the final concise summary of missing or mismatched Gradle references, separating actionable findings from benign commented empty configs.
+    wave: 2
+    agent: gem-documentation-writer
+    prototype: false
+    covers:
+      - Final user-facing findings
+      - Evidence links to checked files
+      - No-change confirmation
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - validate-mixin-reference-map
+    conflicts_with: []
+    context_files:
+      - path: build.gradle.kts
+        description: Evidence for active and commented mixins.from declarations.
+      - path: src/minecraft/20.1/main/resources/mod_sets.minecraft.20_1.mixins.json
+        description: Evidence for existing unreferenced 20.1 minecraft config.
+      - path: src/minecraft/21.1/main/resources/mod_sets.minecraft.21_1.mixins.json
+        description: Evidence for active 21.1 config.
+      - path: src/neoforge/minecraft/common/main/resources/mod_sets.neoforge.mixins.json
+        description: Evidence for active neoforge config.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial reporting task for supplied objective.
+        timestamp: "2026-05-21T00:00:00+08:00"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: findings-report
+    verification:
+      - Include the line-144 minecraft:20.1 mismatch as the primary finding.
+      - State that common/common, common/20.1, common/21.1, common/26.1, and fabric/common references are commented and their JSON mixin lists are empty.
+      - State that minecraft/21.1, minecraft/26.1, and neoforge configs have active Gradle references.
+    acceptance_criteria:
+      - Final report is concise and does not propose file modifications unless asked.
+      - Findings are backed by checked file paths and line references.
+      - No markdown documentation file is created.
+    success_criteria:
+      - report.primary_findings_count >= 1
+      - report.no_files_modified == true
+    failure_modes:
+      - scenario: Final wording implies changes were made or overstates commented empty configs as errors.
+        likelihood: medium
+        impact: medium
+        mitigation: Use explicit categories: high-confidence mismatch, benign/commented empty configs, active references present.
+    task_type: walkthrough
+    audience: developers
+    coverage_matrix:
+      - Existing mixin configs
+      - Active Gradle references
+      - Commented-only Gradle references
+    research_sources:
+      - user_request.research_summary
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+patterns_found:
+  - name: Cloche target-scoped mixin declarations
+    description: build.gradle.kts declares mixin configs inside target blocks using mixins.from, with version-scoped resource paths under src/<scope>/<version>/main/resources.
+    confidence: 0.94

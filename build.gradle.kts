@@ -141,15 +141,15 @@ cloche {
 
     val minecraft201 = common("minecraft:20.1") {
         dependsOn(minecraft)
-        mixins.from(files("src/minecraft/20.1/main/resources/$id.minecraft.21_1.mixins.json"))
+        mixins.from("src/minecraft/20.1/main/resources/$id.minecraft.21_1.mixins.json")
     }
     val minecraft211 = common("minecraft:21.1") {
         dependsOn(minecraft)
-        mixins.from(files("src/minecraft/21.1/main/resources/$id.minecraft.21_1.mixins.json"))
+        mixins.from("src/minecraft/21.1/main/resources/$id.minecraft.21_1.mixins.json")
     }
     val minecraft261 = common("minecraft:26.1") {
         dependsOn(minecraft)
-        mixins.from(files("src/minecraft/26.1/main/resources/$id.minecraft.21_1.mixins.json"))
+        mixins.from("src/minecraft/26.1/main/resources/$id.minecraft.26_1.mixins.json")
     }
     // endregion
 
