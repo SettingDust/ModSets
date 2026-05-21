@@ -1,13 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
-import com.github.jengelman.gradle.plugins.shadow.ShadowJavaPlugin.Companion.shadowRuntimeElements
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import com.github.jengelman.gradle.plugins.shadow.transformers.PreserveFirstFoundResourceTransformer
-import com.github.jengelman.gradle.plugins.shadow.transformers.ResourceTransformer
-import com.github.jengelman.gradle.plugins.shadow.transformers.TransformerContext
-import com.google.gson.GsonBuilder
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
 import earth.terrarium.cloche.INCLUDE_TRANSFORMED_OUTPUT_ATTRIBUTE
 import earth.terrarium.cloche.REMAPPED_ATTRIBUTE
 import earth.terrarium.cloche.api.attributes.IncludeTransformationStateAttribute
@@ -16,29 +10,34 @@ import earth.terrarium.cloche.api.attributes.RemapNamespaceAttribute
 import earth.terrarium.cloche.api.attributes.TargetAttributes
 import earth.terrarium.cloche.api.metadata.CommonMetadata
 import earth.terrarium.cloche.api.metadata.FabricMetadata
+import earth.terrarium.cloche.api.metadata.ForgeMetadata
 import earth.terrarium.cloche.api.target.FabricTarget
 import earth.terrarium.cloche.api.target.ForgeLikeTarget
-import earth.terrarium.cloche.api.target.ForgeTarget
 import earth.terrarium.cloche.api.target.MinecraftTarget
 import earth.terrarium.cloche.api.target.NeoforgeTarget
 import earth.terrarium.cloche.tasks.GenerateFabricModJson
+import earth.terrarium.cloche.tasks.GenerateForgeModsToml
 import earth.terrarium.cloche.util.fromJars
 import earth.terrarium.cloche.util.target
-import groovy.lang.Closure
 import net.msrandom.minecraftcodev.core.utils.lowerCamelCaseGradleName
-import net.msrandom.minecraftcodev.fabric.task.JarInJar
-import net.msrandom.minecraftcodev.forge.task.JarJar
-import net.msrandom.minecraftcodev.includes.IncludesJar
-import net.msrandom.minecraftcodev.runs.MinecraftRunConfiguration
-import org.apache.tools.zip.ZipEntry
-import org.apache.tools.zip.ZipOutputStream
-import org.gradle.api.artifacts.ExternalModuleDependency
-import org.gradle.api.artifacts.dsl.DependencyCollector
-import org.gradle.api.component.AdhocComponentWithVariants
 import org.gradle.jvm.tasks.Jar
 import org.gradle.kotlin.dsl.support.serviceOf
-import settingdust.cloche_template.buildsrc.*
-import java.nio.charset.StandardCharsets
+import settingdust.cloche_template.buildsrc.MinecraftVersion
+import settingdust.cloche_template.buildsrc.MultiversionDependencies
+import settingdust.cloche_template.buildsrc.MultiversionDependencySpec
+import settingdust.cloche_template.buildsrc.bootstrapDefaults
+import settingdust.cloche_template.buildsrc.configureFinalJar
+import settingdust.cloche_template.buildsrc.container
+import settingdust.cloche_template.buildsrc.includeJarTaskName
+import settingdust.cloche_template.buildsrc.isVersionTarget
+import settingdust.cloche_template.buildsrc.jarTaskName
+import settingdust.cloche_template.buildsrc.klf
+import settingdust.cloche_template.buildsrc.maven
+import settingdust.cloche_template.buildsrc.minecraftVersionEnum
+import settingdust.cloche_template.buildsrc.mixinextras
+import settingdust.cloche_template.buildsrc.multiversionDependencies
+import settingdust.cloche_template.buildsrc.preloadingTricks
+import settingdust.cloche_template.buildsrc.resolve
 
 plugins {
     id("clocheTemplate.base")
@@ -75,7 +74,7 @@ val MultiversionDependencies.modmenu by maven(
     version = ""
 ) {
     resolve { _, mcVersion ->
-        when(mcVersion) {
+        when (mcVersion) {
             MinecraftVersion.`20_1` -> "7.2.2"
             MinecraftVersion.`21_1` -> "11.0.4"
             MinecraftVersion.`26_1` -> "18.0.0-beta.1"
@@ -142,12 +141,15 @@ cloche {
 
     val minecraft201 = common("minecraft:20.1") {
         dependsOn(minecraft)
+        mixins.from(files("src/minecraft/20.1/main/resources/$id.minecraft.21_1.mixins.json"))
     }
     val minecraft211 = common("minecraft:21.1") {
         dependsOn(minecraft)
+        mixins.from(files("src/minecraft/21.1/main/resources/$id.minecraft.21_1.mixins.json"))
     }
     val minecraft261 = common("minecraft:26.1") {
         dependsOn(minecraft)
+        mixins.from(files("src/minecraft/26.1/main/resources/$id.minecraft.21_1.mixins.json"))
     }
     // endregion
 
@@ -244,7 +246,11 @@ cloche {
         dependencies {
             implementation("org.spongepowered:mixin:0.8.7")
             compileOnly(
-                multiversionDependencies.mixinextras.resolve(MinecraftModLoader.common, MinecraftVersion.`20_1`, project)
+                multiversionDependencies.mixinextras.resolve(
+                    MinecraftModLoader.common,
+                    MinecraftVersion.`20_1`,
+                    project
+                )
             )
             implementation(
                 multiversionDependencies.mixinextras.resolve(this@forge, project)
@@ -417,15 +423,54 @@ cloche {
     val neoforgeContainer = project.container(loader = MinecraftModLoader.neoforge) {
         embed()
 
+        val metadataDirectory = project.layout.buildDirectory.dir("generated")
+            .map { it.dir("metadata").dir(featureName) }
+        val generateModToml =
+            tasks.register<GenerateForgeModsToml>(lowerCamelCaseGradleName(featureName, "generateModsToml")) {
+                modId = cloche.metadata.modId
+                metadata = objects.newInstance(ForgeMetadata::class.java, neoforgeMinecraft211).apply {
+                    modLoader = neoforgeMinecraft211.metadata.modLoader
+                    name = cloche.metadata.name
+                    description = cloche.metadata.description
+                    icon = cloche.metadata.icon
+                    authors = cloche.metadata.authors
+                    license = cloche.metadata.license
+                    issues = cloche.metadata.issues
+                    custom = neoforgeMinecraft211.metadata.custom
+                    dependencies = neoforgeMinecraft211.metadata.dependencies.map { dependencies ->
+                        dependencies.filter { it.modId.get() != "minecraft" }
+                    }
+                    dependency {
+                        modId = "minecraft"
+                        version {
+                            start = "1.21"
+                            end = "26.2"
+                        }
+                    }
+                }
+                loaderDependencyVersion = neoforgeMinecraft211.metadata.loaderVersion
+                loaderName = neoforgeMinecraft211.loaderName
+                neoforge = true
+                mixinConfigs = files(neoforgeMinecraft211.mixins, neoforgeMinecraft261.mixins)
+
+                output.set(metadataDirectory.map { it.file("META-INF/neoforge.mods.toml") })
+            }
+
         val neoforgeMergedJar = tasks.register<ShadowJar>(lowerCamelCaseGradleName(featureName, "mergedJar")) {
+            dependsOn(generateModToml)
+
             group = "build"
             archiveClassifier = "${loader.toString().lowercase()}-merged"
             destinationDirectory = intermediateOutputsDirectory
             configurations = emptyList()
 
+            from(metadataDirectory)
+
             for (target in listOf(neoforgeMinecraft211, neoforgeMinecraft261)) {
                 val output = tasks.named<Jar>(target.includeJarTaskName).flatMap { it.archiveFile }
-                from(project.zipTree(output))
+                from(project.zipTree(output)) {
+                    exclude("META-INF/neoforge.mods.toml")
+                }
 
                 manifest.fromJars(serviceOf(), output)
             }
@@ -437,14 +482,20 @@ cloche {
         }
 
         val neoforgeMergedDevJar = tasks.register<ShadowJar>(lowerCamelCaseGradleName(featureName, "mergedDevJar")) {
+            dependsOn(generateModToml)
+
             group = "build"
             archiveClassifier = "${loader.toString().lowercase()}-merged-dev"
             destinationDirectory = intermediateOutputsDirectory
             configurations = emptyList()
 
+            from(metadataDirectory)
+
             for (target in listOf(neoforgeMinecraft211, neoforgeMinecraft261)) {
                 val output = tasks.named<Jar>(target.jarTaskName).flatMap { it.archiveFile }
-                from(project.zipTree(output))
+                from(project.zipTree(output)) {
+                    exclude("META-INF/neoforge.mods.toml")
+                }
 
                 manifest.fromJars(serviceOf(), output)
             }
@@ -539,9 +590,6 @@ cloche {
             exclude("org.jetbrains.kotlin")
         }
 
-        dependencies {
-            legacyClasspath(this@forge, project, multiversionDependencies.klf)
-        }
     }
 
     // endregion
@@ -551,17 +599,11 @@ cloche {
     neoforge("version:neoforge:21.1") {
         minecraftVersion = "1.21.1"
 
-        dependencies {
-            legacyClasspath(multiversionDependencies.klf.resolve(this@neoforge, project))
-        }
     }
 
     neoforge("version:neoforge:26.1") {
         minecraftVersion = "26.1.2"
 
-        dependencies {
-            legacyClasspath(multiversionDependencies.klf.resolve(this@neoforge, project))
-        }
     }
 
     // endregion
@@ -591,10 +633,15 @@ cloche {
                     modRuntimeOnly(project(":")) { isTransitive = false }
                     modRuntimeOnly(multiversionDependencies.fzzyConfig)
                     when {
-                        this@all is NeoforgeTarget && minecraftVersionEnum() == MinecraftVersion.`26_1` ->
+                        this@all is NeoforgeTarget && minecraftVersionEnum() == MinecraftVersion.`26_1` -> {
+                            runtimeOnly(multiversionDependencies.klf)
                             runtimeOnly(multiversionDependencies.preloadingTricks) { isTransitive = false }
+                        }
 
-                        else -> legacyClasspath(multiversionDependencies.preloadingTricks) { isTransitive = false }
+                        else -> {
+                            legacyClasspath(multiversionDependencies.klf)
+                            legacyClasspath(multiversionDependencies.preloadingTricks) { isTransitive = false }
+                        }
                     }
                 }
 
