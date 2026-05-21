@@ -1,0 +1,368 @@
+plan_id: 20260520-normal-plan-creation
+objective: Create a traceable normal plan for the completed TextureIds/CommonIdentifier/TextureProviderFactory SPI boundary correction.
+created_at: "2026-05-20"
+created_by: GitHub Copilot
+status: completed
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 3
+  risk_score: low
+tldr: |
+  Record the already-completed correction that separated texture-provider creation from IdentifierFactory/CommonIdentifier. The implementation keeps CommonIdentifier focused on identifier creation/parsing, introduces TextureProviderFactory as a dedicated ServiceLoader SPI, wires version-specific providers for Minecraft 20.1/21.1/26.1, and uses the SPI from RuleUiEntries validation icon textures. Validation passed with ./gradlew.bat compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin.
+open_questions: []
+gaps: []
+patterns_found:
+  - name: ServiceLoader SPI per Minecraft version
+    description: Shared minecraft utility interfaces load version-specific implementations from src/minecraft/{20.1,21.1,26.1}/main resources using META-INF/services descriptors.
+    confidence: 0.95
+  - name: CommonIdentifier as identifier-only abstraction
+    description: CommonIdentifier delegates only identifier creation/parsing to IdentifierFactory and does not own UI texture-provider concerns.
+    confidence: 0.9
+  - name: Dedicated UI adapter SPI
+    description: UI widgets depend on TextureProviderFactory for Fzzy TextureProvider construction while version-specific code performs native identifier casts.
+    confidence: 0.9
+pre_mortem:
+  overall_risk_level: low
+  critical_failure_modes:
+    - scenario: A version target lacks a TextureProviderFactory service descriptor, causing ServiceLoader resolution failure at runtime.
+      likelihood: low
+      impact: high
+      mitigation: Verify service files exist for 20.1, 21.1, and 26.1 and compile representative loader targets.
+    - scenario: TextureProviderFactory leaks version-native identifier types into shared source, reintroducing source-set coupling.
+      likelihood: low
+      impact: medium
+      mitigation: Keep shared SPI signature on CommonIdentifier and perform native casts only in version providers.
+  assumptions:
+    - The completed code changes are the intended scope and no additional code edits are requested.
+    - compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin are sufficient validation for this traceability artifact because they passed before plan creation.
+implementation_specification:
+  code_structure: |
+    Keep identifier responsibilities in IdentifierFactory/CommonIdentifier. Keep texture-provider construction in TextureProviderFactory, implemented per Minecraft version and registered with ServiceLoader descriptors. UI validation icon widgets consume TextureProviderFactory without knowing native identifier classes.
+  affected_areas:
+    - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util
+    - src/minecraft/{20.1,21.1,26.1}/main/kotlin/settingdust/mod_sets/minecraft/v*_*/util
+    - src/minecraft/{20.1,21.1,26.1}/main/resources/META-INF/services
+    - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+  component_details:
+    - component: IdentifierFactory
+      responsibility: Create and parse CommonIdentifier values only.
+      interfaces:
+        - create(namespace: String, path: String): CommonIdentifier
+        - parse(value: String): CommonIdentifier
+      dependencies:
+        - component: ServiceLoaderUtil
+          relationship: Loads the active version-specific IdentifierFactory provider.
+      integration_points:
+        - CommonIdentifier.of
+        - CommonIdentifier.parse
+    - component: CommonIdentifier
+      responsibility: Shared identifier abstraction with namespace/path access and identifier factory helpers.
+      interfaces:
+        - namespace(): String
+        - path(): String
+        - of(namespace: String, path: String): CommonIdentifier
+        - parse(value: String): CommonIdentifier
+      dependencies:
+        - component: IdentifierFactory
+          relationship: Delegates creation and parsing.
+      integration_points:
+        - TextureProviderFactory provider lambdas
+        - RuleUiEntries texture constants
+    - component: TextureProviderFactory
+      responsibility: Convert a focused-state CommonIdentifier supplier into an Fzzy TextureProvider.
+      interfaces:
+        - create(provider: (Boolean) -> CommonIdentifier): TextureProvider
+      dependencies:
+        - component: ServiceLoaderUtil
+          relationship: Loads the active version-specific TextureProviderFactory provider.
+      integration_points:
+        - ComponentValidationIconWidget textures
+    - component: Version-specific TextureProviderFactory providers
+      responsibility: Cast CommonIdentifier to the native ResourceLocation/Identifier type required by the active Minecraft/Fzzy API.
+      interfaces:
+        - META-INF/services/settingdust.mod_sets.minecraft.util.TextureProviderFactory
+      dependencies:
+        - component: Minecraft version target source sets
+          relationship: Compile native API casts only where matching Minecraft classes are available.
+      integration_points:
+        - src/minecraft/20.1/main
+        - src/minecraft/21.1/main
+        - src/minecraft/26.1/main
+contracts:
+  - from_task: task-1-separate-texture-spi
+    to_task: task-2-wire-ui-textures
+    interface: TextureProviderFactory.create accepts a focus-aware CommonIdentifier supplier and returns TextureProvider.
+    format: Kotlin SPI interface loaded through ServiceLoader.
+  - from_task: task-2-wire-ui-textures
+    to_task: task-3-validate-boundaries
+    interface: RuleUiEntries calls TextureProviderFactory.create for validation icon textures; IdentifierFactory/CommonIdentifier remain identifier-only.
+    format: Kotlin source plus Gradle compile validation.
+tasks:
+  - id: task-1-separate-texture-spi
+    title: Separate texture-provider construction from identifier creation
+    description: Introduce TextureProviderFactory as the dedicated SPI for Fzzy TextureProvider creation and keep IdentifierFactory/CommonIdentifier scoped to identifier creation/parsing.
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - TextureProviderFactory SPI boundary
+      - IdentifierFactory/CommonIdentifier responsibility cleanup
+    priority: high
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/IdentifierFactory.kt
+        description: Shared identifier factory SPI after texture-provider responsibility removal.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/CommonIdentifier.kt
+        description: Shared identifier abstraction and static factory helpers.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/TextureProviderFactory.kt
+        description: Dedicated shared TextureProvider SPI.
+    diagnosis:
+      root_cause: TextureProvider construction was a UI/Fzzy concern crossing the IdentifierFactory/CommonIdentifier boundary.
+      fix_recommendations: Keep TextureProvider construction in a separate SPI and keep native type casts in versioned providers.
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Normal post-implementation plan artifact requested by user.
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 80
+    focus_area: texture-provider-spi-boundary
+    verification:
+      - Inspect shared interfaces for identifier-only and texture-only responsibilities.
+      - Confirm TextureProviderFactory companion loads through ServiceLoaderUtil.
+    acceptance_criteria:
+      - IdentifierFactory exposes create and parse only.
+      - CommonIdentifier exposes namespace/path plus identifier creation/parsing helpers only.
+      - TextureProviderFactory owns TextureProvider creation.
+    success_criteria:
+      - IdentifierFactory has no TextureProvider import or textureProvider method.
+      - CommonIdentifier has no TextureProvider import or textureProvider method.
+      - TextureProviderFactory.create returns TextureProvider from a CommonIdentifier supplier.
+    failure_modes:
+      - scenario: Shared identifier API regains UI texture concerns.
+        likelihood: low
+        impact: medium
+        mitigation: Keep SPI signatures separated and review imports in shared util files.
+    tech_stack:
+      - Kotlin
+      - Java ServiceLoader
+      - Fzzy Config TextureProvider
+      - Minecraft ResourceLocation/Identifier
+    test_coverage: Compile-time coverage through representative loader targets.
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Existing ServiceLoader SPI pattern is already established in the repository.
+        - User reported compileFabric211Kotlin and compileNeoforgeMinecraft211Kotlin passed.
+      required_test_first: Not applicable; this is a completed traceability plan.
+      target_files:
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/IdentifierFactory.kt
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/CommonIdentifier.kt
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/TextureProviderFactory.kt
+      minimal_change: No code edits; document completed boundary correction.
+      acceptance_checks:
+        - ./gradlew.bat compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin
+    research_sources:
+      - docs/plan/20260520-multiline-spi/research_findings_Existing_ServiceLoader_SPI_patterns_and_source_set_layout_for_Minecraft_version_compatibility_in_ModSets.yaml
+      - /memories/repo/research_multiline_spi_layout.yaml
+      - /memories/repo/research_plan_conventions.md
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: development
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: task-2-wire-ui-textures
+    title: Wire validation icon textures through TextureProviderFactory
+    description: Use TextureProviderFactory in RuleUiEntries so ComponentValidationIconWidget supplies focus-aware CommonIdentifier textures without native identifier casts in shared UI code.
+    wave: 2
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - RuleUiEntries validation icon texture wiring
+      - Shared UI to SPI integration
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-1-separate-texture-spi
+    conflicts_with: []
+    context_files:
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+        description: ComponentValidationIconWidget consumes TextureProviderFactory.create.
+      - path: src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/TextureProviderFactory.kt
+        description: Shared SPI used by validation icon widget textures.
+    diagnosis:
+      root_cause: Shared UI needed a version-safe way to provide Fzzy texture identifiers.
+      fix_recommendations: Route UI texture-provider creation through TextureProviderFactory and keep texture constants as CommonIdentifier.
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Normal post-implementation plan artifact requested by user.
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 40
+    focus_area: validation-icon-texture-wiring
+    verification:
+      - Confirm RuleUiEntries imports TextureProviderFactory.
+      - Confirm ComponentValidationIconWidget uses TextureProviderFactory.create with currentTexture().
+    acceptance_criteria:
+      - Validation icon textures are selected as CommonIdentifier values.
+      - Shared UI code contains no native ResourceLocation/Identifier casts for texture providers.
+    success_criteria:
+      - RuleUiEntries contains TextureProviderFactory.create { currentTexture() }.
+      - ENTRY_OK_TEXTURE, ENTRY_ERROR_TEXTURE, and ENTRY_ONGOING_TEXTURE are CommonIdentifier values.
+    failure_modes:
+      - scenario: TextureProviderFactory is not available in a runtime source set, causing validation icon creation to fail.
+        likelihood: low
+        impact: medium
+        mitigation: Include service descriptors for each version target and validate representative loader compilation.
+    tech_stack:
+      - Kotlin
+      - Fzzy Config widgets
+      - Minecraft UI
+    test_coverage: Compile-time coverage plus existing UI construction paths.
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Texture constants are already CommonIdentifier-backed.
+      required_test_first: Not applicable; this is a completed traceability plan.
+      target_files:
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/RuleUiEntries.kt
+        - src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/TextureProviderFactory.kt
+      minimal_change: No code edits; document completed wiring.
+      acceptance_checks:
+        - ./gradlew.bat compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin
+    research_sources:
+      - docs/plan/20260520-multiline-spi/research_findings_Existing_ServiceLoader_SPI_patterns_and_source_set_layout_for_Minecraft_version_compatibility_in_ModSets.yaml
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: development
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+  - id: task-3-validate-boundaries
+    title: Validate representative version boundaries
+    description: Compile representative Fabric 1.21.1 and NeoForge 1.21.1 targets to verify shared SPI boundaries and version-specific TextureProviderFactory providers compile.
+    wave: 3
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - compileFabric211Kotlin
+      - compileNeoforgeMinecraft211Kotlin
+      - ServiceLoader descriptor coverage spot-check
+    priority: medium
+    status: completed
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-1-separate-texture-spi
+      - task-2-wire-ui-textures
+    conflicts_with: []
+    context_files:
+      - path: src/minecraft/20.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.TextureProviderFactory
+        description: 20.1 TextureProviderFactory service descriptor.
+      - path: src/minecraft/21.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.TextureProviderFactory
+        description: 21.1 TextureProviderFactory service descriptor.
+      - path: src/minecraft/26.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.TextureProviderFactory
+        description: 26.1 TextureProviderFactory service descriptor.
+    diagnosis:
+      root_cause: Cross-version SPI changes require representative loader compilation to catch source-set and native API mismatches.
+      fix_recommendations: Use loader-specific compile tasks rather than unsupported common 21.1-only compile validation.
+      injected_at: "2026-05-20"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Normal post-implementation plan artifact requested by user.
+        timestamp: "2026-05-20"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 0
+    focus_area: compile-validation
+    verification:
+      - ./gradlew.bat compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin
+      - Confirm command exits with code 0.
+    acceptance_criteria:
+      - compileFabric211Kotlin passes.
+      - compileNeoforgeMinecraft211Kotlin passes.
+      - Service descriptors exist for TextureProviderFactory in all supported version source sets.
+    success_criteria:
+      - gradle.exitCode == 0
+      - service_descriptor_count == 3
+    failure_modes:
+      - scenario: Validation omits a version-specific provider broken in an uncompiled target.
+        likelihood: low
+        impact: medium
+        mitigation: Check all TextureProviderFactory service descriptors exist and prefer full build if future changes touch all targets.
+    tech_stack:
+      - Gradle
+      - Cloche
+      - Kotlin
+    test_coverage: Representative compile validation passed for Fabric 21.1 and NeoForge Minecraft 21.1.
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - User context confirms ./gradlew.bat compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin exited 0.
+        - Repository memory says not to use minecraft:21.1 common target as validation target.
+      required_test_first: Not applicable; validation already passed.
+      target_files:
+        - src/minecraft/20.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.TextureProviderFactory
+        - src/minecraft/21.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.TextureProviderFactory
+        - src/minecraft/26.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.TextureProviderFactory
+      minimal_change: No code edits; record validation evidence.
+      acceptance_checks:
+        - ./gradlew.bat compileFabric211Kotlin compileNeoforgeMinecraft211Kotlin
+    research_sources:
+      - docs/plan/20260520-multiline-spi/research_findings_Existing_ServiceLoader_SPI_patterns_and_source_set_layout_for_Minecraft_version_compatibility_in_ModSets.yaml
+      - /memories/repo/research_plan_conventions.md
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: development
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null
+  implementation_changes: 0
+  plan_path: docs/plan/20260520-normal-plan-creation/plan.yaml
