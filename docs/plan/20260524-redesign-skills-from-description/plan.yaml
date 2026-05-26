@@ -1,0 +1,357 @@
+plan_id: 20260524-redesign-skills-from-description
+objective: Define from-scratch semantic specs for exactly three global skills based on user description, not old split/names.
+created_at: "2026-05-24"
+created_by: GitHub Copilot
+status: pending
+research_confidence: medium
+plan_metrics:
+  wave_1_task_count: 3
+  total_dependencies: 2
+  risk_score: medium
+tldr: |
+  Rebuild exactly three global skill specifications from the clarified new design: one Fzzy single logical config contract skill, one Minecraft SPI implementation skill, and one review/validation task to prevent leakage from the old four-skill split. Existing old skill directories are audited but must not drive the semantic split.
+open_questions: []
+gaps:
+  - description: New target skill directories do not exist yet, so implementation must create them only after the three semantic specs are approved.
+    refinement_requests:
+      - query: Validate that each generated SKILL.md has matching name/description frontmatter and stays under 200 lines.
+        source_hint: create-skill SKILL.md and research_findings_old_new_skill_directory_existence_and_validation_checklist.yaml
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: The new specs accidentally preserve the old four-skill split or old Cloche/Fzzy names.
+      likelihood: medium
+      impact: high
+      mitigation: Require reviewer pass comparing final specs against the three clarified names and rejecting old names except in migration notes.
+    - scenario: The Fzzy contract skill becomes too implementation-specific and teaches callers to depend on platform registration classes.
+      likelihood: medium
+      impact: high
+      mitigation: Explicitly define property interface, shared companion delegate/accessor, platform provider registration boundary, and caller dependency rule.
+    - scenario: The SPI skill collapses Java and Kotlin patterns into one incorrect delegation idiom.
+      likelihood: medium
+      impact: medium
+      mitigation: Separate Java static facade/Supplier style from Kotlin companion delegation style in acceptance checks.
+  assumptions:
+    - Task is planning/specification only; implementation of SKILL.md files is delegated to later tasks.
+    - Exactly three target skill names are authoritative: fzzy-single-config-contract, minecraft-spi-implementation, minecraft-spi-decision.
+    - Markdown documentation files outside required SKILL.md files are not needed.
+implementation_specification:
+  code_structure: |
+    Target global skill roots under C:/Users/WINDOWS/.agents/skills. Each future skill should contain one SKILL.md with YAML frontmatter name/description and concise body under 200 lines. This plan only defines semantic content contracts for those future files.
+  affected_areas:
+    - C:/Users/WINDOWS/.agents/skills/fzzy-single-config-contract/SKILL.md
+    - C:/Users/WINDOWS/.agents/skills/minecraft-spi-implementation/SKILL.md
+    - C:/Users/WINDOWS/.agents/skills/minecraft-spi-decision/SKILL.md
+  component_details:
+    - component: fzzy-single-config-contract semantic spec
+      responsibility: Describe current Fzzy Config implementation mode for one logical config across platforms/source sets.
+      interfaces:
+        - property interface shared contract
+        - companion delegate/load/refresh accessor
+        - platform provider registration boundary
+      dependencies: []
+      integration_points:
+        - Fzzy Config registration implementation in platform-specific source sets
+        - shared callers depending only on the contract
+    - component: minecraft-spi-implementation semantic spec
+      responsibility: Describe concrete SPI implementation workflow, including ServiceLoaderUtil/findService, provider placement, META-INF/services, and language-specific delegation patterns.
+      interfaces:
+        - ServiceLoaderUtil.findService contract
+        - META-INF/services provider declaration
+        - Kotlin companion delegation pattern
+        - Java static facade or Supplier pattern
+      dependencies: []
+      integration_points:
+        - common API interfaces
+        - version/platform provider source sets
+        - resource service files
+    - component: minecraft-spi-decision semantic spec
+      responsibility: Define when SPI is appropriate versus direct common implementation or platform branches.
+      interfaces:
+        - decision checklist
+        - anti-pattern checklist
+        - escalation to implementation skill
+      dependencies:
+        - component: minecraft-spi-implementation semantic spec
+          relationship: references implementation only after decision criteria pass
+      integration_points:
+        - multi-loader and multi-version source-set design decisions
+contracts:
+  - from_task: T2-fzzy-contract-spec
+    to_task: T2-review-and-validation
+    interface: Fzzy skill content contract
+    format: Includes required concepts: one logical config class, property interface, companion delegate/load/refresh accessor, platform provider implements registration, callers depend on shared contract.
+  - from_task: T2-spi-implementation-spec
+    to_task: T2-spi-decision-spec
+    interface: SPI implementation reference boundary
+    format: Decision skill may link to SPI implementation concepts but must not duplicate full implementation recipes.
+  - from_task: T2-spi-decision-spec
+    to_task: T2-review-and-validation
+    interface: SPI decision content contract
+    format: Includes when-to-use, when-not-to-use, API leakage risk, optional/multiple provider considerations, and routing to implementation skill.
+tasks:
+  - id: T2-fzzy-contract-spec
+    title: Define fzzy-single-config-contract semantic spec
+    description: Define the future skill body for current Fzzy Config implementation mode using the new single-contract design, independent of the old Fzzy split.
+    wave: 1
+    agent: gem-documentation-writer
+    prototype: false
+    covers:
+      - fzzy-single-config-contract
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: c:/Users/WINDOWS/.agents/skills/create-skill/SKILL.md
+        description: Skill structure, frontmatter, and 200-line constraints.
+      - path: /memories/repo/research-fzzy-persistence.md
+        description: Repository-scoped Fzzy persistence notes.
+      - path: /memories/repo/research_fzzy_config_edit_model.md
+        description: Prior Fzzy config edit model research for boundary wording.
+    diagnosis: null
+    failure_modes:
+      - scenario: Spec encourages per-loader callers to depend on platform provider implementation.
+        likelihood: medium
+        impact: high
+        mitigation: Require acceptance check that callers depend only on the shared property contract or companion accessor.
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Do not reuse old fzzy-config-contract-across-loaders or fzzy-dynamic-config-ui split as source of truth.
+      required_test_first: Validate semantic outline against user clarification before writing SKILL.md.
+      target_files:
+        - C:/Users/WINDOWS/.agents/skills/fzzy-single-config-contract/SKILL.md
+      minimal_change: Create one concise skill spec only; no extra reference markdown.
+      acceptance_checks:
+        - Frontmatter name exactly fzzy-single-config-contract.
+        - Description triggers on Fzzy Config one logical config, property interface, companion delegate, platform provider, source sets, RegistryBlockerConfig.kt style.
+        - Body states ideal structure: shared property interface; companion delegate/load/refresh accessor; platform provider implements Fzzy registration; shared callers depend on contract.
+        - Body warns not to expose provider registration classes to shared callers.
+        - SKILL.md stays under 200 lines.
+    research_sources:
+      - research_findings_old_new_skill_directory_existence_and_validation_checklist.yaml
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: documentation
+    audience: developers
+    coverage_matrix:
+      - one logical config across platforms/source sets
+      - property interface contract
+      - companion load/refresh access
+      - platform registration provider boundary
+  - id: T2-spi-implementation-spec
+    title: Define minecraft-spi-implementation semantic spec
+    description: Define the future skill body for concrete Minecraft SPI implementation, including language-specific delegation patterns and service wiring.
+    wave: 1
+    agent: gem-documentation-writer
+    prototype: false
+    covers:
+      - minecraft-spi-implementation
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: c:/Users/WINDOWS/.agents/skills/create-skill/SKILL.md
+        description: Skill structure, frontmatter, and 200-line constraints.
+      - path: d:/Projects/Minecraft/ModSets/src/minecraft/main/kotlin/settingdust/mod_sets/minecraft/util/IdentifierFactory.kt
+        description: Existing Kotlin companion delegation example found by pattern search.
+      - path: d:/Projects/Minecraft/ModSets/src/minecraft/21.1/main/resources/META-INF/services/settingdust.mod_sets.minecraft.util.IdentifierFactory
+        description: Existing META-INF/services provider declaration pattern found by file search.
+    diagnosis: null
+    failure_modes:
+      - scenario: Spec uses Kotlin companion delegation for Java callers or Java static facade for Kotlin callers without distinction.
+        likelihood: medium
+        impact: medium
+        mitigation: Acceptance checks require separate Kotlin and Java sections.
+      - scenario: Spec omits provider placement by source set, causing providers to load in wrong loader/version target.
+        likelihood: medium
+        impact: high
+        mitigation: Require explicit placement rules for API interface, provider class, and META-INF/services file.
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Do not decide whether SPI should be used here; that belongs to minecraft-spi-decision.
+      required_test_first: Validate the implementation checklist includes ServiceLoaderUtil/findService and META-INF/services before writing SKILL.md.
+      target_files:
+        - C:/Users/WINDOWS/.agents/skills/minecraft-spi-implementation/SKILL.md
+      minimal_change: Create one concise skill spec only; no extra reference markdown.
+      acceptance_checks:
+        - Frontmatter name exactly minecraft-spi-implementation.
+        - Description triggers on SPI implementation, ServiceLoaderUtil, findService, META-INF/services, provider placement, Java facade/Supplier, Kotlin companion delegation.
+        - Body separates common interface definition, provider implementation, service resource declaration, and caller facade.
+        - Body distinguishes Kotlin pattern: interface companion delegates by ServiceLoaderUtil.findService.
+        - Body distinguishes Java pattern: static facade or Supplier-backed holder delegates to loaded service.
+        - Body covers optional service and multiple provider handling explicitly.
+        - SKILL.md stays under 200 lines.
+    research_sources:
+      - research_findings_old_new_skill_directory_existence_and_validation_checklist.yaml
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: documentation
+    audience: developers
+    coverage_matrix:
+      - ServiceLoaderUtil.findService
+      - META-INF/services
+      - provider placement
+      - Java delegation pattern
+      - Kotlin delegation pattern
+      - optional/multiple services
+  - id: T2-spi-decision-spec
+    title: Define minecraft-spi-decision semantic spec
+    description: Define the future skill body for deciding whether to introduce SPI in Minecraft multi-loader/multi-version code.
+    wave: 2
+    agent: gem-documentation-writer
+    prototype: false
+    covers:
+      - minecraft-spi-decision
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - T2-spi-implementation-spec
+    conflicts_with: []
+    context_files:
+      - path: c:/Users/WINDOWS/.agents/skills/create-skill/SKILL.md
+        description: Skill structure, frontmatter, and 200-line constraints.
+      - path: /memories/repo/research_multiline_spi_layout.yaml
+        description: Prior repository memory on SPI layout considerations.
+      - path: /memories/repo/research_global_skill_specificity.md
+        description: Prior repository memory on global skill specificity.
+    diagnosis: null
+    failure_modes:
+      - scenario: Decision skill duplicates full implementation recipes and overlaps the implementation skill.
+        likelihood: medium
+        impact: medium
+        mitigation: Keep this skill limited to decision criteria, anti-patterns, and handoff to minecraft-spi-implementation.
+      - scenario: Decision criteria are too broad and recommend SPI for simple one-version differences.
+        likelihood: medium
+        impact: high
+        mitigation: Include when-not-to-use checks for trivial constants, stable common APIs, and code that can stay in existing source-set boundaries.
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Do not copy old cloche-minecraft-spi-decision naming or Cloche-specific framing into the new skill unless directly relevant to source-set context.
+      required_test_first: Validate decision checklist against user description and ensure no implementation recipe duplication.
+      target_files:
+        - C:/Users/WINDOWS/.agents/skills/minecraft-spi-decision/SKILL.md
+      minimal_change: Create one concise skill spec only; no extra reference markdown.
+      acceptance_checks:
+        - Frontmatter name exactly minecraft-spi-decision.
+        - Description triggers on deciding SPI for Minecraft multi-loader/multi-version source sets, API leakage, optional capability, init differences, binary compatibility.
+        - Body defines use SPI when behavior differs behind a stable shared API, provider availability varies, loader/version APIs would leak, or initialization differs.
+        - Body defines avoid SPI when a common implementation is sufficient, a simple source-set split is clearer, or the difference is only data/config.
+        - Body hands off implementation details to minecraft-spi-implementation.
+        - SKILL.md stays under 200 lines.
+    research_sources:
+      - research_findings_old_new_skill_directory_existence_and_validation_checklist.yaml
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: documentation
+    audience: developers
+    coverage_matrix:
+      - SPI decision checklist
+      - anti-pattern checklist
+      - optional/multiple capability decision
+      - implementation handoff boundary
+  - id: T2-review-and-validation
+    title: Review three-skill semantic split and validation constraints
+    description: Review the three drafted specs for correctness, scope separation, naming, trigger descriptions, and skill-format constraints before any old directory deletion.
+    wave: 3
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - exactly three target global skills
+      - migration safety gate
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - T2-fzzy-contract-spec
+      - T2-spi-decision-spec
+    conflicts_with: []
+    context_files:
+      - path: d:/Projects/Minecraft/ModSets/docs/plan/20260524-redesign-skills-from-description/research_findings_old_new_skill_directory_existence_and_validation_checklist.yaml
+        description: Old/new directory audit and checklist constraints.
+      - path: c:/Users/WINDOWS/.agents/skills/create-skill/SKILL.md
+        description: Skill validation requirements.
+    diagnosis: null
+    failure_modes:
+      - scenario: Old directories are removed before replacement skills are validated.
+        likelihood: medium
+        impact: high
+        mitigation: Block deletion until all three new SKILL.md files exist with matching name/description and accepted semantic split.
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Directory audit already found all four old dirs exist and none of the three new dirs existed at audit time.
+      required_test_first: Perform read-only validation of names, frontmatter, descriptions, and line counts.
+      target_files:
+        - C:/Users/WINDOWS/.agents/skills/fzzy-single-config-contract/SKILL.md
+        - C:/Users/WINDOWS/.agents/skills/minecraft-spi-implementation/SKILL.md
+        - C:/Users/WINDOWS/.agents/skills/minecraft-spi-decision/SKILL.md
+      minimal_change: Review only; do not modify files in reviewer task.
+      acceptance_checks:
+        - Exactly three new skill specs exist, no fourth replacement skill is introduced.
+        - Each skill name matches its directory and frontmatter.
+        - Each description contains concrete trigger phrases.
+        - No spec depends on old split or old names as semantic source of truth.
+        - No SKILL.md exceeds 200 lines.
+        - Deletion of old directories remains a separate gated task.
+    research_sources:
+      - research_findings_old_new_skill_directory_existence_and_validation_checklist.yaml
+    requires_review: true
+    review_depth: full
+    review_security_sensitive: false
+    validation_matrix: []
+    flows: []
+    fixtures: {}
+    test_data: []
+    cleanup: false
+    visual_regression: {}
+    environment: null
+    requires_approval: false
+    devops_security_sensitive: false
+    task_type: null
+    audience: null
+    coverage_matrix: []
+extra:
+  prd_update_recommended: false
+  prd_update_reason: null

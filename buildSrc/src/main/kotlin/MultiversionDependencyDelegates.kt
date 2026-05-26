@@ -62,7 +62,7 @@ val MultiversionDependencies.mixinextras: MultiversionDependencySpec by maven(
 val MultiversionDependencies.preloadingTricks: MultiversionDependencySpec by maven(
     group = "settingdust.preloading_tricks",
     artifact = "PreloadingTricks",
-    version = "3.6.0",
+    version = "3.7.2",
 )
 
 val MultiversionDependencies.fabricLanguageKotlin: MultiversionDependencySpec by maven(

@@ -1,0 +1,197 @@
+plan_id: 20260524-redesign-skills-from-description
+objective: Audit current global skill directories before deletion and map constraints for fresh redesign.
+focus_area: old/new skill directory existence and validation checklist
+created_at: 2026-05-24
+created_by: GitHub Copilot (GPT-5.3-Codex)
+status: completed
+tldr: |
+  - Audited 4 old skill directories and 3 new target directories under C:/Users/WINDOWS/.agents/skills.
+  - All 4 old directories exist and each has SKILL.md with both required fields (name, description).
+  - None of the 3 new directories currently exist.
+  - Old directory deletion can be gated by a checklist derived from field-level validation.
+  - Scope-specific blocker: new target directories are absent at audit time.
+research_metadata:
+  methodology: execution_subagent PowerShell read-only audit with existence and regex field checks
+  scope: global skill directory filesystem audit for old/new sets defined in task T1
+  confidence: high
+  coverage: 100
+  decision_blockers: 1
+  research_blockers: 0
+files_analyzed:
+  - file: SKILL.md
+    path: C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders/SKILL.md
+    purpose: validate old skill manifest presence and required fields
+    key_elements:
+      - element: name
+        type: pattern
+        location: C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders/SKILL.md
+        description: line matching ^name:\\s+ is present
+        language: markdown
+      - element: description
+        type: pattern
+        location: C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders/SKILL.md
+        description: line matching ^description:\\s+ is present
+        language: markdown
+    lines: 44
+  - file: SKILL.md
+    path: C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+    purpose: validate old skill manifest presence and required fields
+    key_elements:
+      - element: name
+        type: pattern
+        location: C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+        description: line matching ^name:\\s+ is present
+        language: markdown
+      - element: description
+        type: pattern
+        location: C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+        description: line matching ^description:\\s+ is present
+        language: markdown
+    lines: 43
+  - file: SKILL.md
+    path: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+    purpose: validate old skill manifest presence and required fields
+    key_elements:
+      - element: name
+        type: pattern
+        location: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+        description: line matching ^name:\\s+ is present
+        language: markdown
+      - element: description
+        type: pattern
+        location: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+        description: line matching ^description:\\s+ is present
+        language: markdown
+    lines: 52
+  - file: SKILL.md
+    path: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-patterns/SKILL.md
+    purpose: validate old skill manifest presence and required fields
+    key_elements:
+      - element: name
+        type: pattern
+        location: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-patterns/SKILL.md
+        description: line matching ^name:\\s+ is present
+        language: markdown
+      - element: description
+        type: pattern
+        location: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-patterns/SKILL.md
+        description: line matching ^description:\\s+ is present
+        language: markdown
+    lines: 49
+patterns_found:
+  - category: structure
+    pattern: one markdown manifest per skill directory
+    description: each audited old skill directory contains exactly one markdown file and it is SKILL.md
+    examples:
+      - file: SKILL.md
+        location: C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders
+        snippet: md_count=1, md_files=SKILL.md
+      - file: SKILL.md
+        location: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-patterns
+        snippet: md_count=1, md_files=SKILL.md
+    prevalence: common
+  - category: naming
+    pattern: frontmatter-like required fields in SKILL.md
+    description: old skill manifests include both name and description keys detectable by regex anchors
+    examples:
+      - file: SKILL.md
+        location: C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+        snippet: has_name=True, has_description=True
+      - file: SKILL.md
+        location: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+        snippet: has_name=True, has_description=True
+    prevalence: common
+  - category: architecture
+    pattern: redesign target directories are absent pre-rebuild
+    description: all listed new directories are not yet present in filesystem
+    examples:
+      - file: fzzy-single-config-contract
+        location: C:/Users/WINDOWS/.agents/skills/fzzy-single-config-contract
+        snippet: exists=False
+      - file: minecraft-spi-implementation
+        location: C:/Users/WINDOWS/.agents/skills/minecraft-spi-implementation
+        snippet: exists=False
+    prevalence: common
+related_architecture:
+  components_relevant_to_domain:
+    - component: old skill directories
+      responsibility: hold existing global skills pending redesign replacement
+      location: C:/Users/WINDOWS/.agents/skills
+      relationship_to_domain: source set for deletion/rebuild decision boundary
+    - component: new skill directories
+      responsibility: target names for rebuilt skill split
+      location: C:/Users/WINDOWS/.agents/skills
+      relationship_to_domain: destination set currently missing
+  interfaces_used_by_domain:
+    - interface: SKILL.md required keys
+      location: C:/Users/WINDOWS/.agents/skills/*/SKILL.md
+      usage_pattern: validation checks for name and description key presence
+  data_flow_involving_domain: old/new directory lists -> existence and manifest checks -> checklist booleans used for redesign gating
+  key_relationships_to_domain:
+    - from: task T1 old_dirs list
+      to: filesystem directories
+      relationship: imports
+    - from: filesystem directories
+      to: SKILL.md manifests
+      relationship: composes
+related_technology_stack:
+  languages_used_in_domain: [PowerShell, Markdown]
+  frameworks_used_in_domain:
+    - name: none
+      usage_in_domain: direct filesystem inspection only
+  libraries_used_in_domain:
+    - name: built-in PowerShell cmdlets
+      purpose_in_domain: Test-Path, Get-ChildItem, Get-Content, Select-String for audit extraction
+  external_apis_used_in_domain:
+    - name: none
+      integration_point: local filesystem only
+related_conventions:
+  naming_patterns_in_domain: skill directory names are kebab-case and map directly to scope-specific capability names
+  structure_of_domain: one directory per skill; one SKILL.md manifest per directory in audited old set
+  error_handling_in_domain: missing dirs/manifests surfaced as explicit boolean flags and -1 line sentinel
+  testing_in_domain: read-only audit via scripted checks and summary/checklist booleans
+  documentation_in_domain: SKILL.md acts as primary per-skill metadata document
+related_dependencies:
+  internal:
+    - component: task input lists
+      relationship_to_domain: defines exact audit target set
+      direction: inbound
+    - component: checklist booleans
+      relationship_to_domain: derived outputs for deletion/rebuild gating
+      direction: outbound
+  external:
+    - name: Windows filesystem at C:/Users/WINDOWS/.agents/skills
+      purpose_for_domain: storage location for global skill directories
+    - name: PowerShell runtime
+      purpose_for_domain: audit execution and field validation
+
+domain_security_considerations:
+  sensitive_areas:
+    - area: destructive operations risk
+      location: C:/Users/WINDOWS/.agents/skills
+      concern: deletion should be conditioned on completed audit and replacement readiness flags
+  authentication_patterns_in_domain: local user filesystem access; no auth flow observed
+  authorization_patterns_in_domain: inherited OS file permissions; no explicit policy file found in scope
+  data_validation_in_domain: regex checks for required keys and explicit existence checks for directories/manifests
+
+testing_patterns:
+  framework: none
+  coverage_areas: [directory existence, markdown file count, SKILL.md required fields]
+  test_organization: one-pass scripted audit emitting normalized records and aggregate summary
+  mock_patterns: []
+
+open_questions:
+  - question: Should old directory deletion require all 3 new directories to exist first, or only validated design specs?
+    context: checklist currently shows all_new_exist=False while old manifests are valid
+    type: decision_blocker
+    affects: [deletion sequencing, redesign rollout order]
+
+gaps:
+  - area: new target directory materialization
+    description: none of the listed redesign target directories currently exist
+    impact: decision_blocker
+    affects: [migration readiness, deletion safety gate]
+  - area: manifest-level validation for new directories
+    description: cannot validate new SKILL.md name/description fields because directories are absent
+    impact: research_blocker
+    affects: [new-skill readiness checklist]

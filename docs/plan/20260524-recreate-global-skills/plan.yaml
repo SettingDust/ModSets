@@ -1,0 +1,391 @@
+plan_id: 20260524-recreate-global-skills
+objective: Delete and recreate global skill directories for Fzzy cross-platform config contract, dynamic/generated Fzzy config UI, SPI decision criteria, and SPI implementation patterns.
+created_at: "2026-05-24T00:00:00+08:00"
+created_by: gem-planner
+status: pending
+research_confidence: high
+plan_metrics:
+  wave_1_task_count: 1
+  total_dependencies: 4
+  risk_score: medium
+tldr: |
+  Rebuild four global skills from a clean slate by deleting existing skill directories, recreating each SKILL.md with concise YAML frontmatter (name + description), and validating line-count and scope constraints. The plan preserves only requested artifacts and avoids any extra markdown documentation.
+open_questions: []
+gaps:
+  - description: AGENTS.md and docs/PRD.yaml are not present in this workspace; planning uses user-provided objective and existing skill artifacts as the source of truth.
+    refinement_requests:
+      - query: Provide AGENTS.md if repository-specific planning conventions are required beyond current constraints.
+        source_hint: workspace root
+patterns_found:
+  - name: Skill frontmatter contract
+    description: Existing global skills use YAML frontmatter with stable identifiers and concise trigger descriptions, followed by short actionable sections.
+    confidence: 0.95
+  - name: Topic-scoped skill isolation
+    description: Fzzy config contract/UI guidance and SPI decision/pattern guidance are maintained as separate skill directories to keep invocation intent precise.
+    confidence: 0.9
+pre_mortem:
+  overall_risk_level: medium
+  critical_failure_modes:
+    - scenario: Deletion step removes unintended paths outside the four confirmed global skill directories.
+      likelihood: low
+      impact: critical
+      mitigation: Restrict deletion to the four absolute target directories and verify path exact-match before executing removal.
+    - scenario: Recreated SKILL.md files exceed 200 lines or miss required frontmatter fields.
+      likelihood: medium
+      impact: high
+      mitigation: Apply a post-write structural validation gate checking frontmatter keys and per-file line count before task completion.
+    - scenario: Rebuilt skills drift from requested focus areas and become too generic.
+      likelihood: medium
+      impact: medium
+      mitigation: Use the four explicit focus areas as acceptance criteria and reject content that omits Fzzy/Cloche/Minecraft-specific terminology.
+  assumptions:
+    - User confirmation to delete and recreate existing directories remains valid for this execution.
+    - Only SKILL.md files are required outputs; no additional markdown documentation should be produced.
+    - Target skill directories are writable in the current environment.
+implementation_specification:
+  code_structure: |
+    Operate directly in C:\\Users\\WINDOWS\\.agents\\skills\\<skill-name> directories. First clear existing directories, then recreate one SKILL.md in each directory with concise frontmatter and focused operational guidance. Finish with validation checks for file count, frontmatter keys, and line limits.
+  affected_areas:
+    - C:\\Users\\WINDOWS\\.agents\\skills\\fzzy-config-contract-across-loaders
+    - C:\\Users\\WINDOWS\\.agents\\skills\\fzzy-dynamic-config-ui
+    - C:\\Users\\WINDOWS\\.agents\\skills\\cloche-minecraft-spi-decision
+    - C:\\Users\\WINDOWS\\.agents\\skills\\cloche-minecraft-spi-patterns
+  component_details:
+    - component: Skill directory reset
+      responsibility: Remove old directory contents for the four confirmed target skills and recreate clean directories.
+      interfaces:
+        - filesystem remove directory
+        - filesystem create directory
+      dependencies: []
+      integration_points:
+        - C:\\Users\\WINDOWS\\.agents\\skills\\*
+    - component: Fzzy skill authoring set
+      responsibility: Recreate SKILL.md for cross-loader config contract and dynamic config UI patterns.
+      interfaces:
+        - SKILL.md with YAML frontmatter name + description
+      dependencies:
+        - component: Skill directory reset
+          relationship: Requires clean target directories before writing files.
+      integration_points:
+        - fzzy-config-contract-across-loaders/SKILL.md
+        - fzzy-dynamic-config-ui/SKILL.md
+    - component: SPI skill authoring set
+      responsibility: Recreate SKILL.md for SPI decision criteria and SPI implementation delegation patterns.
+      interfaces:
+        - SKILL.md with YAML frontmatter name + description
+      dependencies:
+        - component: Skill directory reset
+          relationship: Requires clean target directories before writing files.
+      integration_points:
+        - cloche-minecraft-spi-decision/SKILL.md
+        - cloche-minecraft-spi-patterns/SKILL.md
+    - component: Constraint validation gate
+      responsibility: Verify each recreated file satisfies line limit, frontmatter, and scope constraints.
+      interfaces:
+        - validation checklist output
+      dependencies:
+        - component: Fzzy skill authoring set
+          relationship: Consumes recreated Fzzy SKILL.md artifacts.
+        - component: SPI skill authoring set
+          relationship: Consumes recreated SPI SKILL.md artifacts.
+      integration_points:
+        - all four SKILL.md files
+contracts:
+  - from_task: task-1-reset-global-skill-directories
+    to_task: task-2-recreate-fzzy-skills
+    interface: Clean, existing directories with no legacy SKILL.md content.
+    format: Filesystem state contract.
+  - from_task: task-1-reset-global-skill-directories
+    to_task: task-3-recreate-spi-skills
+    interface: Clean, existing directories with no legacy SKILL.md content.
+    format: Filesystem state contract.
+  - from_task: task-2-recreate-fzzy-skills
+    to_task: task-4-validate-skill-constraints
+    interface: Two Fzzy SKILL.md files with frontmatter and concise topic-specific content.
+    format: Markdown files under skill directories.
+  - from_task: task-3-recreate-spi-skills
+    to_task: task-4-validate-skill-constraints
+    interface: Two SPI SKILL.md files with frontmatter and concise topic-specific content.
+    format: Markdown files under skill directories.
+tasks:
+  - id: task-1-reset-global-skill-directories
+    title: Delete and recreate the four target global skill directories
+    description: Remove old versions of the four confirmed global skill directories and recreate them as empty directories to guarantee a clean rebuild baseline.
+    wave: 1
+    agent: gem-implementer
+    prototype: false
+    covers:
+      - directory deletion and recreation baseline
+      - strict scope control for target paths
+    priority: high
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies: []
+    conflicts_with: []
+    context_files:
+      - path: C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders/SKILL.md
+        description: Existing skill content to be replaced by clean rebuild.
+      - path: C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+        description: Existing skill content to be replaced by clean rebuild.
+      - path: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+        description: Existing skill content to be replaced by clean rebuild.
+    diagnosis:
+      root_cause: Legacy content should not be incrementally edited because user requested full deletion and recreation.
+      fix_recommendations: Use exact absolute path checks and rebuild directories from scratch before writing new files.
+      injected_at: "2026-05-24"
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Initial DAG created from explicit user request and confirmed deletion strategy.
+        timestamp: "2026-05-24T00:00:00+08:00"
+    estimated_effort: small
+    estimated_files: 0
+    estimated_lines: 0
+    focus_area: global-skill-directory-reset
+    verification:
+      - Confirm only the four target directories are removed and recreated.
+      - Confirm each target directory exists and is empty before authoring tasks begin.
+    acceptance_criteria:
+      - Exactly four target directories are reset.
+      - No non-target directory under C:/Users/WINDOWS/.agents/skills is modified.
+    success_criteria:
+      - reset.targets_processed == 4
+      - reset.non_target_changes == 0
+    failure_modes:
+      - scenario: Mistyped path causes deletion outside requested scope.
+        likelihood: low
+        impact: high
+        mitigation: Validate target path list and enforce exact-match deletion.
+    tech_stack:
+      - Windows filesystem
+      - Markdown skill directory conventions
+    test_coverage: null
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - User already approved delete-and-rebuild strategy.
+      required_test_first: Verify target path list before deletion.
+      target_files:
+        - C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders
+        - C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui
+        - C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision
+      minimal_change: Restrict filesystem operations strictly to requested directories.
+      acceptance_checks:
+        - directory_count_reset == 4
+    research_sources:
+      - user_request.task_clarifications
+      - /memories/repo/research_global_skill_specificity.md
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+  - id: task-2-recreate-fzzy-skills
+    title: Recreate Fzzy cross-loader contract and dynamic UI skill files
+    description: Author fresh SKILL.md files for fzzy-config-contract-across-loaders and fzzy-dynamic-config-ui with concise frontmatter and focused guidance.
+    wave: 2
+    agent: gem-skill-creator
+    prototype: false
+    covers:
+      - Fzzy cross-platform configuration contract guidance
+      - Fzzy dynamic/generated configuration UI guidance
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-1-reset-global-skill-directories
+    conflicts_with: []
+    context_files:
+      - path: C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders/SKILL.md
+        description: Target file to recreate from scratch.
+      - path: C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+        description: Target file to recreate from scratch.
+      - path: /memories/repo/research_fzzy_config_edit_model.md
+        description: Repository memory for persistence and edit model constraints.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Split by topic family to keep per-task file count within limits and enable parallel authoring.
+        timestamp: "2026-05-24T00:00:00+08:00"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 180
+    focus_area: fzzy-global-skills-rebuild
+    verification:
+      - Frontmatter includes only required name and description keys.
+      - Both SKILL.md files remain under 200 lines each.
+      - Content explicitly references Fzzy EntryCreator/EntryTransient and cross-loader contract patterns.
+    acceptance_criteria:
+      - fzzy-config-contract-across-loaders/SKILL.md exists with concise contract guidance.
+      - fzzy-dynamic-config-ui/SKILL.md exists with concise dynamic UI generation guidance.
+      - No extra markdown files are created in these directories.
+    success_criteria:
+      - fzzy_skill_files_created == 2
+      - each_file.line_count < 200
+      - frontmatter_keys == ["name", "description"]
+    failure_modes:
+      - scenario: Files contain verbose or generic content that omits required Fzzy-specific triggers.
+        likelihood: medium
+        impact: medium
+        mitigation: Use focus-area acceptance checks before marking task complete.
+    tech_stack:
+      - Markdown
+      - YAML frontmatter
+      - Fzzy Config concepts
+    test_coverage: null
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Existing skills already define target focus areas.
+      required_test_first: Verify both target directories exist and are empty.
+      target_files:
+        - C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders/SKILL.md
+        - C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+      minimal_change: Create only the two requested SKILL.md files.
+      acceptance_checks:
+        - line_limit_and_frontmatter_validation_passed
+    research_sources:
+      - /memories/repo/research_dynamic_rule_config_ui.yaml
+      - /memories/repo/research_fzzy_config_edit_model.md
+      - C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders/SKILL.md
+      - C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+  - id: task-3-recreate-spi-skills
+    title: Recreate SPI decision and implementation pattern skill files
+    description: Author fresh SKILL.md files for cloche-minecraft-spi-decision and cloche-minecraft-spi-patterns with concise frontmatter and loader/version-focused guidance.
+    wave: 2
+    agent: gem-skill-creator
+    prototype: false
+    covers:
+      - SPI adoption decision criteria for Cloche/Minecraft loaders
+      - SPI implementation delegation and ServiceLoader patterns
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-1-reset-global-skill-directories
+    conflicts_with: []
+    context_files:
+      - path: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+        description: Target file to recreate from scratch.
+      - path: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-patterns/SKILL.md
+        description: Target file to recreate from scratch.
+      - path: /memories/repo/research_multiline_spi_layout.yaml
+        description: Repository memory for source-set and SPI layout conventions.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Split by topic family to keep tasks atomic and parallelizable.
+        timestamp: "2026-05-24T00:00:00+08:00"
+    estimated_effort: small
+    estimated_files: 2
+    estimated_lines: 180
+    focus_area: spi-global-skills-rebuild
+    verification:
+      - Frontmatter includes only required name and description keys.
+      - Both SKILL.md files remain under 200 lines each.
+      - Content explicitly references source sets, META-INF/services, and ServiceLoader delegation.
+    acceptance_criteria:
+      - cloche-minecraft-spi-decision/SKILL.md exists with decision criteria and anti-pattern boundaries.
+      - cloche-minecraft-spi-patterns/SKILL.md exists with implementation/delegation patterns.
+      - No extra markdown files are created in these directories.
+    success_criteria:
+      - spi_skill_files_created == 2
+      - each_file.line_count < 200
+      - frontmatter_keys == ["name", "description"]
+    failure_modes:
+      - scenario: SPI guidance omits loader-version matrix and becomes non-actionable for Cloche projects.
+        likelihood: medium
+        impact: medium
+        mitigation: Require loader/version/source-set coverage in acceptance checks.
+    tech_stack:
+      - Markdown
+      - YAML frontmatter
+      - Java ServiceLoader SPI conventions
+    test_coverage: null
+    debugger_diagnosis: null
+    implementation_handoff:
+      do_not_reinvestigate:
+        - Existing SPI skills define the exact two target topics.
+      required_test_first: Verify both SPI target directories exist and are empty.
+      target_files:
+        - C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+        - C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-patterns/SKILL.md
+      minimal_change: Create only the two requested SKILL.md files.
+      acceptance_checks:
+        - line_limit_and_frontmatter_validation_passed
+    research_sources:
+      - /memories/repo/research_multiline_spi_layout.yaml
+      - C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+      - C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-patterns/SKILL.md
+    requires_review: false
+    review_depth: lightweight
+    review_security_sensitive: false
+  - id: task-4-validate-skill-constraints
+    title: Validate rebuilt skill files against request constraints
+    description: Run a final constraint gate across all four recreated SKILL.md files covering path scope, frontmatter keys, line limits, and no-extra-doc output.
+    wave: 3
+    agent: gem-reviewer
+    prototype: false
+    covers:
+      - line count and frontmatter validation
+      - no-extra-markdown constraint enforcement
+      - plan completion readiness
+    priority: medium
+    status: pending
+    flags:
+      flaky: false
+      retries_used: 0
+    dependencies:
+      - task-2-recreate-fzzy-skills
+      - task-3-recreate-spi-skills
+    conflicts_with: []
+    context_files:
+      - path: C:/Users/WINDOWS/.agents/skills/fzzy-config-contract-across-loaders/SKILL.md
+        description: Rebuilt Fzzy contract skill to validate.
+      - path: C:/Users/WINDOWS/.agents/skills/fzzy-dynamic-config-ui/SKILL.md
+        description: Rebuilt Fzzy dynamic UI skill to validate.
+      - path: C:/Users/WINDOWS/.agents/skills/cloche-minecraft-spi-decision/SKILL.md
+        description: Rebuilt SPI decision skill to validate.
+    planning_pass: 1
+    planning_history:
+      - pass: 1
+        reason: Add explicit quality gate before marking rebuild complete.
+        timestamp: "2026-05-24T00:00:00+08:00"
+    estimated_effort: small
+    estimated_files: 3
+    estimated_lines: 30
+    focus_area: rebuild-constraint-validation
+    verification:
+      - Count lines in each SKILL.md and confirm < 200.
+      - Parse frontmatter and confirm required keys are present and correct.
+      - Confirm no additional markdown files were created outside the four SKILL.md outputs.
+    acceptance_criteria:
+      - All four SKILL.md files pass line-limit and frontmatter checks.
+      - Output scope is limited to requested target directories and SKILL.md files.
+      - Validation findings are explicit and reproducible.
+    success_criteria:
+      - validation.files_checked == 4
+      - validation.failed == 0
+      - validation.extra_markdown_files == 0
+    failure_modes:
+      - scenario: Validation misses hidden or nested markdown files introduced during rebuild.
+        likelihood: low
+        impact: medium
+        mitigation: Perform recursive markdown file scan limited to the four target directories.
+    requires_review: true
+    review_depth: standard
+    review_security_sensitive: false
+    research_sources:
+      - user_request.constraints
+      - /memories/repo/research_plan_conventions.md
+extra:
+  plan_path: docs/plan/20260524-recreate-global-skills/plan.yaml
+  prd_update_recommended: false
+  prd_update_reason: null

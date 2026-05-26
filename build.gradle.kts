@@ -4,9 +4,9 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import com.github.jengelman.gradle.plugins.shadow.transformers.PreserveFirstFoundResourceTransformer
 import earth.terrarium.cloche.INCLUDE_TRANSFORMED_OUTPUT_ATTRIBUTE
 import earth.terrarium.cloche.REMAPPED_ATTRIBUTE
+import earth.terrarium.cloche.api.attributes.DependencyNamespaceAttribute
 import earth.terrarium.cloche.api.attributes.IncludeTransformationStateAttribute
 import earth.terrarium.cloche.api.attributes.MinecraftModLoader
-import earth.terrarium.cloche.api.attributes.RemapNamespaceAttribute
 import earth.terrarium.cloche.api.attributes.TargetAttributes
 import earth.terrarium.cloche.api.metadata.CommonMetadata
 import earth.terrarium.cloche.api.metadata.FabricMetadata
@@ -174,7 +174,6 @@ cloche {
                 }
             }
         }
-
     }
 
     val fabric211 = fabric("fabric:21.1") {
@@ -537,7 +536,7 @@ cloche {
                     attribute(INCLUDE_TRANSFORMED_OUTPUT_ATTRIBUTE, false)
                     attribute(IncludeTransformationStateAttribute.ATTRIBUTE, IncludeTransformationStateAttribute.None)
                     attribute(REMAPPED_ATTRIBUTE, true)
-                    attribute(RemapNamespaceAttribute.ATTRIBUTE, RemapNamespaceAttribute.INITIAL)
+                    attribute(DependencyNamespaceAttribute.ARTIFACT, DependencyNamespaceAttribute.NAMED)
                 }
 
                 outgoing.artifact(neoforgeMergedDevJar)
@@ -598,12 +597,10 @@ cloche {
 
     neoforge("version:neoforge:21.1") {
         minecraftVersion = "1.21.1"
-
     }
 
     neoforge("version:neoforge:26.1") {
         minecraftVersion = "26.1.2"
-
     }
 
     // endregion
@@ -640,7 +637,9 @@ cloche {
 
                         else -> {
                             legacyClasspath(multiversionDependencies.klf)
-                            legacyClasspath(multiversionDependencies.preloadingTricks) { isTransitive = false }
+                            legacyClasspath(multiversionDependencies.preloadingTricks) {
+                                isTransitive = false
+                            }
                         }
                     }
                 }

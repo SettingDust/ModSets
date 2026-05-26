@@ -8,7 +8,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import earth.terrarium.cloche.REMAPPED_ATTRIBUTE
-import earth.terrarium.cloche.api.attributes.RemapNamespaceAttribute
+import earth.terrarium.cloche.api.attributes.DependencyNamespaceAttribute
 import earth.terrarium.cloche.api.target.MinecraftTarget
 import earth.terrarium.cloche.util.fromJars
 import org.apache.tools.zip.ZipEntry
@@ -158,7 +158,7 @@ fun Project.configureFinalJar(
             outgoing.variants.create("remapped") {
                 attributes {
                     attribute(REMAPPED_ATTRIBUTE, true)
-                    attribute(RemapNamespaceAttribute.ATTRIBUTE, RemapNamespaceAttribute.INITIAL)
+                    attribute(DependencyNamespaceAttribute.ARTIFACT, DependencyNamespaceAttribute.NAMED)
                 }
                 artifact(shadowMergedDevJar)
             }
