@@ -17,7 +17,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Execute Gradle build
-        run: gradle build
+        run: ./gradlew build
 
       - name: Git Status
         run: |

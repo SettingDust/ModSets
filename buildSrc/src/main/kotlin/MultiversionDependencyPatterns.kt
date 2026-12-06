@@ -1,4 +1,5 @@
-package settingdust.cloche_template.buildsrc
+// Adapted from settingdust/cloche-template; Apache-2.0. See buildSrc/LICENSE.
+package cloche.standard
 
 import earth.terrarium.cloche.api.attributes.MinecraftModLoader
 
@@ -8,5 +9,5 @@ fun loaderArtifactOverrides(vararg artifacts: Pair<MinecraftModLoader, String>):
 }
 
 fun versionLoaderMcVersionPattern(version: String): MultiversionResolver = { loader, mcVersion ->
-    "$version-${loader.name.lowercase()},${mcVersion.value}"
+    "$version-${loader.name.lowercase()},${mcVersion}"
 }

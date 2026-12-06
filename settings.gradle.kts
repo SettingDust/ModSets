@@ -1,16 +1,11 @@
 // #region Plugin Management
 
-dependencyResolutionManagement {
-    pluginManagement {
-        repositories {
-            mavenCentral()
-            gradlePluginPortal()
-            maven("https://maven.msrandom.net/repository/cloche")
-            maven("https://raw.githubusercontent.com/settingdust/maven/main/repository/") {
-                name = "SettingDust's Maven"
-            }
-            mavenLocal()
-        }
+pluginManagement {
+    repositories {
+        maven("https://settingdust-maven.web.app/maven/")
+        gradlePluginPortal()
+        mavenCentral()
+        maven("https://maven.msrandom.net/repository/cloche")
     }
 }
 

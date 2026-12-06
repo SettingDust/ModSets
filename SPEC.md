@@ -10,9 +10,9 @@ C5|Rule/model serialization uses Mojang Codec/MapCodec; Gson only for raw JSON I
 C6|Generated rule UI uses EntryTransient; Fzzy must not persist generated rule values.
 C7|Disabled mods state is separate from rules and stored in config/mod_sets/disabled_mods.json.
 C8|Full verification command is ./gradlew.bat build.
-C9|Copier update may overwrite matching local files; preserve local behavior by comparing against HEAD before accepting generated output.
+C9|Maintain buildSrc by comparing the cloche-project standard sources with local changes; do not regenerate this project from Copier.
 C10|Project language setting must move to Kotlin so minecraft source sets can compile Kotlin.
-C11|Template-owned files may adopt Copier output; project-specific topology, ids, dependencies, services, and runtime behavior must be merged intentionally.
+C11|Keep the ModSets target graph, ids, dependencies, services, and runtime packaging in project-owned configuration when merging standard build logic.
 C12|Minecraft source-set classes live under settingdust.mod_sets.minecraft package tree to avoid module classloader conflicts.
 C13|Old settingdust.mod_sets.game package is renamed to settingdust.mod_sets.minecraft; other minecraft source-set classes keep relative paths under the minecraft package tree.
 C14|Minecraft source-set code is Kotlin except mixin classes, which may remain Java.
@@ -38,7 +38,7 @@ I5|Fzzy config id mod_sets:rules: transient generated rule screen.
 I6|Rule entry types: label,toggle,choice,mod_set_group,group.
 I7|ServiceLoader adapters: ComponentAdapter, RuleEntryCodecAdapter, IdentifierFactory, MinecraftAdapter, ModSetsCommonConfig, ModSetsRulesConfig.
 I8|Legacy rules[].controller JSON migrates to entries[] with .bak backup.
-I9|Copier config .copier-answers.yml controls template update answers, including language.
+I9|Project identity and source language are configured by Gradle; legacy Copier answers are not build inputs.
 I10|Kotlin source roots may exist under src/*/main/kotlin while Java source roots may keep project code that is not migrated.
 I11|META-INF/services files declare every ServiceLoader/SPI implementation used at runtime, including loader adapters, entrypoints, config adapters, rule codec adapters, and bootstrapper-related services.
 I12|RuleEntryDefinition exposes or registers a Fzzy entry factory; ModSetsRulesEntryCreator renders through registry, not type when chains.
@@ -69,8 +69,8 @@ V9|SavingData abstraction is absent; load/save side effects are explicit entrypo
 V10|Common source set must not depend on net.minecraft ResourceLocation/Identifier classes.
 V11|Old controller/YACL runtime model is absent from rule rendering path.
 V12|./gradlew.bat build passes after structural changes.
-V13|Before resolving Copier output, conflicts are compared against HEAD so project-specific code is not lost.
-V14|Minecraft source sets support Kotlin after template update.
+V13|Verify standard build logic updates against the project-specific graph, service resources, and packaged artifacts.
+V14|Minecraft source sets compile Kotlin after build logic updates.
 V15|Generated Kotlin loader/bootstrap replacements preserve existing entrypoint registration, ServiceLoader contracts, and explicit config load side effects.
 V16|Every SPI implementation package/class move updates matching META-INF/services provider files; no service file points to a deleted or wrong package class.
 V17|Minecraft source-set packages avoid loader/module conflicts: game package is renamed to minecraft; other minecraft classes are under the same minecraft package tree by relative path.

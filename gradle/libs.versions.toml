@@ -1,0 +1,6 @@
+[versions]
+fabricLoader = "0.20.1"
+forge1201 = "47.4.29"
+neoforge1211 = "21.1.268"
+neoforge2612 = "26.1.2.130"
+preloadingTricks = "3.8.0"

@@ -1,4 +1,5 @@
-package settingdust.cloche_template.buildsrc
+// Adapted from settingdust/cloche-template; Apache-2.0. See buildSrc/LICENSE.
+package cloche.standard
 
 import earth.terrarium.cloche.api.attributes.MinecraftModLoader
 import org.gradle.api.Named
@@ -8,7 +9,7 @@ import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.kotlin.dsl.the
 import javax.inject.Inject
 
-typealias MultiversionResolver = (MinecraftModLoader, MinecraftVersion) -> String?
+typealias MultiversionResolver = (MinecraftModLoader, String) -> String?
 
 open class MultiversionDependencySpec @Inject constructor(private val dependencyName: String) : Named {
     var group: String? = null
@@ -41,13 +42,17 @@ open class MultiversionDependencySpec @Inject constructor(private val dependency
 
     fun resolve(
         loader: MinecraftModLoader,
-        mcVersion: MinecraftVersion,
+        mcVersion: String,
         project: Project,
     ): ExternalModuleDependency {
+        fun mapped(resolver: MultiversionResolver?, fallback: String?): String? =
+            if (resolver == null) fallback else requireNotNull(resolver(loader, mcVersion)) {
+                "Dependency $name has no mapping for $loader / $mcVersion"
+            }
         return resolveDependency(
-            groupResolver?.invoke(loader, mcVersion) ?: group,
-            artifactResolver?.invoke(loader, mcVersion) ?: artifact,
-            versionResolver?.invoke(loader, mcVersion) ?: version,
+            mapped(groupResolver, group),
+            mapped(artifactResolver, artifact),
+            mapped(versionResolver, version),
             project,
         )
     }

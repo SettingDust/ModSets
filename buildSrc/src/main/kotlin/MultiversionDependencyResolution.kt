@@ -1,4 +1,5 @@
-package settingdust.cloche_template.buildsrc
+// Adapted from settingdust/cloche-template; Apache-2.0. See buildSrc/LICENSE.
+package cloche.standard
 
 import earth.terrarium.cloche.api.attributes.MinecraftModLoader
 import earth.terrarium.cloche.api.target.FabricTarget
@@ -13,11 +14,11 @@ fun MinecraftTarget.multiversionLoader(): MinecraftModLoader = when (this) {
     is FabricTarget -> MinecraftModLoader.fabric
     is ForgeTarget -> MinecraftModLoader.forge
     is NeoforgeTarget -> MinecraftModLoader.neoforge
-    else -> MinecraftModLoader.common
+    else -> error("Unsupported dependency target ${name}: ${javaClass.name}")
 }
 
 fun MultiversionDependencySpec.resolve(target: MinecraftTarget, project: Project): ExternalModuleDependency =
-    resolve(target.multiversionLoader(), target.minecraftVersionEnum(), project)
+    resolve(target.multiversionLoader(), target.minecraftVersion.get(), project)
 
 operator fun DependencyCollector.invoke(target: MinecraftTarget, project: Project, spec: MultiversionDependencySpec) {
     add(spec.resolve(target, project))
