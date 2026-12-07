@@ -5,6 +5,7 @@ import earth.terrarium.cloche.api.attributes.MinecraftModLoader
 import earth.terrarium.cloche.api.metadata.CommonMetadata
 import earth.terrarium.cloche.api.target.*
 import net.msrandom.minecraftcodev.core.utils.lowerCamelCaseGradleName
+import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.jvm.tasks.Jar
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -37,20 +38,92 @@ repositories {
 val fzzy = multiversionDependencies.create("fzzyConfig") {
     group = "me.fzzyhmstrs"
     artifact = "fzzy_config"
-    version = "0.7.6"
+    version = "0.7.7"
     resolve(version = { loader, mc ->
         val minecraft = when (mc) { "1.20.1" -> "1.20.1"; "1.21.1" -> "1.21"; "26.1.2" -> "26.1"; else -> error("Unknown MC $mc") }
         val platform = if (loader == MinecraftModLoader.fabric) "" else "+${loader.name}"
         "$version+$minecraft$platform"
     })
 }
-val preloading = "settingdust.preloading_tricks:PreloadingTricks:${libs.versions.preloadingTricks.get()}"
+
+fun ExternalModuleDependency.coordinate() = "$group:$name:$version"
+
+val preloading = multiversionDependencies.create("PreloadingTricks") {
+    group = "settingdust.preloading_tricks"
+    version = "3.8.0"
+}.resolve(project).coordinate()
 // Fabric must see the published distribution with its nested libraries intact; its
 // normal mod classpath strips includes. Let Fabric Loader discover this one JAR directly.
 val fabricPreloadingDistribution = configurations.detachedConfiguration(dependencies.create("$preloading@jar"))
-val modMenu = mapOf("1.20.1" to "7.2.2", "1.21.1" to "11.0.4", "26.1.2" to "18.0.0-beta.1")
-val fabricApis = mapOf("1.20.1" to "0.92.7+1.20.1", "1.21.1" to "0.116.10+1.21.1", "26.1.2" to "0.145.4+26.1.2")
-val kotlinForge = mapOf("1.20.1" to "2.0+forge", "1.21.1" to "3.0+neoforge", "26.1.2" to "3.1+neoforge")
+
+val platformLoader = multiversionDependencies.create("platformLoader") {
+    resolve(
+        group = { loader, _ -> when (loader) {
+            MinecraftModLoader.fabric -> "net.fabricmc"
+            MinecraftModLoader.forge -> "net.minecraftforge"
+            MinecraftModLoader.neoforge -> "net.neoforged"
+            else -> null
+        } },
+        artifact = { loader, _ -> if (loader == MinecraftModLoader.fabric) "fabric-loader" else loader.name },
+        version = { loader, mc -> when (loader) {
+            MinecraftModLoader.fabric -> "0.20.1"
+            MinecraftModLoader.forge -> if (mc == "1.20.1") "$mc-47.4.29" else null
+            MinecraftModLoader.neoforge -> when (mc) { "1.21.1" -> "21.1.268"; "26.1.2" -> "26.1.2.130"; else -> null }
+            else -> null
+        } },
+    )
+}
+
+val fabricApiDependency = multiversionDependencies.create("fabric-api") {
+    group = "net.fabricmc.fabric-api"
+    resolve(version = { _, mc -> when (mc) {
+        "1.20.1" -> "0.92.13+$mc"
+        "1.21.1" -> "0.116.19+$mc"
+        "26.1.2" -> "0.155.4+$mc"
+        else -> null
+    } })
+}
+
+val modMenu = multiversionDependencies.create("modmenu") {
+    group = "com.terraformersmc"
+    resolve(version = { _, mc -> when (mc) {
+        "1.20.1" -> "7.2.2"
+        "1.21.1" -> "11.0.5"
+        "26.1.2" -> "18.0.2"
+        else -> null
+    } })
+}
+
+val fabricKotlin = multiversionDependencies.create("fabric-language-kotlin") {
+    group = "net.fabricmc"
+    version = "1.14.4+kotlin.2.5.0"
+}
+
+val kotlinForge = multiversionDependencies.create("KotlinLangForge") {
+    group = "dev.nyon"
+    version = "2.20.1-k2.5.0"
+    resolve(version = { loader, mc -> when (loader to mc) {
+        MinecraftModLoader.forge to "1.20.1" -> "$version-2.0+forge"
+        MinecraftModLoader.neoforge to "1.21.1" -> "$version-3.0+neoforge"
+        MinecraftModLoader.neoforge to "26.1.2" -> "$version-3.1+neoforge"
+        else -> null
+    } })
+}
+
+val spongeMixin = multiversionDependencies.create("mixin") {
+    group = "org.spongepowered"
+    version = "0.8.7"
+}
+
+val mixinExtrasVersion = "0.5.5"
+val mixinExtrasCommon = multiversionDependencies.create("mixinextras-common") {
+    group = "io.github.llamalad7"
+    version = mixinExtrasVersion
+}
+val mixinExtrasForge = multiversionDependencies.create("mixinextras-forge") {
+    group = "io.github.llamalad7"
+    version = mixinExtrasVersion
+}
 
 // Cloche supplies these exact registered mixin configs both as generated copies and source resources.
 // The same Preloading SPI line is present in both common and Fabric resources.
@@ -76,10 +149,10 @@ fun MinecraftTarget.configurePlatform(mc: String) {
     minecraftDefaults(project)
     when (this) {
         is FabricTarget -> {
-            loaderVersion.set(libs.versions.fabricLoader)
+            loaderVersion.set(requireNotNull(platformLoader.resolve(this, project).version))
             includedClient()
-            fabricApi(project, fabricApis.getValue(mc))
-            languageSupport(project, kotlinRuntime = "net.fabricmc:fabric-language-kotlin:1.13.11+kotlin.2.3.21")
+            fabricApi(project, requireNotNull(fabricApiDependency.resolve(this, project).version))
+            languageSupport(project, kotlinRuntime = fabricKotlin.resolve(project).coordinate())
             // Fabric Language Kotlin already registers the global "kotlin" adapter.
             metadata.languageAdapters.set(emptyMap())
             if (!dev) metadata {
@@ -89,7 +162,7 @@ fun MinecraftTarget.configurePlatform(mc: String) {
             dependencies {
                 if (dev) {
                     modRuntimeOnly(fzzy.resolve(this@configurePlatform, project))
-                    modRuntimeOnly("com.terraformersmc:modmenu:${modMenu.getValue(mc)}")
+                    modRuntimeOnly(modMenu.resolve(this@configurePlatform, project))
                 } else {
                     modImplementation(fzzy.resolve(this@configurePlatform, project))
                     compileOnly("$preloading@jar")
@@ -97,12 +170,9 @@ fun MinecraftTarget.configurePlatform(mc: String) {
             }
         }
         is ForgeLikeTarget -> {
-            loaderVersion.set(when {
-                this is ForgeTarget -> libs.versions.forge1201
-                mc == "1.21.1" -> libs.versions.neoforge1211
-                else -> libs.versions.neoforge2612
-            })
-            val klf = "dev.nyon:KotlinLangForge:2.12.0-k2.3.21-${kotlinForge.getValue(mc)}"
+            val loader = requireNotNull(platformLoader.resolve(this, project).version)
+            loaderVersion.set(if (this is ForgeTarget) loader.removePrefix("$mc-") else loader)
+            val klf = kotlinForge.resolve(this, project).coordinate()
             if (!bootstrap && !dev) {
                 languageSupport(project, kotlinRuntime = klf)
                 metadata { dependency { modId.set("preloading_tricks"); type.set(CommonMetadata.Dependency.Type.Recommended) } }
@@ -155,7 +225,7 @@ cloche {
     val commonMain = common("common:common") {
         sourceSet.bytecode(17)
         dependencies {
-            compileOnly("org.spongepowered:mixin:0.8.7")
+            compileOnly(spongeMixin.resolve(project))
         }
     }
 
@@ -266,9 +336,9 @@ cloche {
         }
 
         dependencies {
-            implementation("org.spongepowered:mixin:0.8.7")
-            compileOnly("io.github.llamalad7:mixinextras-common:0.5.4")
-            implementation("io.github.llamalad7:mixinextras-forge:0.5.4")
+            implementation(spongeMixin.resolve(project))
+            compileOnly(mixinExtrasCommon.resolve(project))
+            implementation(mixinExtrasForge.resolve(project))
         }
 
         tasks {

@@ -31,8 +31,12 @@ dependencies {
         implementation("net.msrandom:minecraft-codev-runs:0.1.0+terrarium.0.7.2")
     }
     implementation(gradleApi())
-    implementation("com.google.code.gson:gson:2.13.1")
-    implementation("com.gradleup.shadow:shadow-gradle-plugin:9.4.1")
-    implementation("com.palantir.git-version:com.palantir.git-version.gradle.plugin:5.0.0")
-    implementation("org.jetbrains.kotlin.plugin.serialization:org.jetbrains.kotlin.plugin.serialization.gradle.plugin:$embeddedKotlinVersion")
+    implementation("com.google.code.gson:gson:2.15.0")
+    implementation("com.gradleup.shadow:shadow-gradle-plugin:9.6.1")
+    implementation("com.palantir.git-version:com.palantir.git-version.gradle.plugin:5.2.0")
+
+    // Build logic compiles with Gradle’s embedded Kotlin; the mod build uses its own compiler.
+    val modKotlin = "2.5.0"
+    runtimeOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:$modKotlin")
+    runtimeOnly("org.jetbrains.kotlin:kotlin-serialization:$modKotlin")
 }

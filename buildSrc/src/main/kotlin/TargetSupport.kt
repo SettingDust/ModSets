@@ -66,7 +66,7 @@ fun MinecraftTarget.languageSupport(
         is FabricTarget -> {
             defaultMetadataDependency(project, "fabric-language-kotlin")
             dependencies {
-                modImplementation.add(kotlinRuntime ?: "net.fabricmc:fabric-language-kotlin:1.13.11+kotlin.2.3.21")
+                modImplementation.add(kotlinRuntime ?: "net.fabricmc:fabric-language-kotlin:1.14.4+kotlin.2.5.0")
             }
         }
         is ForgeLikeTarget -> dependencies {
@@ -123,7 +123,7 @@ private fun MinecraftTarget.defaultMetadataDependency(
 }
 
 internal fun kotlinLangForge(loader: String, minecraft: String): String =
-    "dev.nyon:KotlinLangForge:2.12.1-k2.3.21-" + when (loader to minecraft) {
+    "dev.nyon:KotlinLangForge:2.20.1-k2.5.0-" + when (loader to minecraft) {
         "forge" to "1.20.1" -> "2.0+forge"
         "neoforge" to "1.21.1" -> "3.0+neoforge"
         "neoforge" to "26.1.2" -> "3.1+neoforge"

@@ -21,7 +21,7 @@ C16|Config interfaces follow RegistryBlocker style: val/var properties, companio
 C17|Fzzy generated rules UI treats rule JSON as view model input, not dynamic Config schema/properties.
 C18|Dynamic UI generation uses small immutable render context/state APIs; rule data classes stay serialization-focused.
 C19|preloading_tricks and fzzy_config real deps attach to concrete loader/minecraft targets via targets.all-like loop; common targets excluded because api stubs exist there.
-C20|Version targets may need loader/version-specific configurations, e.g. legacyClasspath, modRuntimeOnly, not one shared dependency bucket.
+C20|Resolve target dependencies with MultiversionDependencies, not a Gradle version catalog. Keep loader-specific consumers such as legacyClasspath and modRuntimeOnly separate.
 C21|Dev Log4j config must run with loader/runtime Log4j plugin set; optional Mojang LoggerNamePatternSelector may be absent.
 C22|DataResult error unwrapping is accessed through minecraft SPI so DFU API differences stay version-local.
 C23|Preloading phase removes disabled mod ids before Minecraft finishes mod setup; UI changes require restart.
