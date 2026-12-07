@@ -7,8 +7,11 @@ import settingdust.mod_sets.data.ModSetsDisabledMods;
 import settingdust.mod_sets.util.LoaderAdapter;
 import settingdust.preloading_tricks.api.PreloadingEntrypoint;
 import settingdust.preloading_tricks.api.PreloadingTricksCallbacks;
+import settingdust.preloading_tricks.api.modlauncher.ModLauncherPreloadingCallbacks;
+import settingdust.preloading_tricks.util.LoaderPredicates;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -21,6 +24,19 @@ public class ModSetsPreloadingEntrypoint implements PreloadingEntrypoint {
         Thread.currentThread().setContextClassLoader(ModSets.class.getClassLoader());
         ModSetsDisabledMods.load();
         Thread.currentThread().setContextClassLoader(oldClassLoader);
+
+        if (LoaderPredicates.NeoForgeModLauncher.test()) {
+            var source = ModSetsPreloadingEntrypoint.class.getProtectionDomain().getCodeSource().getLocation();
+            if (source.getProtocol().equals("union")) {
+                ModLauncherPreloadingCallbacks.COLLECT_ADDITIONAL_DEPENDENCY_SOURCES.register(manager -> {
+                    try {
+                        manager.add(Path.of(source.toURI()), ModSets.ID + "_service");
+                    } catch (URISyntaxException e) {
+                        throw new IllegalStateException("Invalid ModSets distribution URL " + source, e);
+                    }
+                });
+            }
+        }
 
         PreloadingTricksCallbacks.COLLECT_MOD_CANDIDATES.register(manager -> {
             try {
