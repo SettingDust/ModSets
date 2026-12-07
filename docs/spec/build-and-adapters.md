@@ -1,6 +1,6 @@
 # 构建目标与版本适配
 
-ModSets 使用 Gradle Kotlin DSL 和 Cloche 构建六个目标。每一行的运行依赖和字节码都必须适配该行的游戏环境。
+ModSets 使用 Gradle Kotlin DSL 和 Cloche 构建下表中的六个发行目标。`version:*` 是开发运行目标：它指定测试用的游戏环境，不会为该环境额外发布 ModSets。每个发行目标的运行依赖和字节码都必须适配表中对应的游戏环境。
 
 | Minecraft | 加载器 | Java 字节码 |
 |---|---|---|

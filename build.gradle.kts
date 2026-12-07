@@ -40,7 +40,7 @@ val fzzy = multiversionDependencies.create("fzzyConfig") {
     artifact = "fzzy_config"
     version = "0.7.7"
     resolve(version = { loader, mc ->
-        val minecraft = when (mc) { "1.20.1" -> "1.20.1"; "1.21.1" -> "1.21"; "26.1.2" -> "26.1"; else -> error("Unknown MC $mc") }
+        val minecraft = when (mc) { "1.20.1" -> "1.20.1"; "1.21.1" -> "1.21"; "26.1.2" -> "26.1"; "26.3" -> "fix3+26.3"; else -> error("Unknown MC $mc") }
         val platform = if (loader == MinecraftModLoader.fabric) "" else "+${loader.name}"
         "$version+$minecraft$platform"
     })
@@ -68,7 +68,7 @@ val platformLoader = multiversionDependencies.create("platformLoader") {
         version = { loader, mc -> when (loader) {
             MinecraftModLoader.fabric -> "0.20.1"
             MinecraftModLoader.forge -> if (mc == "1.20.1") "$mc-47.4.29" else null
-            MinecraftModLoader.neoforge -> when (mc) { "1.21.1" -> "21.1.268"; "26.1.2" -> "26.1.2.130"; else -> null }
+            MinecraftModLoader.neoforge -> when (mc) { "1.21.1" -> "21.1.268"; "26.1.2" -> "26.1.2.130"; "26.3" -> "26.3.0.119"; else -> null }
             else -> null
         } },
     )
@@ -80,6 +80,7 @@ val fabricApiDependency = multiversionDependencies.create("fabric-api") {
         "1.20.1" -> "0.92.13+$mc"
         "1.21.1" -> "0.116.19+$mc"
         "26.1.2" -> "0.155.4+$mc"
+        "26.3" -> "0.169.0+$mc"
         else -> null
     } })
 }
@@ -90,6 +91,7 @@ val modMenu = multiversionDependencies.create("modmenu") {
         "1.20.1" -> "7.2.2"
         "1.21.1" -> "11.0.5"
         "26.1.2" -> "18.0.2"
+        "26.3" -> "21.0.2"
         else -> null
     } })
 }
@@ -105,7 +107,7 @@ val kotlinForge = multiversionDependencies.create("KotlinLangForge") {
     resolve(version = { loader, mc -> when (loader to mc) {
         MinecraftModLoader.forge to "1.20.1" -> "$version-2.0+forge"
         MinecraftModLoader.neoforge to "1.21.1" -> "$version-3.0+neoforge"
-        MinecraftModLoader.neoforge to "26.1.2" -> "$version-3.1+neoforge"
+        MinecraftModLoader.neoforge to "26.1.2", MinecraftModLoader.neoforge to "26.3" -> "$version-3.1+neoforge"
         else -> null
     } })
 }
@@ -140,9 +142,9 @@ fun MinecraftTarget.configurePlatform(mc: String) {
     if (this is FabricTarget || this is NeoforgeTarget) mixinPreapplication.set(false)
     val dev = name.startsWith("version:")
     val bootstrap = ":bootstrap" in name
-    val java = when (mc) { "1.20.1" -> 17; "1.21.1" -> 21; "26.1.2" -> 25; else -> error("Unknown MC $mc") }
+    val java = when (mc) { "1.20.1" -> 17; "1.21.1" -> 21; "26.1.2", "26.3" -> 25; else -> error("Unknown MC $mc") }
     sourceSet.bytecode(java)
-    if (mc != "26.1.2") mappings {
+    if (java < 25) mappings {
         official()
         parchment(if (mc == "1.20.1") "2023.09.03" else "2024.11.17")
     }
@@ -181,7 +183,7 @@ fun MinecraftTarget.configurePlatform(mc: String) {
                 when {
                     dev -> {
                         modRuntimeOnly(fzzy.resolve(this@configurePlatform, project))
-                        if (mc == "26.1.2") { runtimeOnly(klf); runtimeOnly("$preloading@jar") }
+                        if (java >= 25) { runtimeOnly(klf); runtimeOnly("$preloading@jar") }
                         else { legacyClasspath(klf); legacyClasspath("$preloading@jar") }
                     }
                     bootstrap -> compileOnly("$preloading@jar")
@@ -484,10 +486,22 @@ cloche {
         }
     }
 
-    fun MinecraftTarget.configureClient(mc: String, part: String) {
+    fun MinecraftTarget.configureClient(mc: String, part: String? = null) {
         configurePlatform(mc)
+        // Unsupported-version probes load the untouched distribution as a user-installed mod.
+        // Keep the normal runtimePart compatibility checks and the release graph unchanged.
+        val probeDir = layout.buildDirectory.dir("compatibility-probes/$featureName")
+        val installProbe = if (part != null) null else tasks.register<Copy>(lowerCamelCaseGradleName("install", featureName, "distribution")) {
+            from(tasks.named<Jar>("finalJar").flatMap { it.archiveFile })
+            into(probeDir.map { it.dir("mods") })
+            rename { "mod-sets.jar" }
+        }
         runs {
             client {
+                if (installProbe != null) {
+                    workingDirectory.set(probeDir)
+                    beforeRun(installProbe.name)
+                }
                 jvmArguments("-Dmixin.debug.verbose=true", "-Dmixin.debug.export=true", "-Dclasstransform.dumpClasses=true")
                 if (this@configureClient is FabricTarget) {
                     jvmArguments.add(fabricPreloadingDistribution.elements.map { "-Dfabric.addMods=${it.single().asFile.absolutePath}" })
@@ -495,7 +509,7 @@ cloche {
                 if (this@configureClient is ForgeLikeTarget) env("MOD_CLASSES", "")
             }
         }
-        developmentTarget(project) { runtimePart(part) }
+        developmentTarget(project) { if (part != null) runtimePart(part) }
     }
     fabric("version:fabric:20.1") { configureClient("1.20.1", "fabricContainer") }
     fabric("version:fabric:21.1") { configureClient("1.21.1", "fabricContainer") }
@@ -506,4 +520,6 @@ cloche {
     }
     neoforge("version:neoforge:21.1") { configureClient("1.21.1", "neoforgeContainer") }
     neoforge("version:neoforge:26.1") { configureClient("26.1.2", "neoforgeContainer") }
+    fabric("version:fabric:26.3") { configureClient("26.3") }
+    neoforge("version:neoforge:26.3") { configureClient("26.3") }
 }
