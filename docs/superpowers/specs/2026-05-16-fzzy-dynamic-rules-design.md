@@ -1,4 +1,7 @@
 # ModSets Fzzy Dynamic Rules Design
+
+Historical proposal (2026-05-16). For current paths, per-file rule pages, and migration behavior, see the [rule configuration specification](../../spec/rule-configuration.md).
+
 ## Goal
 Port ModSets' rule-driven configuration UI to Fzzy Config while preserving the mod's core model: rule files define UI, `disabled_mods.json` stores user state, and common/developer options are separate from player-facing rule toggles.
 ## Current Problem

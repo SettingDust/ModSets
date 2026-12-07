@@ -17,13 +17,17 @@ And useful for modpack developer
 
 ## Usage
 
-The rules files should be json in `config/modsets/rules`.
+Place rule JSON files in `config/mod_sets/rules/`.
 Add rule and enter the config screen through Mod Menu
 Full example: https://github.com/SettingDust/ModSets/blob/main/example_rules.json
 
+Configuration reference (中文): [产品需求](docs/prd/rule-configuration.md) · [规则配置](docs/spec/rule-configuration.md) · [领域词汇](CONTEXT.md)
+
+Technical specifications (中文): [模组集合与启动加载](docs/spec/mod-loading.md) · [规则编解码与页面生成](docs/spec/rule-rendering.md) · [构建目标与版本适配](docs/spec/build-and-adapters.md)
+
 ## Mod Set
 
-Mod set is entry defined in `config/modsets/modsets.json` that is string to set of mod id map.
+Define named mod sets in `config/mod_sets/modsets.json`. Each definition lists the mod IDs that belong to the set.
 Specifically, sub folder name in `mods` folder will be mod sets the mods in it. And mod id will be the mod set only
 contains itself.
 Notice, the defined mod sets by config will override the folder/mod id with the same name.
@@ -46,7 +50,7 @@ Example:
 ## Rule
 ![img_1.png](https://github.com/SettingDust/ModSets/raw/main/img_1.png)
 Every rule entry holds a `type`, `text`, and optional `description` for displaying the info you want.
-The rule files describe the generated config UI. User choices are stored separately in `config/modsets/disabled_mods.json`.
+Each valid rule file defines its own config page. Player choices are stored in `config/mod_sets/disabled_mods.json`.
 Example:
 
 ```json
@@ -138,7 +142,7 @@ Example:
 
 ```json
 {
-  "type": "group",
+  "type": "config_group",
   "text": "The nested group",
   "description": "Text Text",
   "collapsed": true,
@@ -160,7 +164,7 @@ Example:
 
 ## Developer Mode
 
-Developer mode and edit mode default to enabled so pack authors can see the `Common` group and rule diagnostics immediately. Disable developer mode to hide the common settings and show only the generated rule groups to players.
+Developer mode and edit mode are enabled by default. To distribute player-facing pages, turn off edit mode and disable developer mode to hide the separate Common settings page.
 
 Notice: Every text and description is text raw json.
 Using https://www.minecraftjson.com/ for generating text.
