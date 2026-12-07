@@ -1,4 +1,4 @@
-package settingdust.mod_sets.forge
+package settingdust.mod_sets.forge.minecraft
 
 import dev.nyon.klf.MOD_BUS
 import net.minecraftforge.fml.common.Mod

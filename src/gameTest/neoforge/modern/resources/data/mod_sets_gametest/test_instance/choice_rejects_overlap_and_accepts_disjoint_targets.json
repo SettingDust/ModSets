@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "mod_sets_gametest:choice_rejects_overlap_and_accepts_disjoint_targets",
+  "structure": "minecraft:empty",
+  "environment": "minecraft:default",
+  "max_ticks": 20
+}

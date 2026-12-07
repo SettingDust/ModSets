@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "mod_sets_gametest:version_adapter_creates_minecraft_identifiers",
+  "structure": "minecraft:empty",
+  "environment": "minecraft:default",
+  "max_ticks": 20
+}

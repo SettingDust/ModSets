@@ -46,6 +46,19 @@ val fzzy = multiversionDependencies.create("fzzyConfig") {
     })
 }
 
+// Fzzy 0.7.7 for Forge declares the NeoForge KFF language provider.
+dependencies.components.withModule("me.fzzyhmstrs:fzzy_config") {
+    if (id.version == "0.7.7+1.20.1+forge") allVariants {
+        withDependencies {
+            val kff = find { it.group == "thedarkcolour" && it.name == "kotlinforforge-neoforge" }
+            if (kff != null) {
+                remove(kff)
+                add("thedarkcolour:kotlinforforge:${kff.versionConstraint.requiredVersion}")
+            }
+        }
+    }
+}
+
 fun ExternalModuleDependency.coordinate() = "$group:$name:$version"
 
 val preloading = multiversionDependencies.create("PreloadingTricks") {
@@ -85,6 +98,17 @@ val fabricApiDependency = multiversionDependencies.create("fabric-api") {
     } })
 }
 
+val fabricGameTest = multiversionDependencies.create("fabric-gametest-api-v1") {
+    group = "net.fabricmc.fabric-api"
+    resolve(version = { _, mc -> when (mc) {
+        "1.20.1" -> "1.2.16+1802ada577"
+        "1.21.1" -> "2.0.6+6fc22b9919"
+        "26.1.2" -> "4.0.19+867b87624c"
+        "26.3" -> "4.0.39+3434d6d95d"
+        else -> null
+    } })
+}
+
 val modMenu = multiversionDependencies.create("modmenu") {
     group = "com.terraformersmc"
     resolve(version = { _, mc -> when (mc) {
@@ -102,14 +126,17 @@ val fabricKotlin = multiversionDependencies.create("fabric-language-kotlin") {
 }
 
 val kotlinForge = multiversionDependencies.create("KotlinLangForge") {
-    group = "dev.nyon"
     version = "2.20.1-k2.5.0"
-    resolve(version = { loader, mc -> when (loader to mc) {
-        MinecraftModLoader.forge to "1.20.1" -> "$version-2.0+forge"
-        MinecraftModLoader.neoforge to "1.21.1" -> "$version-3.0+neoforge"
-        MinecraftModLoader.neoforge to "26.1.2", MinecraftModLoader.neoforge to "26.3" -> "$version-3.1+neoforge"
-        else -> null
-    } })
+    resolve(
+        group = { loader, _ -> if (loader == MinecraftModLoader.forge) "maven.modrinth" else "dev.nyon" },
+        artifact = { loader, _ -> if (loader == MinecraftModLoader.forge) "kotlin-lang-forge" else "KotlinLangForge" },
+        version = { loader, mc -> when (loader to mc) {
+            MinecraftModLoader.forge to "1.20.1" -> "$version-2.0+forge"
+            MinecraftModLoader.neoforge to "1.21.1" -> "$version-3.0+neoforge"
+            MinecraftModLoader.neoforge to "26.1.2", MinecraftModLoader.neoforge to "26.3" -> "$version-3.1+neoforge"
+            else -> null
+        } },
+    )
 }
 
 val spongeMixin = multiversionDependencies.create("mixin") {
@@ -189,6 +216,8 @@ fun MinecraftTarget.configurePlatform(mc: String) {
                     bootstrap -> compileOnly("$preloading@jar")
                     else -> {
                         compileOnly("$preloading@jar") // The shared entrypoint is compiled here but owned by the outer bootstrap.
+                        // The Forge distribution nests the JAR that exposes MOD_BUS to the compiler.
+                        if (this@configurePlatform is ForgeTarget) compileOnly("dev.nyon:KotlinLangForge:${kotlinForge.resolve(this@configurePlatform, project).version}@jar")
                         modImplementation(fzzy.resolve(this@configurePlatform, project))
                     }
                 }
@@ -257,12 +286,10 @@ cloche {
     val minecraft211 = common("minecraft:21.1") {
         sourceSet.bytecode(21)
         dependsOn(minecraft)
-        mixins.from("src/minecraft/21.1/main/resources/$id.minecraft.21_1.mixins.json")
     }
     val minecraft261 = common("minecraft:26.1") {
         sourceSet.bytecode(25)
         dependsOn(minecraft)
-        mixins.from("src/minecraft/26.1/main/resources/$id.minecraft.26_1.mixins.json")
     }
 
     val fabricCommon = common("fabric:common") {
@@ -288,6 +315,7 @@ cloche {
 
     val fabric211 = fabric("fabric:21.1") {
         dependsOn(common211, minecraft211, fabricCommon)
+        mixins.from("src/minecraft/21.1/main/resources/$id.minecraft.21_1.mixins.json")
         configurePlatform("1.21.1")
 
         metadata {
@@ -304,6 +332,7 @@ cloche {
 
     val fabric261 = fabric("fabric:26.1") {
         dependsOn(common261, minecraft261, fabricCommon)
+        mixins.from("src/minecraft/26.1/main/resources/$id.minecraft.26_1.mixins.json")
         configurePlatform("26.1.2")
 
         metadata {
@@ -501,11 +530,14 @@ cloche {
             files { part -> if (part === neo) exclude(sharedApi) } // Forge bootstrap supplies the Java 17 copy.
         }
     }
+    // The older clients retain their named container, without leaking a self-project dependency into test.
+    val fabricRunContainer = configurations.detachedConfiguration(
+        dependencies.project(mapOf("path" to ":", "configuration" to "fabricContainerDevRuntimeElements"))
+    )
 
     fun MinecraftTarget.configureClient(mc: String, part: String? = null) {
         configurePlatform(mc)
         // Unsupported-version probes load the untouched distribution as a user-installed mod.
-        // Keep the normal runtimePart compatibility checks and the release graph unchanged.
         val probeDir = layout.buildDirectory.dir("compatibility-probes/$featureName")
         val installProbe = if (part != null) null else tasks.register<Copy>(lowerCamelCaseGradleName("install", featureName, "distribution")) {
             from(tasks.named<Jar>("finalJar").flatMap { it.archiveFile })
@@ -520,22 +552,220 @@ cloche {
                 }
                 jvmArguments("-Dmixin.debug.verbose=true", "-Dmixin.debug.export=true", "-Dclasstransform.dumpClasses=true")
                 if (this@configureClient is FabricTarget) {
-                    jvmArguments.add(fabricPreloadingDistribution.elements.map { "-Dfabric.addMods=${it.single().asFile.absolutePath}" })
+                    val mods = if (part == null) fabricPreloadingDistribution else files(fabricPreloadingDistribution, fabricRunContainer)
+                    jvmArguments.add(mods.elements.map { "-Dfabric.addMods=${it.joinToString(File.pathSeparator) { entry -> entry.asFile.absolutePath }}" })
                 }
                 if (this@configureClient is ForgeLikeTarget) env("MOD_CLASSES", "")
             }
         }
-        developmentTarget(project) { if (part != null) runtimePart(part) }
+        // Fabric test inherits main. A self-project runtimePart would conflict with its native test variant.
+        developmentTarget(project) { if (part != null && this@configureClient !is FabricTarget) runtimePart(part) }
     }
-    fabric("version:fabric:20.1") { configureClient("1.20.1", "fabricContainer") }
-    fabric("version:fabric:21.1") { configureClient("1.21.1", "fabricContainer") }
-    fabric("version:fabric:26.1") { configureClient("26.1.2", "fabricContainer") }
+    fun FabricTarget.configureGameTests(mc: String, java: Int, production: FabricTarget) {
+        val feature = featureName
+        val testDir = layout.buildDirectory.dir("gametest/fabric-$mc")
+        val gameDir = testDir.map { it.dir("run") }
+        tasks.matching { it.name == lowerCamelCaseGradleName("run", feature, "test") }.configureEach {
+            doFirst { gameDir.get().asFile.mkdirs() }
+        }
+        metadata {
+            name.set("ModSets GameTests")
+            entrypoint("fabric-gametest") { value.set("settingdust.mod_sets.gametest.ModSetsGameTests") }
+            dependency { modId.set("mod_sets") }
+            dependency { modId.set("fabric-gametest-api-v1") }
+        }
+        test {
+            tasks.named<earth.terrarium.cloche.tasks.GenerateFabricModJson>(lowerCamelCaseGradleName("generate", feature, "testModJson")) {
+                modId.set("mod_sets_gametest")
+            }
+            sourceSet.java.srcDirs("src/gameTest/common/java", "src/gameTest/fabric/${if (java < 25) "legacy" else "modern"}/java")
+            sourceSet.bytecode(java)
+            dependencies {
+                modImplementation(fabricGameTest.resolve(this@configureGameTests, project))
+                compileOnly(files(tasks.named<Jar>(production.jarTaskName).flatMap { it.archiveFile }))
+            }
+        }
+        runs {
+            test {
+                workingDirectory.set(gameDir)
+                val mods = files(fabricPreloadingDistribution, tasks.named<Jar>("finalJar").flatMap { it.archiveFile })
+                jvmArguments.add(mods.elements.map { "-Dfabric.addMods=${it.joinToString(File.pathSeparator) { entry -> entry.asFile.absolutePath }}" })
+                jvmArguments("-Dmodsets.gametest.minecraft=$mc")
+                if (java == 25) jvmArguments("-Dfabric-api.gametest.filter=mod_sets_gametest:*")
+                jvmArguments("-Dfabric-api.gametest.report-file=${testDir.get().file("results.xml").asFile.absolutePath}")
+            }
+        }
+    }
+    fabric("version:fabric:20.1") {
+        configureClient("1.20.1", "fabricContainer")
+        configureGameTests("1.20.1", 17, fabric201)
+    }
+    fabric("version:fabric:21.1") {
+        configureClient("1.21.1", "fabricContainer")
+        configureGameTests("1.21.1", 21, fabric211)
+    }
+    fabric("version:fabric:26.1") {
+        configureClient("26.1.2", "fabricContainer")
+        configureGameTests("26.1.2", 25, fabric261)
+    }
     forge("version:forge:20.1") {
         configureClient("1.20.1", "forgeContainer")
+        val srgGame = tasks.named<net.msrandom.minecraftcodev.forge.task.ResolvePatchedMinecraft>("resolveVersionForge201PatchedMinecraft").flatMap { it.output }
+        val testSources = provider { sourceSets.getByName("versionForge201Test") }
+        val namedTests = tasks.register<Jar>("jarForge201GameTests") {
+            archiveClassifier.set("forge-201-gametest-named")
+            from(testSources.map { it.output })
+        }
+        val productionRemap = tasks.named<net.msrandom.minecraftcodev.remapper.task.RemapJar>("versionForge201RemapJar")
+        val srgTests = tasks.register<net.msrandom.minecraftcodev.remapper.task.RemapJar>("remapForge201GameTests") {
+            archiveClassifier.set("forge-201-gametest-srg")
+            input.set(namedTests.flatMap { it.archiveFile })
+            mappings.set(productionRemap.flatMap { it.mappings })
+            targetNamespace.set("srg")
+            classpath.from(testSources.map { it.compileClasspath })
+        }
         configurations.named(lowerCamelCaseGradleName(featureName, "legacyClasspath")) { exclude("org.jetbrains.kotlin") }
+        metadata { name.set("ModSets GameTests"); dependency { modId.set("mod_sets") } }
+        test {
+            sourceSet.java.srcDirs("src/gameTest/common/java", "src/gameTest/forge/java")
+            sourceSet.resources.srcDir("src/gameTest/forge/resources")
+            sourceSet.bytecode(17)
+            // Run Forge userdev against SRG with the same mod JARs a player installs.
+            configurations.named(sourceSet.runtimeClasspathConfigurationName) {
+                exclude(project.group.toString(), project.name) // Exercise the unmodified finalJar installed in mods/.
+                exclude("me.fzzyhmstrs", "fzzy_config")
+                exclude("thedarkcolour", "kotlinforforge")
+            }
+            configurations.named("versionForge201TestLegacyClasspath") {
+                exclude("org.jetbrains.kotlin")
+                // BootstrapLauncher and Cloche must see the same transformed FML module.
+                attributes.attribute(Attribute.of("earth.terrarium.cloche.noNameMappingService", Boolean::class.javaObjectType), true)
+            }
+            tasks.named<net.msrandom.minecraftcodev.runs.task.WriteClasspathFile>("writeVersionForge201TestLegacyClasspath") {
+                // Forge userdev takes the first forge-<version> match, including client-extra if it comes first.
+                val original = classpath.from.toList()
+                classpath.setFrom(srgGame, files(original).filter { !it.name.startsWith("forge-1.20.1-") },
+                    files(original).filter { it.name.endsWith("-client-extra.jar") })
+                inputs.property("forgeUserdevClasspathOrder", provider { classpath.files.map { it.absolutePath } })
+            }
+            tasks.named<JavaCompile>(sourceSet.compileJavaTaskName) {
+                classpath += files(forgeMinecraft.sourceSet.output, forgeBootstrap.sourceSet.output)
+            }
+            tasks.named<earth.terrarium.cloche.tasks.GenerateForgeModsToml>("generateVersionForge201TestModsToml") {
+                modId.set("mod_sets_gametest")
+                withToml { withContents {
+                    val entries = (getValue("dependencies") as Map<*, *>)["mod_sets_gametest"] as List<*>
+                    @Suppress("UNCHECKED_CAST")
+                    entries.filterIsInstance<MutableMap<String, Any?>>().single { it["modId"] == "minecraft" }["versionRange"] = "[1.20.1]"
+                } }
+            }
+        }
+        runs {
+            test {
+                val testDir = layout.buildDirectory.dir("gametest/forge-1.20.1")
+                workingDirectory.set(testDir)
+                val runtimeMods = configurations.detachedConfiguration(fzzy.resolve(this@forge, project))
+                val klfRelease = configurations.detachedConfiguration(kotlinForge.resolve(this@forge, project))
+                val install = tasks.register<Copy>("installForge201GameTestDistribution") {
+                    from(tasks.named<Jar>("finalJar").flatMap { it.archiveFile }) { rename { "mod-sets.jar" } }
+                    from(fabricPreloadingDistribution)
+                    from(klfRelease)
+                    from(runtimeMods.incoming.artifactView { componentFilter { id -> id is org.gradle.api.artifacts.component.ModuleComponentIdentifier && (id.group == "me.fzzyhmstrs" && id.module == "fzzy_config" || id.group == "thedarkcolour" && id.module == "kotlinforforge") } }.files)
+                    into(testDir.map { it.dir("mods") })
+                }
+                beforeRun(install.name)
+                beforeRun(srgTests.name)
+                env("MOD_CLASSES", "mod_sets_gametest%%${srgTests.get().archiveFile.get().asFile.absolutePath}")
+                jvmArguments("-Dforge.enabledGameTestNamespaces=mod_sets_gametest")
+            }
+        }
     }
-    neoforge("version:neoforge:21.1") { configureClient("1.21.1", "neoforgeContainer") }
-    neoforge("version:neoforge:26.1") { configureClient("26.1.2", "neoforgeContainer") }
-    fabric("version:fabric:26.3") { configureClient("26.3") }
-    neoforge("version:neoforge:26.3") { configureClient("26.3") }
+    fun NeoforgeTarget.configureNeoGameTests(mc: String, java: Int, game: NeoforgeTarget, bootstrap: NeoforgeTarget) {
+        val feature = featureName
+        // The test extends main, whose dev container is a variant of this same project.
+        // Run the unmodified distribution instead; leave client runtime selection untouched.
+        configurations.matching { it.name.startsWith("${feature}Test") }.configureEach {
+            exclude(group = project.group.toString(), module = project.name)
+            if (java == 21) exclude(group = "thedarkcolour", module = "kotlinforforge-neoforge")
+        }
+        if (java == 21) configurations.matching { it.name == lowerCamelCaseGradleName(feature, "testLegacyClasspath") }.configureEach {
+            attributes.attribute(Attribute.of("net.neoforged.distribution", String::class.java), "server")
+            attributes.attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        }
+        val testDir = layout.buildDirectory.dir("gametest/neoforge-$mc")
+        val sources = "src/gameTest/neoforge/${if (java == 21) "legacy" else "modern"}"
+        metadata { name.set("ModSets GameTests"); dependency { modId.set("mod_sets") } }
+        test {
+            sourceSet.java.srcDirs("src/gameTest/common/java", "$sources/java")
+            sourceSet.resources.srcDir("$sources/resources")
+            sourceSet.bytecode(java)
+            if (java == 21) {
+                legacyClasspath(kotlinForge.resolve(this@configureNeoGameTests, project).coordinate())
+                // Fzzy needs KFF; its aggregate also nests Kotlin modules already supplied by KLF.
+                listOf("kfflang", "kfflib").forEach {
+                    legacyClasspath("thedarkcolour:$it-neoforge:5.4.0")
+                }
+            }
+            dependencies {
+                if (java == 21) modRuntimeOnly("thedarkcolour:kffmod-neoforge:5.4.0")
+                if (java == 25) {
+                    implementation("${platformLoader.resolve(this@configureNeoGameTests, project).coordinate()}:universal@jar")
+                    runtimeOnly(kotlinForge.resolve(this@configureNeoGameTests, project).coordinate())
+                    runtimeOnly("$preloading@jar")
+                }
+                modRuntimeOnly(fzzy.resolve(this@configureNeoGameTests, project))
+                compileOnly(files(tasks.named<Jar>(game.jarTaskName).flatMap { it.archiveFile },
+                    tasks.named<Jar>(bootstrap.jarTaskName).flatMap { it.archiveFile }))
+            }
+            tasks.named<earth.terrarium.cloche.tasks.GenerateForgeModsToml>(lowerCamelCaseGradleName("generate", feature, "testModsToml")) {
+                modId.set("mod_sets_gametest")
+                withToml { withContents {
+                    val entries = (getValue("dependencies") as Map<*, *>)["mod_sets_gametest"] as List<*>
+                    entries.filterIsInstance<MutableMap<String, Any?>>().single { it["modId"] == "minecraft" }["versionRange"] = "[$mc]"
+                } }
+            }
+        }
+        runs {
+            test {
+                workingDirectory.set(testDir)
+                val install = tasks.register<Copy>(lowerCamelCaseGradleName("install", feature, "gameTestDistribution")) {
+                    from(tasks.named<Jar>("finalJar").flatMap { it.archiveFile }) { rename { "mod-sets.jar" } }
+                    if (java == 21) from(configurations.detachedConfiguration(project.dependencies.create("$preloading@jar")))
+                    into(testDir.map { it.dir("mods") })
+                }
+                beforeRun(install.name)
+                val outputs = sourceSets.named("${feature}Test").get().output
+                val metadataDir = layout.buildDirectory.dir("generated/metadata/$feature/test")
+                val roots = files(outputs.classesDirs, outputs.resourcesDir, metadataDir)
+                env("MOD_CLASSES", roots.files.joinToString(File.pathSeparator) { "mod_sets_gametest%%${it.absolutePath}" })
+                if (java == 21) jvmArguments("-Dneoforge.enabledGameTestNamespaces=mod_sets_gametest")
+                else {
+                    jvmArguments("-Dmodsets.gametest.minecraft=$mc")
+                    args("--tests", "mod_sets_gametest:*", "--report", "results.xml")
+                }
+            }
+        }
+    }
+    neoforge("version:neoforge:21.1") {
+        configureClient("1.21.1", "neoforgeContainer")
+        configureNeoGameTests("1.21.1", 21, neoforgeMinecraft211, neoforgeBootstrap211)
+    }
+    neoforge("version:neoforge:26.1") {
+        configureClient("26.1.2", "neoforgeContainer")
+        configureNeoGameTests("26.1.2", 25, neoforgeMinecraft261, neoforgeBootstrap261)
+    }
+    fabric("version:fabric:26.3") {
+        configureClient("26.3")
+        configureGameTests("26.3", 25, fabric261)
+    }
+    neoforge("version:neoforge:26.3") {
+        configureClient("26.3")
+        configureNeoGameTests("26.3", 25, neoforgeMinecraft261, neoforgeBootstrap261)
+    }
+
+    // Version targets run the packaged mod; only production targets contribute to the common API stub.
+    val rootCommon = commonTargets.getByName("common")
+    targets.filter { it.name.startsWith("version:") }.forEach {
+        it.dependsOn.remove(rootCommon)
+    }
 }

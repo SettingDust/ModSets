@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "mod_sets_gametest:legacy_rule_migration_preserves_first_backup",
+  "structure": "minecraft:empty",
+  "environment": "minecraft:default",
+  "max_ticks": 20
+}

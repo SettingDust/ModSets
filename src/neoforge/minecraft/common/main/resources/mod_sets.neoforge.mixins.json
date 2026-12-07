@@ -1,5 +1,6 @@
 {
   "required": true,
+  "plugin": "settingdust.mod_sets.neoforge.minecraft.VersionMixinPlugin",
   "minVersion": "0.8",
   "package": "settingdust.mod_sets.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",

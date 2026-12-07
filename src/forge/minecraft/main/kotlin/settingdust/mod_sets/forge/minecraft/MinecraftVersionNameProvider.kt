@@ -1,4 +1,4 @@
-package settingdust.mod_sets.forge.util
+package settingdust.mod_sets.forge.minecraft
 
 import net.minecraftforge.fml.loading.LoadingModList
 import settingdust.mod_sets.util.MinecraftVersionNameProvider as CommonMinecraftVersionNameProvider
