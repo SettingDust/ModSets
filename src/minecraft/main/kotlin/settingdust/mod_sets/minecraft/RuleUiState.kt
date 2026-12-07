@@ -12,7 +12,18 @@ object RuleUiState {
         ModSetsDisabledMods.save()
     }
 
-    fun selectedTarget(targets: List<String>): String {
+    internal fun sharedModIds(targets: List<String>): Set<String> {
+        val modSets = ModSetsIngameConfig.modSets()
+        val seen = mutableSetOf<String>()
+        val shared = sortedSetOf<String>()
+        for (target in targets) {
+            for (id in modSets[target]?.mods.orEmpty()) if (!seen.add(id)) shared.add(id)
+        }
+        return shared
+    }
+
+    fun selectedTarget(targets: List<String>): String? {
+        if (sharedModIds(targets).isNotEmpty()) return null
         val enabledTargets = targets.filter(::targetEnabled)
         if (enabledTargets.size > 1) enabledTargets.drop(1).forEach { setTargetEnabled(it, false) }
         val firstNonEmptyTarget = targets.firstOrNull { !ModSetsIngameConfig.modSets()[it]?.mods.isNullOrEmpty() }
@@ -26,7 +37,7 @@ object RuleUiState {
     }
 
     fun selectedTarget(targets: List<String>, target: String) {
-        if (target !in targets) return
+        if (target !in targets || sharedModIds(targets).isNotEmpty()) return
         setTargetEnabled(target, true)
         targets.filter { it != target }.forEach { setTargetEnabled(it, false) }
         ModSetsDisabledMods.save()

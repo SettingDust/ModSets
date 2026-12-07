@@ -6,8 +6,7 @@
 [![Discord](https://img.shields.io/discord/1134045695020642334?style=for-the-badge&logo=discord&label=Discord)](https://discord.gg/exzXHb4aQj)
 
 This project heavily inspired by [ThatOrThis](https://github.com/EZForever/ThatOrThis)
-The mod is using for Minecraft Fabric/Quilt/Forge for managing mod loading in game.
-And useful for modpack developer
+Mod Sets lets modpack authors offer in-game mod selection on Fabric, Forge and NeoForge. See the [build matrix](docs/spec/build-and-adapters.md) for the Minecraft versions built for each loader.
 
 ## Feature
 
@@ -18,7 +17,7 @@ And useful for modpack developer
 ## Usage
 
 Place rule JSON files in `config/mod_sets/rules/`.
-Add rule and enter the config screen through Mod Menu
+On Fabric, open the Mod Sets configuration screen through Mod Menu.
 Full example: https://github.com/SettingDust/ModSets/blob/main/example_rules.json
 
 Configuration reference (中文): [产品需求](docs/prd/rule-configuration.md) · [规则配置](docs/spec/rule-configuration.md) · [领域词汇](CONTEXT.md)
@@ -72,7 +71,7 @@ Example:
 }
 ```
 
-Old `rules[].controller` files are migrated directly to the new `entries[]` format on load. A `.bak` is created before migration.
+Upgrading from `config/modsets/rules/`? Back up that directory, then copy its rule JSON files into `config/mod_sets/rules/`. Check for matching filenames before copying so you do not overwrite newer rules. On load, Mod Sets converts legacy `controller` entries in the new location and keeps the original beside each converted file as `<filename>.bak`. Existing backups are kept.
 
 ## Rule Entries
 
@@ -104,9 +103,8 @@ Example:
 
 ### Choice
 
-For switching between mod sets in a list.
-Useful when there is conflicting mods such as sodium and optifabric. Or switching the pack difficult
-Example:
+Use a choice to switch between mutually exclusive mod sets. A mod ID must not belong to two options in the same choice. For example, if both options need a common library, leave that library out of the switchable sets.
+
 ```json
 {
   "type": "choice",

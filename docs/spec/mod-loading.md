@@ -1,6 +1,6 @@
 # 模组集合与启动加载
 
-作者可以在 `config/mod_sets/modsets.json` 中用集合名关联一组模组 ID。集合没有填写 `text` 时，界面使用集合名作为显示文字。例如，`rendering` 集合可以同时包含 `sodium` 和 `indium`。旧目录 `config/modsets` 只供旧数据迁移使用。
+作者可以在 `config/mod_sets/modsets.json` 中用集合名关联若干模组 ID。例如，`rendering` 集合可以同时包含 `sodium` 和 `indium`。集合没有填写 `text` 时，界面使用集合名作为显示文字。从旧目录升级的步骤见[旧规则文件](rule-configuration.md#旧规则文件)。
 
 ## 集合索引
 

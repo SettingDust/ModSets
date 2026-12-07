@@ -230,7 +230,7 @@ internal class BooleanRuleEntry(private val id: String, text: Component, descrip
 
 internal class CyclingRuleEntry(private val targets: List<String>, text: Component, description: Component?) :
     ValidatedChoice<String>(
-        RuleUiState.selectedTarget(targets),
+        RuleUiState.selectedTarget(targets) ?: targets.first(),
         targets,
         ValidatedString(),
         { value, _ -> Component.literal(value) },
@@ -241,7 +241,7 @@ internal class CyclingRuleEntry(private val targets: List<String>, text: Compone
         applyText(text, description)
     }
 
-    override fun get(): String = RuleUiState.selectedTarget(targets)
+    override fun get(): String = RuleUiState.selectedTarget(targets) ?: targets.first()
     override fun setAndUpdate(input: String) {
         RuleUiState.selectedTarget(targets, input)
     }

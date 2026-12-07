@@ -150,6 +150,7 @@
               "$ref": "#/$defs/text"
             },
             "targets": {
+              "description": "The target mod sets in this choice must not share any mod IDs.",
               "$ref": "#/$defs/targets"
             }
           }

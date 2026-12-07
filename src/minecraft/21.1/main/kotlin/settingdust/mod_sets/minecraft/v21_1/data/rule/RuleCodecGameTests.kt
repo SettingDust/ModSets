@@ -11,6 +11,11 @@ import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.network.chat.Component
+import settingdust.mod_sets.data.ModSetsDisabledMods
+import settingdust.mod_sets.minecraft.BooleanRuleEntry
+import settingdust.mod_sets.minecraft.CyclingRuleEntry
+import settingdust.mod_sets.minecraft.LabelRuleEntry
+import settingdust.mod_sets.util.LoaderAdapter
 import settingdust.mod_sets.minecraft.ModSetsRulesConfig
 import settingdust.mod_sets.minecraft.ModSetsCommonConfig as CommonModSetsCommonConfig
 import settingdust.mod_sets.minecraft.RuleUiBuilder
@@ -26,6 +31,7 @@ import settingdust.mod_sets.minecraft.data.rule.GroupRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.LabelRuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.RuleEditSession
 import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
+import settingdust.mod_sets.minecraft.data.rule.RuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.RuleSetDefinition
 import settingdust.mod_sets.minecraft.data.rule.ToggleRuleEntryDefinition
 import settingdust.mod_sets.minecraft.util.getOrThrow
@@ -557,6 +563,87 @@ object RuleCodecGameTests {
         val scopes = builder.build().map { it.scope }
         if (scopes.any { it.endsWith(".type") || it == "entry.type" }) throw GameTestAssertException("Unsupported type editor should not render")
         helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun overlappingChoiceIsReadOnlyAndRepairable(helper: GameTestHelper) {
+        val modSets = ModSetsIngameConfig.modSets() as MutableMap<String, ModSet>
+        val originalSets = modSets.toMap()
+        val disabledFile = LoaderAdapter.get().configDirectory.resolve("disabled_mods.json")
+        fun disabledFileBytes() = if (Files.exists(disabledFile)) Files.readAllBytes(disabledFile) else null
+        val originalFile = disabledFileBytes()
+        if (ModSetsDisabledMods.disabledMods() == null) ModSetsDisabledMods.load()
+        val disabled = ModSetsDisabledMods.disabledMods()
+        val originalDisabled = disabled.toSet()
+        val ruleDir = Files.createTempDirectory("overlapping_choice")
+        val ruleFile = ruleDir.resolve("overlap.json")
+        val originalConfig = CommonModSetsCommonConfig.instance
+        val title = Component.literal("Choice")
+        val empty = Component.empty()
+        val choice = ChoiceRuleEntryDefinition(title, empty, listOf("left", "right"))
+        val entries = listOf(choice, ToggleRuleEntryDefinition(title, empty, "other"))
+        fun playerRows(rules: List<RuleEntryDefinition> = entries) = RuleUiBuilder(creatorContext()).apply {
+            entries(RuleUiScope.root("rule"), rules)
+        }.build()
+        try {
+            testCommonConfig(false).refreshRulesConfigsAfterClientUpdate()
+            modSets["left"] = ModSet(title, empty, setOf("left_mod", "shared_mod"))
+            modSets["right"] = ModSet(title, empty, setOf("right_mod"))
+            modSets["other"] = ModSet(title, empty, setOf("other_mod"))
+            disabled.clear()
+            val staleChoice = playerRows().ruleField<CyclingRuleEntry>("rule.entry_0")
+            if (staleChoice.get() != "left" || disabled != setOf("right_mod")) {
+                throw GameTestAssertException("Disjoint choices should normalize to the first enabled target")
+            }
+            modSets["right"] = ModSet(title, empty, setOf("right_mod", "shared_mod"))
+            disabled.add("unrelated_mod")
+            val before = disabled.toSet()
+            val beforeFile = disabledFileBytes()
+            val rows = playerRows()
+            val diagnostic = rows.ruleField<LabelRuleEntry>("rule.entry_0").get()
+            if ("shared_mod" !in diagnostic) throw GameTestAssertException("Missing shared mod ID: $diagnostic")
+            staleChoice.get()
+            staleChoice.setAndUpdate("right")
+            if (disabled != before || !disabledFileBytes().contentEquals(beforeFile)) {
+                throw GameTestAssertException("Rendering, reading or clicking a conflicting choice changed disabled mods")
+            }
+            rows.ruleField<BooleanRuleEntry>("rule.entry_1").setAndUpdate(false)
+            if (disabled != before + "other_mod") throw GameTestAssertException("Unrelated toggle was not usable")
+            testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
+            RuleSetDefinition.writeJson(ruleFile, RuleSetDefinition(title, empty, entries))
+            ModSetsIngameConfig.scanRulesForTest(ruleDir)
+            val session = ModSetsIngameConfig.editRule("overlap") ?: throw GameTestAssertException("Missing rule edit session")
+            val editor = RuleUiBuilder(creatorContext(), session)
+            editor.editableEntries(RuleUiScope.root("rule"), entries)
+            val editRows = editor.build()
+            val targetScope = editRows.single { it.scope.startsWith("rule.entry_0.targets") && it.scope.endsWith(".1") }.scope
+            modSets["fixed"] = ModSet(title, empty, setOf("right_mod"))
+            editRows.firstEditableString(targetScope).setAndUpdate("fixed")
+            val repaired = playerRows(RuleSetDefinition.readJson(ruleFile).entries).ruleField<CyclingRuleEntry>("rule.entry_0")
+            repaired.setAndUpdate("fixed")
+            if (repaired.get() != "fixed" || disabled != setOf("left_mod", "shared_mod", "other_mod", "unrelated_mod")) {
+                throw GameTestAssertException("Disjoint selection should enable the selected set and disable only alternatives")
+            }
+        } finally {
+            modSets.clear()
+            modSets.putAll(originalSets)
+            disabled.clear()
+            disabled.addAll(originalDisabled)
+            if (originalFile == null) Files.deleteIfExists(disabledFile) else Files.write(disabledFile, originalFile)
+            Files.deleteIfExists(ruleFile)
+            Files.deleteIfExists(ruleDir)
+            originalConfig.refreshRulesConfigsAfterClientUpdate()
+        }
+        helper.succeed()
+    }
+
+    private inline fun <reified T> List<EntryCreator.Creator>.ruleField(scope: String): T {
+        val row = single { it.scope == scope }.entry
+        return row.javaClass.declaredFields.firstNotNullOfOrNull { field ->
+            field.isAccessible = true
+            field.get(row) as? T
+        } ?: throw GameTestAssertException("Expected ${T::class.java.simpleName} at $scope")
     }
 
     private fun creatorContext() = EntryCreator.CreatorContext(

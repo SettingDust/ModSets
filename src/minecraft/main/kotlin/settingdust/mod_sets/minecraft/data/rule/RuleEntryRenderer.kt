@@ -1,18 +1,30 @@
 package settingdust.mod_sets.minecraft.data.rule
 
+import net.minecraft.network.chat.Component
 import settingdust.mod_sets.minecraft.BooleanRuleEntry
 import settingdust.mod_sets.minecraft.CyclingRuleEntry
 import settingdust.mod_sets.minecraft.LabelRuleEntry
 import settingdust.mod_sets.minecraft.ModSetsIngameConfig
 import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
+import settingdust.mod_sets.minecraft.RuleUiState
 
 internal object RuleEntryRenderer {
     fun RuleEntryDefinition.render(builder: RuleUiBuilder, scope: RuleUiScope) {
         when (this) {
             is LabelRuleEntryDefinition -> builder.entry(scope, LabelRuleEntry(text, description), text, description)
             is ToggleRuleEntryDefinition -> builder.entry(scope, BooleanRuleEntry(target, text, description), text, description)
-            is ChoiceRuleEntryDefinition -> builder.entry(scope, CyclingRuleEntry(targets, text, description), text, description)
+            is ChoiceRuleEntryDefinition -> {
+                val shared = RuleUiState.sharedModIds(targets)
+                if (shared.isEmpty()) {
+                    builder.entry(scope, CyclingRuleEntry(targets, text, description), text, description)
+                } else {
+                    val message = Component.translatableWithFallback(
+                        "mod_sets.rule.choice.shared_mods", "%s: targets share mod IDs: %s", text, shared.joinToString()
+                    )
+                    builder.label(scope, message, description)
+                }
+            }
             is ModSetGroupRuleEntryDefinition -> builder.grouped(scope, text, description, collapsed) {
                 targets.forEach { target -> builder.modSetGroupTarget(scope, target, showMods) }
             }
