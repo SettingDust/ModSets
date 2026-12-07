@@ -471,8 +471,24 @@ cloche {
             metadataSource = neoforgeMinecraft211
             minimumLoader = "1"
             compatibility = MinecraftRange("1.21", "26.2", endExclusive = true)
-            contents { manifest.attributes("ForgeVariant" to "NeoForge") }
+            // The merged jar reuses its 26.1 implementation on 26.3, not on 26.2.
+            val dependencyOwner = id
+            val neoIconPath = "assets/$dependencyOwner/icon.png"
+            metadata { withToml { withContents {
+                val dependencies = getValue("dependencies") as Map<*, *>
+                val entries = dependencies[dependencyOwner] as List<*>
+                @Suppress("UNCHECKED_CAST")
+                val minecraft = entries.filterIsInstance<MutableMap<String, Any?>>().single { it["modId"] == "minecraft" }
+                minecraft["versionRange"] = "${minecraft.getValue("versionRange")},[26.3]"
+                // NeoForge accepts both fields for cross-version mods; older clients read logoFile.
+                this["iconFile"] = neoIconPath
+            } } }
+            contents {
+                manifest.attributes("ForgeVariant" to "NeoForge")
+                from(rootProject.file("icon.png")) { into("assets/$dependencyOwner") }
+            }
         }
+        tasks.named("neoforgeMergedGenerateModsToml") { inputs.property("neoIconPath", "assets/$id/icon.png") }
         val neo = container("neoforgeContainer", MinecraftModLoader.neoforge) {
             includePart(merged, project.group.toString(), "${project.name}-neoforge-merged", project.version.toString())
             dispatchesByMinecraftVersion("1.21.1", "26.1.2")

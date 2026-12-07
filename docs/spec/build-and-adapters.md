@@ -8,6 +8,8 @@ ModSets 使用 Gradle Kotlin DSL 和 Cloche 构建下表中的六个发行目标
 | 1.21.1 | Fabric、NeoForge | 21 |
 | 26.1.2 | Fabric、NeoForge | 25 |
 
+Minecraft 26.3 正式版复用 26.1 的适配器，不单独编译发行成员。运行 `./gradlew.bat runVersionFabric263Client` 或 `./gradlew.bat runVersionNeoforge263Client` 可在各自独立的游戏目录测试发行 JAR。NeoForge 合并包在原版本范围之外只追加 `[26.3]`，不会据此接受 26.2 或 26.3.1。
+
 ## 依赖和源码归属
 
 根构建用 `MultiversionDependencies` 按 Minecraft 和加载器解析目标依赖，不另设 Gradle 版本目录。各目标随后把依赖交给实际使用它的配置，例如旧 Forge 系目标的 `legacyClasspath`。公共源码能从 API 桩编译时，Fzzy Config 和 Preloading Tricks 的实际制品应接在具体目标上。

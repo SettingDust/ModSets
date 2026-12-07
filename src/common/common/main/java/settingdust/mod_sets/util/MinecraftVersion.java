@@ -18,7 +18,9 @@ public enum MinecraftVersion {
     }
 
     public boolean matches(String versionName) {
-        return versionName.startsWith(versionPrefix);
+        // The 26.3 release uses the 26.1 adapter ABI; its later patches are not implied.
+        return versionName.equals(versionPrefix) || versionName.startsWith(versionPrefix + ".")
+            || (this == V261 && versionName.equals("26.3"));
     }
 
     public boolean isCurrent() {
