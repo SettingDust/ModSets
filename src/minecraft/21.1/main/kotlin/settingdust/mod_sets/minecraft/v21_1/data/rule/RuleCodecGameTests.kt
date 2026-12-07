@@ -22,6 +22,7 @@ import settingdust.mod_sets.minecraft.RuleUiBuilder
 import settingdust.mod_sets.minecraft.RuleUiScope
 import settingdust.mod_sets.minecraft.ComponentPopupRuleEntry
 import settingdust.mod_sets.minecraft.EditableStringRuleEntry
+import settingdust.mod_sets.minecraft.TargetListRuleEntry
 import settingdust.mod_sets.minecraft.ModSetsIngameConfig
 import settingdust.mod_sets.minecraft.componentPopupValidationTooltip
 import settingdust.mod_sets.minecraft.validateComponentInput
@@ -201,11 +202,8 @@ object RuleCodecGameTests {
             val builder = RuleUiBuilder(creatorContext(), editSession)
             builder.editableEntries(RuleUiScope.root("entry"), editSession.ruleSet.entries)
             val entries = builder.build()
-            val firstTarget = entries.firstEditableString("entry.entry_2.targets.0")
-            val secondTarget = entries.firstEditableString("entry.entry_2.targets.1")
-
-            firstTarget.setAndUpdate("edited_lite")
-            secondTarget.setAndUpdate("edited_full")
+            val targetList = entries.ruleField<TargetListRuleEntry>("entry.entry_2.targets")
+            targetList.setAndUpdate(listOf("edited_lite", "edited_full"))
 
             val saved = RuleSetDefinition.readJson(directory.resolve("targets.json"))
             val choice = saved.entries[2] as? ChoiceRuleEntryDefinition
@@ -617,9 +615,9 @@ object RuleCodecGameTests {
             val editor = RuleUiBuilder(creatorContext(), session)
             editor.editableEntries(RuleUiScope.root("rule"), entries)
             val editRows = editor.build()
-            val targetScope = editRows.single { it.scope.startsWith("rule.entry_0.targets") && it.scope.endsWith(".1") }.scope
+            val targetList = editRows.ruleField<TargetListRuleEntry>("rule.entry_0.targets")
             modSets["fixed"] = ModSet(title, empty, setOf("right_mod"))
-            editRows.firstEditableString(targetScope).setAndUpdate("fixed")
+            targetList.setAndUpdate(listOf(targetList.get().first(), "fixed"))
             val repaired = playerRows(RuleSetDefinition.readJson(ruleFile).entries).ruleField<CyclingRuleEntry>("rule.entry_0")
             repaired.setAndUpdate("fixed")
             if (repaired.get() != "fixed" || disabled != setOf("left_mod", "shared_mod", "other_mod", "unrelated_mod")) {

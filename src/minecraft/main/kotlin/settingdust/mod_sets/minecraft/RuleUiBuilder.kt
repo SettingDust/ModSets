@@ -5,6 +5,10 @@ import com.mojang.serialization.JsonOps
 import me.fzzyhmstrs.fzzy_config.config.ConfigGroup
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
 import me.fzzyhmstrs.fzzy_config.util.Translatable
+import me.fzzyhmstrs.fzzy_config.screen.entry.ConfigEntry
+import me.fzzyhmstrs.fzzy_config.screen.widget.DynamicListWidget
+import me.fzzyhmstrs.fzzy_config.screen.widget.LayoutWidget
+import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.network.chat.Component
 import settingdust.mod_sets.minecraft.data.rule.RuleEntryDefinition
 import settingdust.mod_sets.minecraft.data.rule.RuleEditSession
@@ -26,8 +30,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         description: Component?,
         entries: List<RuleEntryDefinition>
     ) {
-        group(scope, text, description, false)
-        inGroup(scope.segment) {
+        grouped(scope, text, description, false) {
             if (isEditMode()) diagnostic(scope.child("file"), "Rule file", id, Component.literal("This group is generated from a rule definition file."))
             entries(scope, entries)
         }
@@ -72,21 +75,10 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     fun editTargets(scope: RuleUiScope, targets: List<String>, description: Component?) {
         if (!isEditMode()) return
         val entryPath = scope.path
-        val currentTargets = targets.toMutableList()
-        grouped(scope.child("targets"), Component.literal("Targets"), description, true) {
-            targets.forEachIndexed { index, value ->
-                val childScope = scope.child("targets").child(index.toString())
-                val name = "Target ${index + 1}"
-                if (entryPath == null) {
-                    editString(childScope, name, value, description)
-                } else {
-                    editTargetString(childScope, name, value, description) { input ->
-                        currentTargets[index] = input
-                        saveEdit(editSession?.updateEntryTargets(entryPath, currentTargets.toList()))
-                    }
-                }
-            }
-        }
+        val name = Component.literal("Targets")
+        propertyEntry(scope.child("targets"), TargetListRuleEntry(targets, name, description) { values ->
+            if (entryPath != null) saveEdit(editSession?.updateEntryTargets(entryPath, values))
+        }, name, description)
     }
 
     private fun editBoolean(
@@ -101,7 +93,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         if (entryPath == null) {
             entry(scope, StaticBooleanRuleEntry(value, Component.literal(name), description), Component.literal(name), description)
         } else {
-            entry(
+            propertyEntry(
                 scope,
                 EditableBooleanRuleEntry(value, Component.literal(name), description) { update(entryPath, it) },
                 Component.literal(name),
@@ -115,11 +107,11 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     }
 
     private fun editString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (String) -> Unit) {
-        if (isEditMode()) entry(scope, EditableStringRuleEntry(value, Component.literal(name), description, onChange), Component.literal(name), description)
+        if (isEditMode()) propertyEntry(scope, EditableStringRuleEntry(value, Component.literal(name), description, onChange), Component.literal(name), description)
     }
 
     private fun editComponentString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (Component) -> Unit) {
-        if (isEditMode()) entry(
+        if (isEditMode()) propertyEntry(
             scope,
             ComponentPopupRuleEntry(value, Component.literal(name), description, { input -> parseComponent(input)?.let(onChange) }, ::validateComponentInput),
             Component.literal(name),
@@ -128,7 +120,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     }
 
     private fun editTargetString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (String) -> Unit) {
-        if (isEditMode()) entry(
+        if (isEditMode()) propertyEntry(
             scope,
             EditableStringRuleEntry(value, Component.literal(name), description, onChange, suggestions = { ModSetsIngameConfig.modSets().keys.toList() }),
             Component.literal(name),
@@ -136,12 +128,34 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         )
     }
 
-    fun group(scope: RuleUiScope, text: Component, description: Component?, collapsed: Boolean) =
-        entry(scope, ConfigGroup(scope.segment, collapsed), text, description)
+    @Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER", "DEPRECATION")
+    internal fun previewGroup(
+        scope: RuleUiScope, text: Component, description: Component?,
+        preview: () -> AbstractWidget, children: () -> Unit
+    ) {
+        inGroup(scope.value) {
+            val row = withText(scope, text, description)
+            result.add(EntryCreator.Creator(row.scope, row.texts) { list, _ ->
+                val content = ConfigEntry.ContentBuilder(row)
+                    .layoutMain {
+                        LayoutWidget.builder().paddingBoth(0).spacingBoth(0).build()
+                            .add("preview", preview().apply { active = false }, LayoutWidget.Position.ALIGN_RIGHT)
+                            .add("group", ConfigGroup.GroupButtonWidget(list, scope.value, text), "preview",
+                                LayoutWidget.Position.POSITION_LEFT_OF_AND_JUSTIFY, LayoutWidget.Position.HORIZONTAL_TO_TOP_EDGE)
+                    }
+                    .visibility(DynamicListWidget.Visibility.GROUP_VISIBLE_CLOSED)
+                    .group(scope.value)
+                ConfigEntry(list, content.build(), row.texts)
+            })
+            children()
+        }
+    }
 
     fun grouped(scope: RuleUiScope, text: Component, description: Component?, collapsed: Boolean, children: () -> Unit) {
-        group(scope, text, description, collapsed)
-        inGroup(scope.segment, children)
+        inGroup(scope.value) {
+            entry(scope, ConfigGroup(scope.value, collapsed), text, description)
+            children()
+        }
     }
 
     fun diagnostic(scope: RuleUiScope, name: String, value: String, description: Component?) {
@@ -151,12 +165,22 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     fun entry(scope: RuleUiScope, entry: EntryCreator, text: Component, description: Component?) =
         entry.createEntry(withText(scope, text, description)).forEach(result::add)
 
+    private fun propertyEntry(scope: RuleUiScope, field: EntryCreator, text: Component, description: Component?) {
+        field.createEntry(withText(scope, text, description)).forEach { creator ->
+            result.add(EntryCreator.Creator(creator.scope, creator.texts) { list, index ->
+                creator.entry.apply(list, index).also { row ->
+                    (row as PropertyWidgetHeight).modSetsSetPropertyHeight(PROPERTY_ROW_HEIGHT)
+                }
+            })
+        }
+    }
+
     private fun inGroup(group: String, children: () -> Unit) {
-        groups.add(group)
+        groups.push(group)
         try {
             children()
         } finally {
-            groups.removeLast()
+            groups.pop()
         }
     }
 

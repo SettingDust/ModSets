@@ -7,5 +7,7 @@
     "ResourceLocationMixin"
   ],
   "client": [
+    "AbstractWidgetAccessor",
+    "ConfigEntryInvoker"
   ]
 }

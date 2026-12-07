@@ -1,0 +1,8 @@
+{
+  "mod_sets.editor.mode": "规则编辑模式",
+  "mod_sets.editor.label": "说明 · %s",
+  "mod_sets.editor.toggle": "开关 · %s",
+  "mod_sets.editor.choice": "单选 · %s",
+  "mod_sets.editor.mod_set_group": "模组集合 · %s",
+  "mod_sets.editor.config_group": "规则分组 · %s"
+}

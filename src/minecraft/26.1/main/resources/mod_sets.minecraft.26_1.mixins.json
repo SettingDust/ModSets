@@ -7,5 +7,7 @@
     "IdentifierMixin"
   ],
   "client": [
+    "AbstractWidgetAccessor",
+    "ConfigEntryInvoker"
   ]
 }

@@ -35,7 +35,7 @@ internal object RuleEntryRenderer {
     }
 }
 
-internal fun RuleUiBuilder.modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
+private fun RuleUiBuilder.modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
     modSetToggle(scope, target)
     if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }
         ?.forEach { modSetToggle(scope, it) }

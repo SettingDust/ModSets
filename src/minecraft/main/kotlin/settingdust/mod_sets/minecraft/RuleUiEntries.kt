@@ -3,6 +3,9 @@ package settingdust.mod_sets.minecraft
 import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import me.fzzyhmstrs.fzzy_config.entry.EntryChecker
+import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
+import me.fzzyhmstrs.fzzy_config.screen.decoration.Decorated
+import me.fzzyhmstrs.fzzy_config.screen.entry.ConfigEntry
 import me.fzzyhmstrs.fzzy_config.screen.widget.LayoutWidget
 import me.fzzyhmstrs.fzzy_config.screen.widget.OnClickTextFieldWidget
 import me.fzzyhmstrs.fzzy_config.screen.widget.PopupWidget
@@ -25,10 +28,62 @@ import settingdust.mod_sets.minecraft.util.ComponentAdapter
 import settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
 import settingdust.mod_sets.minecraft.util.TextureProviderFactory
 import settingdust.mod_sets.minecraft.util.getOrThrow
+import java.util.function.UnaryOperator
+
+internal interface PropertyWidgetHeight {
+    fun modSetsSetPropertyHeight(height: Int)
+}
+
+internal const val PROPERTY_ROW_HEIGHT = 16
+
+private fun AbstractWidget.compactProperty() = apply {
+    (this as PropertyWidgetHeight).modSetsSetPropertyHeight(PROPERTY_ROW_HEIGHT)
+}
+
+private fun propertyLayout(widget: () -> AbstractWidget, decoration: Decorated.DecoratedOffset?) =
+    UnaryOperator<ConfigEntry.ContentBuilder> { builder ->
+        @Suppress("DEPRECATION")
+        builder.layoutMain { layout ->
+            val drawables = mutableListOf<net.minecraft.client.gui.components.Renderable>()
+            layout.categorize(mutableListOf(), drawables, mutableListOf())
+            drawables.filterIsInstance<PropertyWidgetHeight>().forEach {
+                it.modSetsSetPropertyHeight(PROPERTY_ROW_HEIGHT)
+            }
+            layout.clampHeight(PROPERTY_ROW_HEIGHT)
+        }
+        builder.layoutContent { layout ->
+            layout.add("widget", widget(), LayoutWidget.Position.ALIGN_JUSTIFY, LayoutWidget.Position.BELOW)
+        }
+        decoration?.let { builder.decoration(it.decorated, it.offsetX, it.offsetY - 2) }
+        builder
+    }
 
 private val ENTRY_OK_TEXTURE = CommonIdentifier.of("fzzy_config", "widget/entry_ok")
 private val ENTRY_ERROR_TEXTURE = CommonIdentifier.of("fzzy_config", "widget/entry_error")
 private val ENTRY_ONGOING_TEXTURE = CommonIdentifier.of("fzzy_config", "widget/entry_ongoing")
+
+internal class TargetListRuleEntry(
+    targets: List<String>,
+    text: Component,
+    description: Component?,
+    private val onChange: (List<String>) -> Unit
+) : me.fzzyhmstrs.fzzy_config.validation.collection.ValidatedList<String>(
+    targets, ValidatedString("", stringChecker({ ModSetsIngameConfig.modSets().keys.toList() }, null))
+) {
+    init { applyText(text, description) }
+
+    override fun contentBuilder(context: EntryCreator.CreatorContext) =
+        propertyLayout({ widgetEntry() }, entryDeco())
+
+    override fun widgetEntry(choicePredicate: ChoiceValidator<List<String>>): AbstractWidget =
+        super.widgetEntry(choicePredicate).compactProperty()
+
+    override fun setAndUpdate(input: List<String>) {
+        if (input.isEmpty() || input.any { it.isBlank() } || input == get()) return
+        super.setAndUpdate(input)
+        onChange(get().toList())
+    }
+}
 
 internal class LabelRuleEntry(text: Component, description: Component?) : ValidatedString(text.string) {
     init {
@@ -59,6 +114,12 @@ internal class EditableBooleanRuleEntry(
         applyText(text, description)
     }
 
+    override fun contentBuilder(context: EntryCreator.CreatorContext) =
+        propertyLayout({ widgetEntry() }, entryDeco())
+
+    override fun widgetEntry(choicePredicate: ChoiceValidator<Boolean>): AbstractWidget =
+        super.widgetEntry(choicePredicate).compactProperty()
+
     override fun setAndUpdate(input: Boolean) {
         super.setAndUpdate(input)
         onChange(input)
@@ -76,6 +137,12 @@ internal class EditableStringRuleEntry(
     init {
         applyText(text, description)
     }
+
+    override fun contentBuilder(context: EntryCreator.CreatorContext) =
+        propertyLayout({ widgetEntry() }, entryDeco())
+
+    override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget =
+        super.widgetEntry(choicePredicate).compactProperty()
 
     override fun setAndUpdate(input: String) {
         if (validator?.invoke(input) == false) return
@@ -95,11 +162,14 @@ internal class ComponentPopupRuleEntry(
         applyText(text, description)
     }
 
+    override fun contentBuilder(context: EntryCreator.CreatorContext) =
+        propertyLayout({ widgetEntry() }, entryDeco())
+
     override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget =
         OnClickTextFieldWidget({ storedValue }) { widget, isKeyboard, keyCode, scanCode, modifiers ->
             openPopup(choicePredicate)
         }.apply {
-            width = 110
+            compactProperty()
         }
 
     override fun setAndUpdate(input: String) {

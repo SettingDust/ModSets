@@ -8,7 +8,8 @@ class ModSetsRulesEntryCreator(private val ruleId: String) : EntryCreator, Entry
         val builder = RuleUiBuilder(context, ModSetsIngameConfig.editRule(ruleId))
         val ruleSet = ModSetsIngameConfig.rules()[ruleId] ?: return listOf()
         if (ModSetsCommonConfig.instance.editMode) {
-            builder.editableEntries(RuleUiScope.root(context.scope), ruleSet.entries)
+            val scope = RuleUiScope.root(context.scope)
+            builder.editableEntries(scope, ruleSet.entries)
         } else {
             builder.entries(RuleUiScope.root(context.scope), ruleSet.entries)
         }

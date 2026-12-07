@@ -1,8 +1,9 @@
 package settingdust.mod_sets.minecraft.data.rule
 
 import net.minecraft.network.chat.Component
-import settingdust.mod_sets.minecraft.BooleanRuleEntry
-import settingdust.mod_sets.minecraft.CyclingRuleEntry
+import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
+import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedBoolean
+import settingdust.mod_sets.minecraft.RuleUiState
 import settingdust.mod_sets.minecraft.LabelRuleEntry
 import settingdust.mod_sets.minecraft.ModSetsCommonConfig
 import settingdust.mod_sets.minecraft.ModSetsIngameConfig
@@ -12,32 +13,32 @@ import settingdust.mod_sets.minecraft.RuleUiScope
 internal object EditableRuleEntryRenderer {
     fun RuleEntryDefinition.render(builder: RuleUiBuilder, scope: RuleUiScope) {
         when (this) {
-            is LabelRuleEntryDefinition -> {
+            is LabelRuleEntryDefinition -> builder.grouped(scope, text, description, true) {
                 builder.editText(scope, text, description)
             }
-            is ToggleRuleEntryDefinition -> {
+            is ToggleRuleEntryDefinition -> builder.previewGroup(scope, text, description, {
+                ValidatedBoolean(RuleUiState.targetEnabled(target)).widgetEntry()
+            }) {
                 builder.editText(scope, text, description)
                 builder.editTarget(scope, target)
             }
-            is ChoiceRuleEntryDefinition -> {
+            is ChoiceRuleEntryDefinition -> builder.previewGroup(scope, text, description, {
+                val selected = targets.firstOrNull(RuleUiState::targetEnabled) ?: targets.firstOrNull()
+                CustomButtonWidget.builder(Component.literal(selected.orEmpty())) {}.width(110).build()
+            }) {
                 builder.editText(scope, text, description)
                 builder.editTargets(scope, targets)
             }
-            is ModSetGroupRuleEntryDefinition -> {
+            is ModSetGroupRuleEntryDefinition -> builder.grouped(scope, text, description, true) {
                 builder.editText(scope, text, description)
                 builder.editCollapsed(scope.child("collapsed"), collapsed, Component.empty())
                 builder.editShowMods(scope.child("showMods"), showMods, Component.empty())
-                builder.grouped(scope, text, description, collapsed) {
-                    targets.forEach { target -> builder.modSetGroupTarget(scope, target, showMods) }
-                    builder.editTargets(scope, targets)
-                }
+                builder.editTargets(scope, targets)
             }
-            is GroupRuleEntryDefinition -> {
+            is GroupRuleEntryDefinition -> builder.grouped(scope, text, description, true) {
                 builder.editText(scope, text, description)
                 builder.editCollapsed(scope.child("collapsed"), collapsed, Component.empty())
-                builder.grouped(scope, text, description, collapsed) {
-                    builder.editableEntries(scope, entries)
-                }
+                builder.editableEntries(scope, entries)
             }
         }
     }
