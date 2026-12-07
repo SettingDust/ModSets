@@ -69,6 +69,7 @@ open class MembersSpec internal constructor(protected val project: Project, val 
 }
 class FabricContainerSpec internal constructor(project: Project, name: String) : MembersSpec(project, name) {
     var id: String = ""
+    var modMenuParent: String? = null
     var minimumLoader: String = ""
     var minimumMinecraft: String? = null
     internal val content = mutableListOf<ShadowJar.() -> Unit>()

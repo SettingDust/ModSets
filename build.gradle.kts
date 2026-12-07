@@ -480,6 +480,7 @@ cloche {
     packaging(dev = true) {
         val fabric = fabricContainer("fabricContainer") {
             id = "${project.property("id")}_container"
+            modMenuParent = project.property("id").toString()
             minimumLoader = "0.18"
             minimumMinecraft = "1.20.1"
             members(fabric201, fabric211, fabric261)

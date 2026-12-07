@@ -98,6 +98,9 @@ internal fun Project.fabricPartMetadata(part: ContainerScope, spec: FabricContai
     afterEvaluate { afterEvaluate {
         val output = objects.newInstance(FabricMetadata::class.java, members.first()).apply {
             license.set(members.first().metadata.license.orNull)
+            spec.modMenuParent?.let { parent ->
+                custom("modmenu", mapOf("parent" to parent, "badges" to listOf("library")))
+            }
             spec.minimumMinecraft?.let { minimum -> dependency { modId.set("minecraft"); version { start.set(minimum) } } }
         }
         metadataTask.configure { metadata.set(output) }
