@@ -46,17 +46,14 @@ val fzzy = multiversionDependencies.create("fzzyConfig") {
     })
 }
 
-// Fzzy 0.7.7 for Forge declares the NeoForge KFF language provider.
-dependencies.components.withModule("me.fzzyhmstrs:fzzy_config") {
-    if (id.version == "0.7.7+1.20.1+forge") allVariants {
-        withDependencies {
-            val kff = find { it.group == "thedarkcolour" && it.name == "kotlinforforge-neoforge" }
-            if (kff != null) {
-                remove(kff)
-                add("thedarkcolour:kotlinforforge:${kff.versionConstraint.requiredVersion}")
-            }
-        }
-    }
+val forgeKff = multiversionDependencies.create("forgeKff") {
+    group = "thedarkcolour"
+    artifact = "kotlinforforge"
+    version = "4.11.0"
+}
+
+fun ExternalModuleDependency.excludeNeoForgeKff() = apply {
+    exclude(group = "thedarkcolour", module = "kotlinforforge-neoforge")
 }
 
 fun ExternalModuleDependency.coordinate() = "$group:$name:$version"
@@ -202,6 +199,8 @@ fun MinecraftTarget.configurePlatform(mc: String) {
             val loader = requireNotNull(platformLoader.resolve(this, project).version)
             loaderVersion.set(if (this is ForgeTarget) loader.removePrefix("$mc-") else loader)
             val klf = kotlinForge.resolve(this, project).coordinate()
+            val fzzyConfig = fzzy.resolve(this, project)
+            if (this is ForgeTarget) fzzyConfig.excludeNeoForgeKff()
             if (!bootstrap && !dev) {
                 languageSupport(project, kotlinRuntime = klf)
                 metadata { dependency { modId.set("preloading_tricks"); type.set(CommonMetadata.Dependency.Type.Recommended) } }
@@ -209,7 +208,8 @@ fun MinecraftTarget.configurePlatform(mc: String) {
             dependencies {
                 when {
                     dev -> {
-                        modRuntimeOnly(fzzy.resolve(this@configurePlatform, project))
+                        modRuntimeOnly(fzzyConfig)
+                        if (this@configurePlatform is ForgeTarget) modRuntimeOnly(forgeKff.resolve(project))
                         if (java >= 25) { runtimeOnly(klf); runtimeOnly("$preloading@jar") }
                         else { legacyClasspath(klf); legacyClasspath("$preloading@jar") }
                     }
@@ -218,7 +218,8 @@ fun MinecraftTarget.configurePlatform(mc: String) {
                         compileOnly("$preloading@jar") // The shared entrypoint is compiled here but owned by the outer bootstrap.
                         // The Forge distribution nests the JAR that exposes MOD_BUS to the compiler.
                         if (this@configurePlatform is ForgeTarget) compileOnly("dev.nyon:KotlinLangForge:${kotlinForge.resolve(this@configurePlatform, project).version}@jar")
-                        modImplementation(fzzy.resolve(this@configurePlatform, project))
+                        modImplementation(fzzyConfig)
+                        if (this@configurePlatform is ForgeTarget) modRuntimeOnly(forgeKff.resolve(project))
                     }
                 }
             }
@@ -664,7 +665,9 @@ cloche {
             test {
                 val testDir = layout.buildDirectory.dir("gametest/forge-1.20.1")
                 workingDirectory.set(testDir)
-                val runtimeMods = configurations.detachedConfiguration(fzzy.resolve(this@forge, project))
+                val runtimeMods = configurations.detachedConfiguration(
+                    fzzy.resolve(this@forge, project).excludeNeoForgeKff(), forgeKff.resolve(project)
+                )
                 val klfRelease = configurations.detachedConfiguration(kotlinForge.resolve(this@forge, project))
                 val install = tasks.register<Copy>("installForge201GameTestDistribution") {
                     from(tasks.named<Jar>("finalJar").flatMap { it.archiveFile }) { rename { "mod-sets.jar" } }
