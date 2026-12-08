@@ -1,0 +1,12 @@
+{
+  "mod_sets.editor.text": "Text",
+  "mod_sets.editor.description": "Description",
+  "mod_sets.editor.collapsed": "Collapsed",
+  "mod_sets.editor.show_mods": "Show mods",
+  "mod_sets.editor.target": "Target",
+  "mod_sets.editor.targets": "Targets",
+  "mod_sets.editor.rule_file": "Rule file",
+  "mod_sets.editor.rule_file_hint": "This group is generated from a rule definition file.",
+  "mod_sets.editor.component_hint": "Edit as Component JSON, or enter plain text for a literal component.",
+  "mod_sets.editor.diagnostic_hint": "This field is diagnostic because no rule edit session is available."
+}

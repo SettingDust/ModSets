@@ -4,5 +4,15 @@
   "mod_sets.editor.toggle": "开关 · %s",
   "mod_sets.editor.choice": "单选 · %s",
   "mod_sets.editor.mod_set_group": "模组集合 · %s",
-  "mod_sets.editor.config_group": "规则分组 · %s"
+  "mod_sets.editor.config_group": "规则分组 · %s",
+  "mod_sets.editor.text": "文本",
+  "mod_sets.editor.description": "说明",
+  "mod_sets.editor.collapsed": "默认折叠",
+  "mod_sets.editor.show_mods": "显示模组",
+  "mod_sets.editor.target": "目标",
+  "mod_sets.editor.targets": "目标列表",
+  "mod_sets.editor.rule_file": "规则文件",
+  "mod_sets.editor.rule_file_hint": "此分组由规则定义文件生成。",
+  "mod_sets.editor.component_hint": "可输入文本组件 JSON，也可直接输入纯文本。",
+  "mod_sets.editor.diagnostic_hint": "当前没有可用的规则编辑会话，此字段仅供查看。"
 }

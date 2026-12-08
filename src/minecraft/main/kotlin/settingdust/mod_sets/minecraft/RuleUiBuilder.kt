@@ -31,7 +31,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         entries: List<RuleEntryDefinition>
     ) {
         grouped(scope, text, description, false) {
-            if (isEditMode()) diagnostic(scope.child("file"), "Rule file", id, Component.literal("This group is generated from a rule definition file."))
+            if (isEditMode()) diagnostic(scope.child("file"), Component.translatable("mod_sets.editor.rule_file"), id, Component.translatable("mod_sets.editor.rule_file_hint"))
             entries(scope, entries)
         }
     }
@@ -48,26 +48,26 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     fun editText(scope: RuleUiScope, text: Component, description: Component) {
         if (!isEditMode()) return
         val entryPath = scope.path ?: return unsupportedEditText(scope, text, description)
-        editComponentString(scope.child("text"), "Text", encodeComponent(text), Component.literal("Edit as Component JSON, or enter plain text for a literal component.")) { component ->
+        editComponentString(scope.child("text"), Component.translatable("mod_sets.editor.text"), encodeComponent(text), Component.translatable("mod_sets.editor.component_hint")) { component ->
             saveEdit(editSession?.updateEntryText(entryPath, component))
         }
-        editComponentString(scope.child("description"), "Description", encodeComponent(description), Component.literal("Edit as Component JSON, or enter plain text for a literal component.")) { component ->
+        editComponentString(scope.child("description"), Component.translatable("mod_sets.editor.description"), encodeComponent(description), Component.translatable("mod_sets.editor.component_hint")) { component ->
             saveEdit(editSession?.updateEntryDescription(entryPath, component))
         }
     }
 
     fun editCollapsed(scope: RuleUiScope, value: Boolean, description: Component?) {
-        editBoolean(scope, "Collapsed", value, description) { path, input -> saveEdit(editSession?.updateEntryCollapsed(path, input)) }
+        editBoolean(scope, Component.translatable("mod_sets.editor.collapsed"), value, description) { path, input -> saveEdit(editSession?.updateEntryCollapsed(path, input)) }
     }
 
     fun editShowMods(scope: RuleUiScope, value: Boolean, description: Component?) {
-        editBoolean(scope, "Show mods", value, description) { path, input -> saveEdit(editSession?.updateEntryShowMods(path, input)) }
+        editBoolean(scope, Component.translatable("mod_sets.editor.show_mods"), value, description) { path, input -> saveEdit(editSession?.updateEntryShowMods(path, input)) }
     }
 
     fun editTarget(scope: RuleUiScope, target: String, description: Component?) {
         if (!isEditMode()) return
-        val entryPath = scope.path ?: return editString(scope.child("target"), "Target", target, description)
-        editTargetString(scope.child("target"), "Target", target, description) { value ->
+        val entryPath = scope.path ?: return editString(scope.child("target"), Component.translatable("mod_sets.editor.target"), target, description)
+        editTargetString(scope.child("target"), Component.translatable("mod_sets.editor.target"), target, description) { value ->
             saveEdit(editSession?.updateEntryTarget(entryPath, value))
         }
     }
@@ -75,7 +75,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     fun editTargets(scope: RuleUiScope, targets: List<String>, description: Component?) {
         if (!isEditMode()) return
         val entryPath = scope.path
-        val name = Component.literal("Targets")
+        val name = Component.translatable("mod_sets.editor.targets")
         propertyEntry(scope.child("targets"), TargetListRuleEntry(targets, name, description) { values ->
             if (entryPath != null) saveEdit(editSession?.updateEntryTargets(entryPath, values))
         }, name, description)
@@ -83,7 +83,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
 
     private fun editBoolean(
         scope: RuleUiScope,
-        name: String,
+        name: Component,
         value: Boolean,
         description: Component?,
         update: (List<Int>, Boolean) -> Unit
@@ -91,39 +91,39 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         if (!isEditMode()) return
         val entryPath = scope.path
         if (entryPath == null) {
-            entry(scope, StaticBooleanRuleEntry(value, Component.literal(name), description), Component.literal(name), description)
+            entry(scope, StaticBooleanRuleEntry(value, name, description), name, description)
         } else {
             propertyEntry(
                 scope,
-                EditableBooleanRuleEntry(value, Component.literal(name), description) { update(entryPath, it) },
-                Component.literal(name),
+                EditableBooleanRuleEntry(value, name, description) { update(entryPath, it) },
+                name,
                 description
             )
         }
     }
 
-    fun editString(scope: RuleUiScope, name: String, value: String, description: Component?) {
+    fun editString(scope: RuleUiScope, name: Component, value: String, description: Component?) {
         if (isEditMode()) diagnostic(scope, name, value, description)
     }
 
-    private fun editString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (String) -> Unit) {
-        if (isEditMode()) propertyEntry(scope, EditableStringRuleEntry(value, Component.literal(name), description, onChange), Component.literal(name), description)
+    private fun editString(scope: RuleUiScope, name: Component, value: String, description: Component?, onChange: (String) -> Unit) {
+        if (isEditMode()) propertyEntry(scope, EditableStringRuleEntry(value, name, description, onChange), name, description)
     }
 
-    private fun editComponentString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (Component) -> Unit) {
+    private fun editComponentString(scope: RuleUiScope, name: Component, value: String, description: Component?, onChange: (Component) -> Unit) {
         if (isEditMode()) propertyEntry(
             scope,
-            ComponentPopupRuleEntry(value, Component.literal(name), description, { input -> parseComponent(input)?.let(onChange) }, ::validateComponentInput),
-            Component.literal(name),
+            ComponentPopupRuleEntry(value, name, description, { input -> parseComponent(input)?.let(onChange) }, ::validateComponentInput),
+            name,
             description
         )
     }
 
-    private fun editTargetString(scope: RuleUiScope, name: String, value: String, description: Component?, onChange: (String) -> Unit) {
+    private fun editTargetString(scope: RuleUiScope, name: Component, value: String, description: Component?, onChange: (String) -> Unit) {
         if (isEditMode()) propertyEntry(
             scope,
-            EditableStringRuleEntry(value, Component.literal(name), description, onChange, suggestions = { ModSetsIngameConfig.modSets().keys.toList() }),
-            Component.literal(name),
+            EditableStringRuleEntry(value, name, description, onChange, suggestions = { ModSetsIngameConfig.modSets().keys.toList() }),
+            name,
             description
         )
     }
@@ -158,8 +158,8 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         }
     }
 
-    fun diagnostic(scope: RuleUiScope, name: String, value: String, description: Component?) {
-        if (isEditMode()) entry(scope, LabelRuleEntry(Component.literal(value), description), Component.literal(name), description)
+    fun diagnostic(scope: RuleUiScope, name: Component, value: String, description: Component?) {
+        if (isEditMode()) entry(scope, LabelRuleEntry(Component.literal(value), description), name, description)
     }
 
     fun entry(scope: RuleUiScope, entry: EntryCreator, text: Component, description: Component?) =
@@ -192,8 +192,8 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     }
 
     private fun unsupportedEditText(scope: RuleUiScope, text: Component, description: Component) {
-        editString(scope.child("text"), "Text", encodeComponent(text), Component.literal("This field is diagnostic because no rule edit session is available."))
-        editString(scope.child("description"), "Description", encodeComponent(description), Component.literal("This field is diagnostic because no rule edit session is available."))
+        editString(scope.child("text"), Component.translatable("mod_sets.editor.text"), encodeComponent(text), Component.translatable("mod_sets.editor.diagnostic_hint"))
+        editString(scope.child("description"), Component.translatable("mod_sets.editor.description"), encodeComponent(description), Component.translatable("mod_sets.editor.diagnostic_hint"))
     }
 
     private fun encodeComponent(component: Component): String = ComponentAdapter.codec.encodeStart(JsonOps.INSTANCE, component)
