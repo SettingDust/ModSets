@@ -516,7 +516,6 @@ cloche {
             } } }
             contents {
                 manifest.attributes("ForgeVariant" to "NeoForge")
-                from(rootProject.file("icon.png")) { into("assets/$dependencyOwner") }
             }
         }
         tasks.named("neoforgeMergedGenerateModsToml") { inputs.property("neoIconPath", "assets/$id/icon.png") }
