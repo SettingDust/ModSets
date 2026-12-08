@@ -203,7 +203,8 @@ object RuleCodecGameTests {
             builder.editableEntries(RuleUiScope.root("entry"), editSession.ruleSet.entries)
             val entries = builder.build()
             val targetList = entries.ruleField<TargetListRuleEntry>("entry.entry_2.targets")
-            targetList.setAndUpdate(listOf("edited_lite", "edited_full"))
+            targetList.setAndUpdate(listOf("edited_lite", targetList.get().last()))
+            targetList.setAndUpdate(listOf(targetList.get().first(), "edited_full"))
 
             val saved = RuleSetDefinition.readJson(directory.resolve("targets.json"))
             val choice = saved.entries[2] as? ChoiceRuleEntryDefinition
@@ -637,11 +638,17 @@ object RuleCodecGameTests {
     }
 
     private inline fun <reified T> List<EntryCreator.Creator>.ruleField(scope: String): T {
-        val row = single { it.scope == scope }.entry
-        return row.javaClass.declaredFields.firstNotNullOfOrNull { field ->
+        val factory = single { it.scope == scope }.entry
+        return factory.capturedField<T>()
+            ?: factory.capturedField<EntryCreator.Creator>()?.entry?.capturedField<T>()
+            ?: throw GameTestAssertException("Expected ${T::class.java.simpleName} at $scope")
+    }
+
+    private inline fun <reified T> Any.capturedField(): T? {
+        return javaClass.declaredFields.firstNotNullOfOrNull { field ->
             field.isAccessible = true
-            field.get(row) as? T
-        } ?: throw GameTestAssertException("Expected ${T::class.java.simpleName} at $scope")
+            field.get(this) as? T
+        }
     }
 
     private fun creatorContext() = EntryCreator.CreatorContext(
@@ -656,31 +663,9 @@ object RuleCodecGameTests {
 
     private fun creatorContextMisc(): CreatorContextMisc = CreatorContextMisc::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
 
-    private fun List<EntryCreator.Creator>.firstEditableString(scope: String): EditableStringRuleEntry = firstOrNull { it.scope == scope }
-        ?.findEditableStringEntry()
-        ?: throw GameTestAssertException("Editable string entry $scope did not render")
+    private fun List<EntryCreator.Creator>.firstEditableString(scope: String) = ruleField<EditableStringRuleEntry>(scope)
 
-    private fun List<EntryCreator.Creator>.firstComponentPopup(scope: String): ComponentPopupRuleEntry = firstOrNull { it.scope == scope }
-        ?.findComponentPopupEntry()
-        ?: throw GameTestAssertException("Component popup entry $scope did not render")
-
-    private fun EntryCreator.Creator.findEditableStringEntry(): EditableStringRuleEntry? {
-        entry.javaClass.declaredFields.forEach { field ->
-            field.isAccessible = true
-            val value = field.get(entry) ?: return@forEach
-            (value as? EditableStringRuleEntry)?.let { return it }
-        }
-        return null
-    }
-
-    private fun EntryCreator.Creator.findComponentPopupEntry(): ComponentPopupRuleEntry? {
-        entry.javaClass.declaredFields.forEach { field ->
-            field.isAccessible = true
-            val value = field.get(entry) ?: return@forEach
-            (value as? ComponentPopupRuleEntry)?.let { return it }
-        }
-        return null
-    }
+    private fun List<EntryCreator.Creator>.firstComponentPopup(scope: String) = ruleField<ComponentPopupRuleEntry>(scope)
 
     private fun testCommonConfig(editMode: Boolean) = object : CommonModSetsCommonConfig {
         override var badgeInModMenu = true
