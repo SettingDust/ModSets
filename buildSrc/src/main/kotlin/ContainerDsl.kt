@@ -55,7 +55,6 @@ class ContainerScope internal constructor(
     val includeJarTask = packageTask("${name}IncludeJar", false, jarTask, include)
     var includeDevJarTask: TaskProvider<out IncludesJar>? = null
         private set
-    val sources = project.packagingSources("${name}SourcesJar", "$name-sources")
     val release: Provider<RegularFile> = includeJarTask.flatMap { it.archiveFile }
     val dev: Provider<RegularFile>? get() = if (sharedOutput) release else devOutput
 
@@ -85,7 +84,7 @@ class ContainerScope internal constructor(
     init {
         runtimeVariant(false)
         if (devEnabled) runtimeVariant(true)
-        project.tasks.named("assemble") { dependsOn(includeJarTask, sources) }
+        project.tasks.named("assemble") { dependsOn(includeJarTask) }
         project.afterEvaluate { project.afterEvaluate {
             if (devEnabled && !sharedOutput) {
                 require(include.get().allDependencies.size == includeDev!!.get().allDependencies.size) {

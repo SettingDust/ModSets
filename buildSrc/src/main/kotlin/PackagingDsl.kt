@@ -112,7 +112,9 @@ internal fun Project.packagingSources(taskName: String, classifier: String): Tas
     // Observe actual source sets, including ones declared after packaging and task-backed generated sources.
     extensions.getByType<SourceSetContainer>().configureEach {
         val sourceSet = this
-        task.configure { from(sourceSet.allSource) { into(sourceSet.name) } }
+        if (!sourceSet.name.endsWith("test", ignoreCase = true)) {
+            task.configure { from(sourceSet.allSource) }
+        }
     }
     return task
 }
