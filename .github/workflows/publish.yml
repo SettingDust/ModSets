@@ -32,7 +32,7 @@ jobs:
           tag: ${{ github.ref_name }}
 
       - name: Upload bundled jar
-        uses: Kir-Antipov/mc-publish@v3.3.0
+        uses: Kira-NT/mc-publish@v3.3.2
         with:
           changelog: ${{ steps.changelog.outputs.changes }}
           # Only include this section if you wish to publish
@@ -42,7 +42,7 @@ jobs:
 
           # Only include this section if you wish to publish
           # your assets on CurseForge.
-          curseforge-id: 000000
+          curseforge-id: 890349
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
 
           files: |
@@ -50,6 +50,7 @@ jobs:
             build/libs/*-@(fabric-*|neoforge-*|forge-*|sources|dev).jar
 
           version: ${{ github.ref_name }}
+          environment: client | server
 
           loaders: |
             forge
