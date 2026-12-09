@@ -23,11 +23,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.release.outputs.tag }}
-      changes: ${{ steps.changelog.outputs.changes }}
     steps:
       - name: Select release tag
         id: release
@@ -63,12 +60,45 @@ jobs:
           token: ${{ github.token }}
           tag: ${{ steps.release.outputs.tag }}
 
-      - uses: actions/upload-artifact@v4
+      - name: Publish release files
+        uses: Xikaro/game-publish@3.5.7
         with:
-          name: release-jars
-          path: build/libs/*.jar
-          if-no-files-found: error
-          overwrite: true
+          rollback: true
+          modrinth-id: "mod-sets"
+          modrinth-token: ${{ (github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'modrinth') && secrets.MODRINTH_TOKEN || '' }}
+          curseforge-id: "890349"
+          curseforge-token: ${{ (github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'curseforge') && secrets.CURSEFORGE_TOKEN || '' }}
+          changelog: ${{ steps.changelog.outputs.changes }}
+          files: |
+            build/libs/!(*-@(fabric*|neoforge*|forge*|sources|dev)).jar
+            build/libs/*-@(fabric-*|neoforge-*|forge-*|sources|dev).jar
+
+          version: ${{ steps.release.outputs.tag }}
+          environment: client | server
+
+          loaders: |
+            forge
+            neoforge
+            fabric
+
+          game-versions: |
+            1.20.1
+            1.21.1
+            ~26.1.0
+            ~26.2.0
+            ~26.3.0
+
+          game-version-filter: releases
+
+          dependencies: |
+            fabric-language-kotlin
+            kotlin-lang-forge{curseforge:1244682}
+            preloading-tricks
+
+          java: |
+            17
+            21
+            25
 
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
@@ -78,28 +108,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  modrinth:
-    needs: build
-    if: github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'modrinth'
-    uses: ./.github/workflows/publish-modrinth.yml
-    with:
-      tag: ${{ needs.build.outputs.tag }}
-      changes: ${{ needs.build.outputs.changes }}
-    secrets:
-      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-
-  curseforge:
-    needs: build
-    if: github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'curseforge'
-    uses: ./.github/workflows/publish-curseforge.yml
-    with:
-      tag: ${{ needs.build.outputs.tag }}
-      changes: ${{ needs.build.outputs.changes }}
-    secrets:
-      CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-
   changelog:
-    needs: [build, modrinth, curseforge]
+    needs: publish
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
