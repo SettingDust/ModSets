@@ -1,3 +1,12 @@
+## [2.2.2] - 2026-12-09
+### :sparkles: New Features
+- [`5ec3e95`](https://github.com/SettingDust/ModSets/commit/5ec3e9579ed2cd72c06922f29ea625ad37d278f4) - draw rule toggles as tick boxes *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`0f9c340`](https://github.com/SettingDust/ModSets/commit/0f9c340605221af96bc3836aa7352cf74af8b742) - add tabs for rule configuration pages *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+### :bug: Bug Fixes
+- [`2469820`](https://github.com/SettingDust/ModSets/commit/2469820d42dc3aef8eedf813730fbf3d85b12f2b) - **build**: flatten merged sources jar *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [2.1.3] - 2026-01-28
 ### :bug: Bug Fixes
 - [`59cac30`](https://github.com/SettingDust/ModSets/commit/59cac30627a86fe09d31d6c8523163ee5e10f443) - fail to load fabric mods in sub directories by wrong `connector.additionalModLocations` *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -303,3 +312,4 @@
 [2.1.1]: https://github.com/SettingDust/ModSets/compare/2.1.0...2.1.1
 [2.1.2]: https://github.com/SettingDust/ModSets/compare/2.1.1...2.1.2
 [2.1.3]: https://github.com/SettingDust/ModSets/compare/2.1.2...2.1.3
+[2.2.2]: https://github.com/SettingDust/ModSets/compare/2.2.1...2.2.2
