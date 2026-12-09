@@ -1,14 +1,46 @@
+name: Publish
+
 on:
   push:
     tags: [ '[0-9]+.[0-9]+.[0-9]+' ]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag
+        required: true
+        type: string
+      platform:
+        description: Publish to
+        required: true
+        type: choice
+        default: both
+        options:
+          - modrinth
+          - curseforge
+          - both
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      changes: ${{ steps.changelog.outputs.changes }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
+      - name: Select release tag
+        id: release
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a numeric release tag"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
@@ -29,51 +61,56 @@ jobs:
         uses: requarks/changelog-action@v1
         with:
           token: ${{ github.token }}
-          tag: ${{ github.ref_name }}
+          tag: ${{ steps.release.outputs.tag }}
 
-      - name: Upload bundled jar
-        uses: Kira-NT/mc-publish@v3.3.2
+      - uses: actions/upload-artifact@v4
         with:
-          changelog: ${{ steps.changelog.outputs.changes }}
-          # Only include this section if you wish to publish
-          # your assets on Modrinth.
-          modrinth-id: mod-sets
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          name: release-jars
+          path: build/libs/*.jar
+          if-no-files-found: error
+          overwrite: true
 
-          # Only include this section if you wish to publish
-          # your assets on CurseForge.
-          curseforge-id: 890349
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: release-changelog
+          path: CHANGELOG.md
+          if-no-files-found: error
+          overwrite: true
 
-          files: |
-            build/libs/!(*-@(fabric*|neoforge*|forge*|sources|dev)).jar
-            build/libs/*-@(fabric-*|neoforge-*|forge-*|sources|dev).jar
+  modrinth:
+    needs: build
+    if: github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'modrinth'
+    uses: ./.github/workflows/publish-modrinth.yml
+    with:
+      tag: ${{ needs.build.outputs.tag }}
+      changes: ${{ needs.build.outputs.changes }}
+    secrets:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
 
-          version: ${{ github.ref_name }}
-          environment: client | server
+  curseforge:
+    needs: build
+    if: github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'curseforge'
+    uses: ./.github/workflows/publish-curseforge.yml
+    with:
+      tag: ${{ needs.build.outputs.tag }}
+      changes: ${{ needs.build.outputs.changes }}
+    secrets:
+      CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
 
-          loaders: |
-            forge
-            neoforge
-            fabric
-
-          game-versions: |
-            1.20.1
-            1.21.1
-            [26.1,26.4)
-
-          game-version-filter: releases
-
-          dependencies: |
-            fabric-language-kotlin
-            kotlin-lang-forge{curseforge:1244682}
-            preloading-tricks
-
-          java: |
-            17
-            21
-            25
-
+  changelog:
+    needs: [build, modrinth, curseforge]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-changelog
       - name: Commit CHANGELOG.md
         uses: stefanzweifel/git-auto-commit-action@v7
         with:

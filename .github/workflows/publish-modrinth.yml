@@ -1,0 +1,57 @@
+name: Publish to Modrinth
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      changes:
+        required: true
+        type: string
+    secrets:
+      MODRINTH_TOKEN:
+        required: true
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-jars
+          path: build/libs
+
+      - uses: Xikaro/game-publish@3.5.7
+        with:
+          modrinth-id: "mod-sets"
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          changelog: ${{ inputs.changes }}
+          files: |
+            build/libs/!(*-@(fabric*|neoforge*|forge*|sources|dev)).jar
+            build/libs/*-@(fabric-*|neoforge-*|forge-*|sources|dev).jar
+
+          version: ${{ inputs.tag }}
+          environment: client | server
+
+          loaders: |
+            forge
+            neoforge
+            fabric
+
+          game-versions: |
+            1.20.1
+            1.21.1
+            [26.1,26.4)
+
+          game-version-filter: releases
+
+          dependencies: |
+            fabric-language-kotlin
+            kotlin-lang-forge{curseforge:1244682}
+            preloading-tricks
+
+          java: |
+            17
+            21
+            25
