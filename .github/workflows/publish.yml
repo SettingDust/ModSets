@@ -70,8 +70,8 @@ jobs:
           curseforge-token: ${{ (github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'curseforge') && secrets.CURSEFORGE_TOKEN || '' }}
           changelog: ${{ steps.changelog.outputs.changes }}
           files: |
-            build/libs/!(*-@(fabric*|neoforge*|forge*|sources|dev)).jar
-            build/libs/*-@(fabric-*|neoforge-*|forge-*|sources|dev).jar
+            build/libs/mod-sets-${{ steps.release.outputs.tag }}.jar
+            build/libs/mod-sets-${{ steps.release.outputs.tag }}-sources.jar
 
           version: ${{ steps.release.outputs.tag }}
           environment: client | server

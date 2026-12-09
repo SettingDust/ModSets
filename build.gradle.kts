@@ -18,7 +18,14 @@ plugins {
 
 val id = providers.gradleProperty("id").get()
 group = "settingdust.mod_sets"
-base { archivesName.set(providers.gradleProperty("archive_name")) }
+base {
+    archivesName.set(providers.gradleProperty("archive_name"))
+    libsDirectory.set(layout.buildDirectory.dir("libs/intermediates"))
+}
+
+tasks.withType<Jar>().matching { it.name in setOf("finalJar", "finalSourcesJar") }.configureEach {
+    destinationDirectory.set(layout.buildDirectory.dir("libs"))
+}
 
 repositories {
     exclusiveContent {
