@@ -1,59 +1,45 @@
 {
   "$schema": "https://github.com/SettingDust/ModSets/raw/main/rules.schema.json",
   "text": {
-    "text": "My first rule set",
-    "bold": true,
+    "text": "Navigation",
     "color": "green"
   },
-  "description": "Aww",
+  "description": "Choose which maps, compasses and tooltips to load.",
   "entries": [
     {
       "type": "label",
-      "text": "The label",
-      "description": "Text Text"
+      "text": "Restart Minecraft after saving to apply your choices."
     },
     {
       "type": "toggle",
-      "text": "The toggle",
-      "description": "Text Text",
-      "target": "sodium"
-    },
-    {
-      "type": "choice",
-      "text": "The choice",
-      "description": "Text Text",
-      "targets": [
-        "sodium",
-        "optifabric"
-      ]
-    },
-    {
-      "type": "mod_set_group",
-      "text": "The mod set group",
-      "description": "Text Text",
-      "collapsed": false,
-      "showMods": true,
-      "targets": [
-        "sodium",
-        "optifabric"
-      ]
+      "text": "Minimap and world map",
+      "description": "Load both maps on your next launch.",
+      "target": "maps"
     },
     {
       "type": "config_group",
-      "text": "The nested group",
-      "description": "Text Text",
+      "text": "Exploration tools",
       "collapsed": true,
       "entries": [
         {
-          "type": "label",
-          "text": "text",
-          "description": "description"
+          "type": "mod_set_group",
+          "text": "Compasses",
+          "description": "Enable the compasses you use to find biomes and structures.",
+          "collapsed": false,
+          "showMods": false,
+          "targets": [
+            "naturescompass",
+            "explorerscompass"
+          ]
         },
         {
-          "type": "toggle",
-          "text": "text",
-          "description": "description",
-          "target": "sodium"
+          "type": "choice",
+          "text": "Block tooltips",
+          "description": "Choose which mod identifies the block you are looking at.",
+          "targets": [
+            "jade",
+            "wthit"
+          ]
         }
       ]
     }

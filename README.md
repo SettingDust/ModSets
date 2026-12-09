@@ -5,164 +5,78 @@
 [![GitHub](https://img.shields.io/github/license/SettingDust/ModSets?style=for-the-badge&logo=github)](https://github.com/SettingDust/ModSets) [![GitHub issues](https://img.shields.io/github/issues-raw/SettingDust/ModSets?style=for-the-badge&logo=github)](https://github.com/SettingDust/ModSets/issues)
 [![Discord](https://img.shields.io/discord/1134045695020642334?style=for-the-badge&logo=discord&label=Discord)](https://discord.gg/exzXHb4aQj)
 
-This project heavily inspired by [ThatOrThis](https://github.com/EZForever/ThatOrThis)
-Mod Sets lets modpack authors offer in-game mod selection on Fabric, Forge and NeoForge. See the [build matrix](docs/spec/build-and-adapters.md) for the Minecraft versions built for each loader.
 
-## Feature
+Mod Sets lets modpack authors put optional mods on an in-game settings page. For example, a pack can offer one switch for a minimap and its full-screen map. Players choose which mods to load and restart Minecraft to apply their choices. Mod Sets supports Fabric, Forge and NeoForge.
 
-- Enable/Disable mods in game with defined mod sets/subdirectory name/mod id(Need restart)
-- Using https://github.com/fzzyhmstrs/fzzy_config for config screen
-- Custom mod loading rules for modpack developer to make the pack with more user defined options
+## Choosing mods in a pack
 
-## Usage
+1. Open the Mod Sets configuration screen. On Fabric, select **Mod Sets** in Mod Menu and open its settings.
+2. Open the page for the feature you want to change. Turn a feature on or off, or select one of the alternatives your pack offers.
+3. Save your choices and restart Minecraft. Mod Sets records disabled mod IDs in `config/mod_sets/disabled_mods.json` and skips those mods on the next launch.
 
-Place rule JSON files in `config/mod_sets/rules/`.
-On Fabric, open the Mod Sets configuration screen through Mod Menu.
-Full example: https://github.com/SettingDust/ModSets/blob/main/example_rules.json
+## Modpack setup
 
-Configuration reference (中文): [产品需求](docs/prd/rule-configuration.md) · [规则配置](docs/spec/rule-configuration.md) · [领域词汇](CONTEXT.md)
+Each JSON file directly inside `config/mod_sets/rules/` creates a settings page. A rule on that page can target a single mod by its mod ID, all the mods in a subfolder of `mods/` by the folder name, or a set you name yourself. A named set takes precedence if its name matches a mod ID or folder name.
 
-Technical specifications (中文): [模组集合与启动加载](docs/spec/mod-loading.md) · [规则编解码与页面生成](docs/spec/rule-rendering.md) · [构建目标与版本适配](docs/spec/build-and-adapters.md)
+### A map switch
 
-## Mod Set
+Suppose your pack includes Xaero’s Minimap and Xaero’s World Map, and you want players to switch both together. Define a set called `maps` in `config/mod_sets/modsets.json` using the IDs of the installed mods.
 
-Define named mod sets in `config/mod_sets/modsets.json`. Each definition lists the mod IDs that belong to the set.
-Specifically, sub folder name in `mods` folder will be mod sets the mods in it. And mod id will be the mod set only
-contains itself.
-Notice, the defined mod sets by config will override the folder/mod id with the same name.
-Example:
 ```json
 {
-    // The `sodium` will target the two mods here.
-  // If disable this mod set, the mod in list won't load if it is exist
-  "sodium": {
-    "text": "Sodium",
-    "description": "Performance: +++++",
-    "mods": [
-      "sodium",
-      "indium"
-    ]
+  "maps": {
+    "text": "Maps",
+    "mods": ["xaerominimap", "xaeroworldmap"]
   }
 }
 ```
 
-## Rule
-![img_1.png](https://github.com/SettingDust/ModSets/raw/main/img_1.png)
-Every rule entry holds a `type`, `text`, and optional `description` for displaying the info you want.
-Each valid rule file defines its own config page. Player choices are stored in `config/mod_sets/disabled_mods.json`.
-Example:
+Then create `config/mod_sets/rules/navigation.json`. The page title comes from `text`, and each item in `entries` adds a control or a line of text to that page.
 
 ```json
 {
-  "text": {
-    "text": "My first rule set",
-    "bold": true,
-    "color": "green"
-  },
-  "description": "Awwww",
+  "text": "Navigation",
   "entries": [
     {
       "type": "toggle",
-      "text": "text",
-      "description": "description",
-      "target": "sodium"
+      "text": "Minimap and world map",
+      "description": "Load both maps on your next launch.",
+      "target": "maps"
     }
   ]
 }
 ```
 
-Upgrading from `config/modsets/rules/`? Back up that directory, then copy its rule JSON files into `config/mod_sets/rules/`. Check for matching filenames before copying so you do not overwrite newer rules. On load, Mod Sets converts legacy `controller` entries in the new location and keeps the original beside each converted file as `<filename>.bak`. Existing backups are kept.
+Players can now turn both mods on or off from the **Navigation** page. For a switch that controls just one mod, put its mod ID directly in `target`.
 
-## Rule Entries
+For a page with compass switches and a choice of block tooltip mods, use [the full navigation example](example_rules.json) as your `config/mod_sets/rules/navigation.json`. It uses the `maps` set defined above. Change the other targets to match the mods in your pack.
 
-### Label
+### Rule entries
 
-For displaying text on screen
-Example:
+| Type | What players see | Fields |
+| --- | --- | --- |
+| `label` | A line of explanatory text. | `text` |
+| `toggle` | One switch for a mod or set. | `target` |
+| `choice` | A selector that enables one option and disables the others. | `targets` |
+| `mod_set_group` | A group of switches for the listed targets. | `targets`, `collapsed`, `showMods` |
+| `config_group` | A collapsible section containing other entries. | `entries`, `collapsed` |
 
-```json
-{
-  "type": "label",
-  "text": "The label",
-  "description": "Text Text"
-}
-```
+Each entry has `text` and can include a `description`. Both fields accept plain strings or Minecraft text components, such as `{"text": "Navigation", "color": "green"}`. For a `choice`, use options with no mod IDs in common. If both options need the same library, keep it enabled outside the choice.
 
-### Toggle
+[JSON schema for editors](rules.schema.json)
 
-For switching a single mod set on/off
-Example:
-```json
-{
-  "type": "toggle",
-  "text": "The toggle",
-  "description": "Text Text",
-  "target": "sodium"
-}
-```
+![Example of a Mod Sets rule page](https://github.com/SettingDust/ModSets/raw/main/img_1.png)
 
-### Choice
+### Editing and distributing a pack
 
-Use a choice to switch between mutually exclusive mod sets. A mod ID must not belong to two options in the same choice. For example, if both options need a common library, leave that library out of the switchable sets.
+Developer mode and edit mode are enabled by default. In edit mode, expand an entry to change its title, description or targets. Saving writes your edits back to that page’s rule file.
 
-```json
-{
-  "type": "choice",
-  "text": "The choice",
-  "description": "Text Text",
-  "targets": [
-    "sodium",
-    "optifabric"
-  ]
-}
-```
+Before distributing the pack, open **Common** and turn off edit mode so players get working switches and selectors. Turn off developer mode to hide the Common settings page. Player selections are saved separately from your rules.
 
-### Mod Set Group
-Assign a simple boolean controller option to every mods in the mod sets.
-Example:
+## Upgrading YACL rules
 
-```json
-{
-  "type": "mod_set_group",
-  "text": "The mod set group",
-  "description": "Text Text",
-  "collapsed": false,
-  "showMods": true,
-  "targets": [
-    "sodium",
-    "optifabric"
-  ]
-}
-```
-### Group
-Group the rules so that it's able to collapse the rules
-Example:
+If your rules are in `config/modsets/rules/`, back up that folder and copy its JSON files into `config/mod_sets/rules/`. Compare any files with matching names before copying.
 
-```json
-{
-  "type": "config_group",
-  "text": "The nested group",
-  "description": "Text Text",
-  "collapsed": true,
-  "entries": [
-    {
-      "type": "label",
-      "text": "text",
-      "description": "description"
-    },
-    {
-      "type": "toggle",
-      "text": "text",
-      "description": "description",
-      "target": "sodium"
-    }
-  ]
-}
-```
+When Mod Sets loads a supported legacy rule file from the new folder, it saves the original beside it as `<filename>.bak`, converts the rules and writes the file after validation. It keeps any existing backup.
 
-## Developer Mode
-
-Developer mode and edit mode are enabled by default. To distribute player-facing pages, turn off edit mode and disable developer mode to hide the separate Common settings page.
-
-Notice: Every text and description is text raw json.
-Using https://www.minecraftjson.com/ for generating text.
+Inspired by [ThatOrThis](https://github.com/EZForever/ThatOrThis).
