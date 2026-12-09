@@ -2,7 +2,7 @@ package settingdust.mod_sets.minecraft.data.rule
 
 import net.minecraft.network.chat.Component
 import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
-import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedBoolean
+import settingdust.mod_sets.minecraft.TickBoxRuleEntry
 import settingdust.mod_sets.minecraft.RuleUiState
 import settingdust.mod_sets.minecraft.LabelRuleEntry
 import settingdust.mod_sets.minecraft.ModSetsCommonConfig
@@ -17,7 +17,7 @@ internal object EditableRuleEntryRenderer {
                 builder.editText(scope, text, description)
             }
             is ToggleRuleEntryDefinition -> builder.previewGroup(scope, text, description, {
-                ValidatedBoolean(RuleUiState.targetEnabled(target)).widgetEntry()
+                TickBoxRuleEntry(RuleUiState.targetEnabled(target)).widgetEntry()
             }) {
                 builder.editText(scope, text, description)
                 builder.editTarget(scope, target)

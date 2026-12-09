@@ -26,6 +26,7 @@ import net.minecraft.network.chat.Component
 import settingdust.mod_sets.minecraft.util.CommonIdentifier
 import settingdust.mod_sets.minecraft.util.ComponentAdapter
 import settingdust.mod_sets.minecraft.util.MultiLineEditBoxFactory
+import settingdust.mod_sets.minecraft.util.TickBoxFactory
 import settingdust.mod_sets.minecraft.util.TextureProviderFactory
 import settingdust.mod_sets.minecraft.util.getOrThrow
 import java.util.function.UnaryOperator
@@ -286,8 +287,13 @@ internal fun componentPopupValidationTooltip(
 private fun componentPopupValidationTooltip(result: ComponentValidationResult): Tooltip? =
     if (result.valid) null else Tooltip.create(result.message)
 
+internal open class TickBoxRuleEntry(value: Boolean) : ValidatedBoolean(value) {
+    override fun widgetEntry(choicePredicate: ChoiceValidator<Boolean>): AbstractWidget =
+        TickBoxFactory.create(::get) { setAndUpdate(!get()) }
+}
+
 internal class BooleanRuleEntry(private val id: String, text: Component, description: Component?) :
-    ValidatedBoolean(RuleUiState.targetEnabled(id)) {
+    TickBoxRuleEntry(RuleUiState.targetEnabled(id)) {
     init {
         applyText(text, description)
     }
