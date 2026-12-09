@@ -117,6 +117,7 @@ class ContainerScope internal constructor(
         return project.tasks.register(taskName, type) {
             group = "build"
             archiveClassifier.set(this@ContainerScope.name + if (dev) "-dev" else "")
+            destinationDirectory.set(project.layout.buildDirectory.dir("libs/intermediates"))
             input.set(content.flatMap { it.archiveFile })
             manifest.fromJars(project.serviceOf(), input)
             fromResolutionResults(configuration)

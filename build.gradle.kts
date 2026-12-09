@@ -18,14 +18,7 @@ plugins {
 
 val id = providers.gradleProperty("id").get()
 group = "settingdust.mod_sets"
-base {
-    archivesName.set(providers.gradleProperty("archive_name"))
-    libsDirectory.set(layout.buildDirectory.dir("libs/intermediates"))
-}
-
-tasks.withType<Jar>().matching { it.name in setOf("finalJar", "finalSourcesJar") }.configureEach {
-    destinationDirectory.set(layout.buildDirectory.dir("libs"))
-}
+base { archivesName.set(providers.gradleProperty("archive_name")) }
 
 repositories {
     exclusiveContent {
@@ -484,6 +477,14 @@ cloche {
         tasks.named<Jar>(member.jarTaskName) { exclude(sharedApi + bootstrapResources) }
     }
 
+    listOf(fabric201, fabric211, fabric261, forgeBootstrap, forgeMinecraft,
+        neoforgeBootstrap211, neoforgeBootstrap261, neoforgeMinecraft211, neoforgeMinecraft261
+    ).forEach { member ->
+        tasks.named<net.msrandom.minecraftcodev.includes.IncludesJar>(member.sourceSet.name + "IncludeJar") {
+            destinationDirectory.set(layout.buildDirectory.dir("libs/intermediates"))
+        }
+    }
+
     packaging(dev = true) {
         val fabric = fabricContainer("fabricContainer") {
             id = "${project.property("id")}_container"
@@ -622,11 +623,13 @@ cloche {
         val testSources = provider { sourceSets.getByName("versionForge201Test") }
         val namedTests = tasks.register<Jar>("jarForge201GameTests") {
             archiveClassifier.set("forge-201-gametest-named")
+            destinationDirectory.set(layout.buildDirectory.dir("libs/intermediates"))
             from(testSources.map { it.output })
         }
         val productionRemap = tasks.named<net.msrandom.minecraftcodev.remapper.task.RemapJar>("versionForge201RemapJar")
         val srgTests = tasks.register<net.msrandom.minecraftcodev.remapper.task.RemapJar>("remapForge201GameTests") {
             archiveClassifier.set("forge-201-gametest-srg")
+            destinationDirectory.set(layout.buildDirectory.dir("libs/intermediates"))
             input.set(namedTests.flatMap { it.archiveFile })
             mappings.set(productionRemap.flatMap { it.mappings })
             targetNamespace.set("srg")

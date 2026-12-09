@@ -147,6 +147,7 @@ internal fun Project.createFinalJar(spec: FinalJarSpec, devEnabled: Boolean): Me
     fun register(name: String, dev: Boolean) = tasks.register<ShadowJar>(name) {
         group = "build"
         archiveClassifier.set(if (dev) "dev" else "")
+        if (dev) destinationDirectory.set(layout.buildDirectory.dir("libs/intermediates"))
         checkedMerge()
         spec.selected.forEach { part ->
             val output = if (dev) requireNotNull(part.dev) { "$path: finalJar part '${part.name}' is missing its dev input" } else part.release
