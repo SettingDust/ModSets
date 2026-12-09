@@ -8,6 +8,8 @@
   ],
   "client": [
     "AbstractWidgetAccessor",
-    "ConfigEntryInvoker"
+    "ConfigEntryInvoker",
+    "RuleTabHeaderMixin",
+    "RuleTabRootMixin"
   ]
 }

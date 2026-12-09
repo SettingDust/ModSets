@@ -29,6 +29,8 @@ object ModSetsIngameConfig {
     private var rulesConfigsEditMode: Boolean? = null
     private var rulesConfigsRules: Map<String, RuleSetDefinition>? = null
 
+    internal fun rulePages(): List<ModSetsRulesConfig> = rulesConfigs.orEmpty()
+
     @JvmStatic fun modSets(): Map<String, ModSet> = modSets
     @JvmStatic fun rules(): Map<String, RuleSetDefinition> = rules
     @JvmStatic fun modSetsByMod(): Multimap<String, ModSet> = modSetsByMod
