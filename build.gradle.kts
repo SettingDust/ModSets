@@ -477,14 +477,6 @@ cloche {
         tasks.named<Jar>(member.jarTaskName) { exclude(sharedApi + bootstrapResources) }
     }
 
-    listOf(fabric201, fabric211, fabric261, forgeBootstrap, forgeMinecraft,
-        neoforgeBootstrap211, neoforgeBootstrap261, neoforgeMinecraft211, neoforgeMinecraft261
-    ).forEach { member ->
-        tasks.named<net.msrandom.minecraftcodev.includes.IncludesJar>(member.sourceSet.name + "IncludeJar") {
-            destinationDirectory.set(layout.buildDirectory.dir("libs/intermediates"))
-        }
-    }
-
     packaging(dev = true) {
         val fabric = fabricContainer("fabricContainer") {
             id = "${project.property("id")}_container"
