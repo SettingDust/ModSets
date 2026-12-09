@@ -107,7 +107,7 @@ object ModSetsIngameConfig {
     @JvmStatic
     fun refreshRulesConfigsIfNeeded(refreshCommonConfig: Boolean = true) {
         if (refreshCommonConfig) ModSetsCommonConfig.refresh()
-        val editMode = ModSetsCommonConfig.instance.editMode
+        val editMode = ModSetsCommonConfig.instance.editMode.get()
         scanRules()
         val currentRules = rules.toMap()
         if (shouldReloadRulesConfigs(rulesConfigsEditMode, rulesConfigsRules, editMode, currentRules, rulesConfigs != null)) {

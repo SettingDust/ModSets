@@ -287,13 +287,13 @@ internal fun componentPopupValidationTooltip(
 private fun componentPopupValidationTooltip(result: ComponentValidationResult): Tooltip? =
     if (result.valid) null else Tooltip.create(result.message)
 
-internal open class TickBoxRuleEntry(value: Boolean) : ValidatedBoolean(value) {
+open class TickBoxBoolean(value: Boolean) : ValidatedBoolean(value) {
     override fun widgetEntry(choicePredicate: ChoiceValidator<Boolean>): AbstractWidget =
         TickBoxFactory.create(::get) { setAndUpdate(!get()) }
 }
 
 internal class BooleanRuleEntry(private val id: String, text: Component, description: Component?) :
-    TickBoxRuleEntry(RuleUiState.targetEnabled(id)) {
+    TickBoxBoolean(RuleUiState.targetEnabled(id)) {
     init {
         applyText(text, description)
     }

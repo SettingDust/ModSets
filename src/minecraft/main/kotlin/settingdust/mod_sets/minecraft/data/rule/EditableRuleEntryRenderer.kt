@@ -2,7 +2,7 @@ package settingdust.mod_sets.minecraft.data.rule
 
 import net.minecraft.network.chat.Component
 import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
-import settingdust.mod_sets.minecraft.TickBoxRuleEntry
+import settingdust.mod_sets.minecraft.TickBoxBoolean
 import settingdust.mod_sets.minecraft.RuleUiState
 import settingdust.mod_sets.minecraft.LabelRuleEntry
 import settingdust.mod_sets.minecraft.ModSetsCommonConfig
@@ -17,7 +17,7 @@ internal object EditableRuleEntryRenderer {
                 builder.editText(scope, text, description)
             }
             is ToggleRuleEntryDefinition -> builder.previewGroup(scope, text, description, {
-                TickBoxRuleEntry(RuleUiState.targetEnabled(target)).widgetEntry()
+                TickBoxBoolean(RuleUiState.targetEnabled(target)).widgetEntry()
             }) {
                 builder.editText(scope, text, description)
                 builder.editTarget(scope, target)
@@ -45,15 +45,15 @@ internal object EditableRuleEntryRenderer {
 }
 
 private fun RuleUiBuilder.editTarget(scope: RuleUiScope, target: String) {
-    if (ModSetsCommonConfig.instance.editMode && ModSetsCommonConfig.instance.showInternalIds) {
+    if (ModSetsCommonConfig.instance.editMode.get() && ModSetsCommonConfig.instance.showInternalIds.get()) {
         editTarget(scope, target, missingTargetDescription(target))
     }
 }
 
 private fun RuleUiBuilder.editTargets(scope: RuleUiScope, targets: List<String>) {
-    if (!ModSetsCommonConfig.instance.editMode || !ModSetsCommonConfig.instance.showInternalIds) return
+    if (!ModSetsCommonConfig.instance.editMode.get() || !ModSetsCommonConfig.instance.showInternalIds.get()) return
     editTargets(scope, targets, Component.empty())
-    if (ModSetsCommonConfig.instance.showMissingTargets) targets.filter { it !in ModSetsIngameConfig.modSets() }
+    if (ModSetsCommonConfig.instance.showMissingTargets.get()) targets.filter { it !in ModSetsIngameConfig.modSets() }
         .forEach {
             entry(
                 scope.child("missing").child(it),
@@ -68,7 +68,7 @@ private fun RuleUiBuilder.editTargets(scope: RuleUiScope, targets: List<String>)
 }
 
 private fun missingTargetDescription(target: String): Component? =
-    if (ModSetsCommonConfig.instance.showMissingTargets && target !in ModSetsIngameConfig.modSets()) {
+    if (ModSetsCommonConfig.instance.showMissingTargets.get() && target !in ModSetsIngameConfig.modSets()) {
         Component.literal("No mod set with this id is loaded.")
     } else {
         null

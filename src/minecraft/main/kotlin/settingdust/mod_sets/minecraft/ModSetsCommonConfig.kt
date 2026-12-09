@@ -7,11 +7,11 @@ import settingdust.mod_sets.util.ServiceLoaderUtil
 import java.util.function.Supplier
 
 interface ModSetsCommonConfig {
-    var badgeInModMenu: Boolean
-    var developerMode: Boolean
-    var editMode: Boolean
-    var showInternalIds: Boolean
-    var showMissingTargets: Boolean
+    val badgeInModMenu: TickBoxBoolean
+    val developerMode: TickBoxBoolean
+    val editMode: TickBoxBoolean
+    val showInternalIds: TickBoxBoolean
+    val showMissingTargets: TickBoxBoolean
     fun save()
     fun refreshRulesConfigsAfterClientUpdate() {
         INSTANCE = this
@@ -26,7 +26,7 @@ interface ModSetsCommonConfig {
 
         fun register() {
             val persisted = ConfigApi.readOrCreateAndValidate(::create) as ModSetsCommonConfig
-            INSTANCE = if (persisted.developerMode) {
+            INSTANCE = if (persisted.developerMode.get()) {
                 ConfigApi.registerAndLoadConfig(::create, RegisterType.CLIENT)
             } else {
                 ConfigApi.registerAndLoadNoGuiConfig(Supplier { create() }, RegisterType.CLIENT)

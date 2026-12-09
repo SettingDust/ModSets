@@ -1,5 +1,7 @@
 package settingdust.mod_sets.minecraft.v21_1.data.rule
 
+import settingdust.mod_sets.minecraft.TickBoxBoolean
+
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -668,11 +670,11 @@ object RuleCodecGameTests {
     private fun List<EntryCreator.Creator>.firstComponentPopup(scope: String) = ruleField<ComponentPopupRuleEntry>(scope)
 
     private fun testCommonConfig(editMode: Boolean) = object : CommonModSetsCommonConfig {
-        override var badgeInModMenu = true
-        override var developerMode = true
-        override var editMode = editMode
-        override var showInternalIds = true
-        override var showMissingTargets = true
+        override var badgeInModMenu = TickBoxBoolean(true)
+        override var developerMode = TickBoxBoolean(true)
+        override var editMode = TickBoxBoolean(editMode)
+        override var showInternalIds = TickBoxBoolean(true)
+        override var showMissingTargets = TickBoxBoolean(true)
         override fun save() {}
     }
 

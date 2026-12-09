@@ -1,5 +1,7 @@
 package settingdust.mod_sets.minecraft.v20_1.game
 
+import settingdust.mod_sets.minecraft.TickBoxBoolean
+
 import me.fzzyhmstrs.fzzy_config.api.FileType
 import me.fzzyhmstrs.fzzy_config.config.Config
 import net.minecraft.resources.ResourceLocation
@@ -12,11 +14,11 @@ class ModSetsCommonConfig : Config(ResourceLocation(ModSets.ID, "common")), ModS
         MinecraftVersion.V1201.requireCurrent()
     }
 
-    override var badgeInModMenu = true
-    override var developerMode = true
-    override var editMode = true
-    override var showInternalIds = true
-    override var showMissingTargets = true
+    override var badgeInModMenu = TickBoxBoolean(true)
+    override var developerMode = TickBoxBoolean(true)
+    override var editMode = TickBoxBoolean(true)
+    override var showInternalIds = TickBoxBoolean(true)
+    override var showMissingTargets = TickBoxBoolean(true)
     override fun fileType(): FileType = FileType.JSON
     override fun onUpdateClient() = refreshRulesConfigsAfterClientUpdate()
 }

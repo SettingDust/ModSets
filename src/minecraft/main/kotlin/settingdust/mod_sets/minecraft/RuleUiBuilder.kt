@@ -184,7 +184,7 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         }
     }
 
-    private fun isEditMode() = ModSetsCommonConfig.instance.editMode
+    private fun isEditMode() = ModSetsCommonConfig.instance.editMode.get()
 
     private fun saveEdit(session: RuleEditSession?) {
         if (session == null) return

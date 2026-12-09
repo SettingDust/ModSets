@@ -7,7 +7,7 @@ class ModSetsRulesEntryCreator(private val ruleId: String) : EntryCreator, Entry
     override fun createEntry(context: EntryCreator.CreatorContext): List<EntryCreator.Creator> {
         val builder = RuleUiBuilder(context, ModSetsIngameConfig.editRule(ruleId))
         val ruleSet = ModSetsIngameConfig.rules()[ruleId] ?: return listOf()
-        if (ModSetsCommonConfig.instance.editMode) {
+        if (ModSetsCommonConfig.instance.editMode.get()) {
             val scope = RuleUiScope.root(context.scope)
             builder.editableEntries(scope, ruleSet.entries)
         } else {

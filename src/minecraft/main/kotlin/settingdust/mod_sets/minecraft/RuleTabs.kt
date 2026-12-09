@@ -19,7 +19,7 @@ object RuleTabs {
     private fun pages(): List<Config> {
         val rules = ModSetsIngameConfig.rulePages().map { it as Config }.sortedBy { it.translationKey() }
         val common = ModSetsCommonConfig.instance
-        return if (common.developerMode) rules + (common as Config) else rules
+        return if (common.developerMode.get()) rules + (common as Config) else rules
     }
 
     @JvmStatic fun initialScope(scope: String): String =
