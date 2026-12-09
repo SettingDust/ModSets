@@ -1,3 +1,8 @@
+## [2.2.3] - 2026-12-09
+### :sparkles: New Features
+- [`fc64c0e`](https://github.com/SettingDust/ModSets/commit/fc64c0e27c1c5727ed6576af7d2c67133c0d9d1d) - use tick boxes for common settings *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [2.2.2] - 2026-12-09
 ### :sparkles: New Features
 - [`5ec3e95`](https://github.com/SettingDust/ModSets/commit/5ec3e9579ed2cd72c06922f29ea625ad37d278f4) - draw rule toggles as tick boxes *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -313,3 +318,4 @@
 [2.1.2]: https://github.com/SettingDust/ModSets/compare/2.1.1...2.1.2
 [2.1.3]: https://github.com/SettingDust/ModSets/compare/2.1.2...2.1.3
 [2.2.2]: https://github.com/SettingDust/ModSets/compare/2.2.1...2.2.2
+[2.2.3]: https://github.com/SettingDust/ModSets/compare/2.2.2...2.2.3
