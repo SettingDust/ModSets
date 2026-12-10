@@ -1,3 +1,9 @@
+## [2.2.4] - 2026-12-10
+### :bug: Bug Fixes
+- [`a728879`](https://github.com/SettingDust/ModSets/commit/a7288797d7dd2346488acf305c3a89379f88b788) - initialize disabledMods with an empty HashSet instead of null *(PR [#57](https://github.com/SettingDust/ModSets/pull/57) by [@iFamished](https://github.com/iFamished))*
+- [`181132d`](https://github.com/SettingDust/ModSets/commit/181132d16a05fe6a75ccacfdd6ce09e7f8a3fac2) - require Fzzy Config in mod metadata *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [2.2.3] - 2026-12-09
 ### :sparkles: New Features
 - [`fc64c0e`](https://github.com/SettingDust/ModSets/commit/fc64c0e27c1c5727ed6576af7d2c67133c0d9d1d) - use tick boxes for common settings *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -319,3 +325,4 @@
 [2.1.3]: https://github.com/SettingDust/ModSets/compare/2.1.2...2.1.3
 [2.2.2]: https://github.com/SettingDust/ModSets/compare/2.2.1...2.2.2
 [2.2.3]: https://github.com/SettingDust/ModSets/compare/2.2.2...2.2.3
+[2.2.4]: https://github.com/SettingDust/ModSets/compare/2.2.3...2.2.4
