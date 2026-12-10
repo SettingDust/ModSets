@@ -16,7 +16,7 @@ public final class ModSetsDisabledMods {
         .setPrettyPrinting()
         .create();
     private static final Path configPath = LoaderAdapter.get().getConfigDirectory().resolve("disabled_mods.json");
-    private static Set<String> disabledMods = null;
+    private static Set<String> disabledMods = new HashSet<>();
     private static Set<String> disablingMods = null;
 
     private ModSetsDisabledMods() {}
