@@ -184,6 +184,10 @@ fun MinecraftTarget.configurePlatform(mc: String) {
             if (!dev) metadata {
                 entrypoint("main") { adapter.set("kotlin"); value.set("settingdust.mod_sets.fabric.ModSetsFabric::init") }
                 entrypoint("client") { adapter.set("kotlin"); value.set("settingdust.mod_sets.fabric.ModSetsFabric::clientInit") }
+                dependency {
+                    modId = "fzzy_config"
+                    type = CommonMetadata.Dependency.Type.Required
+                }
             }
             dependencies {
                 if (dev) {
@@ -204,6 +208,10 @@ fun MinecraftTarget.configurePlatform(mc: String) {
             if (!bootstrap && !dev) {
                 languageSupport(project, kotlinRuntime = klf)
                 metadata { dependency { modId.set("preloading_tricks"); type.set(CommonMetadata.Dependency.Type.Recommended) } }
+                metadata { dependency {
+                    modId.set("fzzy_config")
+                    type.set(CommonMetadata.Dependency.Type.Required)
+                } }
             }
             dependencies {
                 when {
