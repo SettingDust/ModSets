@@ -14,8 +14,14 @@ import java.util.List;
 import java.util.Set;
 
 public class ModSetsTransformationService implements ITransformationService {
-    public ModSetsTransformationService() {
+    @Override
+    public void onLoad(final IEnvironment env, final Set<String> otherServices) {
+        // ModLauncher skips providers that fail construction, but onLoad failures stop launch.
+        if (!otherServices.contains("Preloading Tricks")) {
+            throw new IllegalStateException("Mod Sets requires Preloading Tricks. Install Preloading Tricks and restart.");
+        }
         if (!LoaderPredicates.Forge.test()) return;
+
         ModLauncherPreloadingCallbacks.COLLECT_ADDITIONAL_DEPENDENCY_SOURCES.register(manager -> {
             try {
                 var selfPath =
@@ -40,11 +46,6 @@ public class ModSetsTransformationService implements ITransformationService {
 
     @Override
     public void initialize(final IEnvironment environment) {
-
-    }
-
-    @Override
-    public void onLoad(final IEnvironment env, final Set<String> otherServices) {
 
     }
 
