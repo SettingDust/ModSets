@@ -8,6 +8,17 @@
 
 Mod Sets lets modpack authors put optional mods on an in-game settings page. For example, a pack can offer one switch for a minimap and its full-screen map. Players choose which mods to load and restart Minecraft to apply their choices. Mod Sets supports Fabric, Forge and NeoForge.
 
+## Supported versions
+
+| Minecraft | Fabric | Forge | NeoForge |
+| --- | --- | --- | --- |
+| 1.20.1 | ✓ | ✓ | — |
+| 1.21.1 | ✓ | — | ✓ |
+| 26.1.2 | ✓ | — | ✓ |
+| 26.2.x | ✓ | — | ✓ |
+| 26.3.x | ✓ | — | ✓ |
+| 26.4.x | ✓ | — | ✓ |
+
 ## Choosing mods in a pack
 
 1. Open the Mod Sets configuration screen. On Fabric, select **Mod Sets** in Mod Menu and open its settings.

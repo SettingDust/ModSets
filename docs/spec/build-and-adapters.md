@@ -8,7 +8,7 @@ ModSets 使用 Gradle Kotlin DSL 和 Cloche 构建下表中的六个发行目标
 | 1.21.1 | Fabric、NeoForge | 21 |
 | 26.1.2 | Fabric、NeoForge | 25 |
 
-Minecraft 26.3 正式版复用 26.1 的适配器，不单独编译发行成员。运行 `./gradlew.bat runVersionFabric263Client` 或 `./gradlew.bat runVersionNeoforge263Client` 可在各自独立的游戏目录测试发行 JAR。NeoForge 合并包在原版本范围之外只追加 `[26.3]`，不会据此接受 26.2 或 26.3.1。
+Minecraft 26.1 至 26.4 正式版（含补丁版本）共用 26.1 适配器，不包含 26.5。现有隔离客户端任务验证的是 26.3；声明版本范围不代表每个版本均已运行验证。
 
 ## 依赖和源码归属
 

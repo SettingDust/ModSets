@@ -352,6 +352,11 @@ cloche {
                     start = "26.1"
                 }
             }
+            withJson { withContents {
+                @Suppress("UNCHECKED_CAST")
+                val depends = getValue("depends") as MutableMap<String, Any?>
+                depends["minecraft"] = ">=26.1 <26.5"
+            } }
         }
     }
 
@@ -509,16 +514,10 @@ cloche {
             ) }
             metadataSource = neoforgeMinecraft211
             minimumLoader = "1"
-            compatibility = MinecraftRange("1.21", "26.2", endExclusive = true)
-            // The merged jar reuses its 26.1 implementation on 26.3, not on 26.2.
+            compatibility = MinecraftRange("1.21", "26.5", endExclusive = true)
             val dependencyOwner = id
             val neoIconPath = "assets/$dependencyOwner/icon.png"
             metadata { withToml { withContents {
-                val dependencies = getValue("dependencies") as Map<*, *>
-                val entries = dependencies[dependencyOwner] as List<*>
-                @Suppress("UNCHECKED_CAST")
-                val minecraft = entries.filterIsInstance<MutableMap<String, Any?>>().single { it["modId"] == "minecraft" }
-                minecraft["versionRange"] = "${minecraft.getValue("versionRange")},[26.3]"
                 // NeoForge accepts both fields for cross-version mods; older clients read logoFile.
                 this["iconFile"] = neoIconPath
             } } }

@@ -5,22 +5,23 @@ import java.util.Arrays;
 public enum MinecraftVersion {
     V1201("1.20.1"),
     V1211("1.21"),
-    V261("26.1");
+    V261("26.1", "26.2", "26.3", "26.4");
 
-    private final String versionPrefix;
+    private final String[] versionPrefixes;
 
-    MinecraftVersion(String versionPrefix) {
-        this.versionPrefix = versionPrefix;
+    MinecraftVersion(String... versionPrefixes) {
+        this.versionPrefixes = versionPrefixes;
     }
 
     public String getVersionPrefix() {
-        return versionPrefix;
+        return versionPrefixes[0];
     }
 
     public boolean matches(String versionName) {
-        // The 26.3 release uses the 26.1 adapter ABI; its later patches are not implied.
-        return versionName.equals(versionPrefix) || versionName.startsWith(versionPrefix + ".")
-            || (this == V261 && versionName.equals("26.3"));
+        for (String prefix : versionPrefixes) {
+            if (versionName.equals(prefix) || versionName.startsWith(prefix + '.')) return true;
+        }
+        return false;
     }
 
     public boolean isCurrent() {
