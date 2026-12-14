@@ -97,7 +97,11 @@ internal fun Project.fabricPartMetadata(part: ContainerScope, spec: FabricContai
     }
     afterEvaluate { afterEvaluate {
         val output = objects.newInstance(FabricMetadata::class.java, members.first()).apply {
-            license.set(members.first().metadata.license.orNull)
+            val source = members.first().metadata
+            name.set(source.name.orNull)
+            description.set(source.description.orNull)
+            icon.set(source.icon.orNull)
+            license.set(source.license.orNull)
             spec.modMenuParent?.let { parent ->
                 custom("modmenu", mapOf("parent" to parent, "badges" to listOf("library")))
             }

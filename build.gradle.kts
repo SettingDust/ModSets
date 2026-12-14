@@ -388,6 +388,7 @@ cloche {
 
         tasks {
             named<Jar>(lowerCamelCaseGradleName(featureName, "jar")) {
+                rename("^forge-pack[.]mcmeta$", "pack.mcmeta")
                 manifest {
                     attributes(
                         "ForgeVariant" to "LexForge"
