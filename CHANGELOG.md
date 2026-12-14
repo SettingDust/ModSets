@@ -1,3 +1,8 @@
+## [2.2.8] - 2026-12-14
+### :bug: Bug Fixes
+- [`eb8e88c`](https://github.com/SettingDust/ModSets/commit/eb8e88cbb8d60df4538da1adfe10fb20ac98d86c) - show one restart hint next to Changes *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [2.2.7] - 2026-12-14
 ### :sparkles: New Features
 - [`e5817df`](https://github.com/SettingDust/ModSets/commit/e5817dfddf035e64c8f8dc44df71b34fe481b041) - integrate rule controls with Fzzy Changes *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -342,3 +347,4 @@
 [2.2.4]: https://github.com/SettingDust/ModSets/compare/2.2.3...2.2.4
 [2.2.6]: https://github.com/SettingDust/ModSets/compare/2.2.4...2.2.6
 [2.2.7]: https://github.com/SettingDust/ModSets/compare/2.2.6...2.2.7
+[2.2.8]: https://github.com/SettingDust/ModSets/compare/2.2.7...2.2.8
