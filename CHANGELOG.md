@@ -1,3 +1,8 @@
+## [2.2.7] - 2026-12-14
+### :sparkles: New Features
+- [`e5817df`](https://github.com/SettingDust/ModSets/commit/e5817dfddf035e64c8f8dc44df71b34fe481b041) - integrate rule controls with Fzzy Changes *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [2.2.6] - 2026-12-14
 ### :sparkles: New Features
 - [`dd0a7ba`](https://github.com/SettingDust/ModSets/commit/dd0a7ba626f80b812f4f2bede48dc73a73b2feae) - match Minecraft 26.1 through 26.4 *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -336,3 +341,4 @@
 [2.2.3]: https://github.com/SettingDust/ModSets/compare/2.2.2...2.2.3
 [2.2.4]: https://github.com/SettingDust/ModSets/compare/2.2.3...2.2.4
 [2.2.6]: https://github.com/SettingDust/ModSets/compare/2.2.4...2.2.6
+[2.2.7]: https://github.com/SettingDust/ModSets/compare/2.2.6...2.2.7
