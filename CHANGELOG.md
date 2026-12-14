@@ -1,3 +1,12 @@
+## [2.2.6] - 2026-12-14
+### :sparkles: New Features
+- [`dd0a7ba`](https://github.com/SettingDust/ModSets/commit/dd0a7ba626f80b812f4f2bede48dc73a73b2feae) - match Minecraft 26.1 through 26.4 *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+### :bug: Bug Fixes
+- [`139fa19`](https://github.com/SettingDust/ModSets/commit/139fa19fb86f5b8a5735d9d07f3febe4de62f52d) - **forge**: require Preloading Tricks on load *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`c2bcd14`](https://github.com/SettingDust/ModSets/commit/c2bcd14afb3131b2907692477ff0d0413892db19) - restore Forge config and package metadata *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [2.2.4] - 2026-12-10
 ### :bug: Bug Fixes
 - [`a728879`](https://github.com/SettingDust/ModSets/commit/a7288797d7dd2346488acf305c3a89379f88b788) - initialize disabledMods with an empty HashSet instead of null *(PR [#57](https://github.com/SettingDust/ModSets/pull/57) by [@iFamished](https://github.com/iFamished))*
@@ -326,3 +335,4 @@
 [2.2.2]: https://github.com/SettingDust/ModSets/compare/2.2.1...2.2.2
 [2.2.3]: https://github.com/SettingDust/ModSets/compare/2.2.2...2.2.3
 [2.2.4]: https://github.com/SettingDust/ModSets/compare/2.2.3...2.2.4
+[2.2.6]: https://github.com/SettingDust/ModSets/compare/2.2.4...2.2.6
