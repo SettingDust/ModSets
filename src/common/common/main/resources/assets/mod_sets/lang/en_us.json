@@ -1,4 +1,5 @@
 {
+  "mod_sets.rules.restart": "Changing any option on this page requires restarting Minecraft.",
   "mod_sets.editor.text": "Text",
   "mod_sets.editor.description": "Description",
   "mod_sets.editor.collapsed": "Collapsed",

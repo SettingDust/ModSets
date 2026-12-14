@@ -1,4 +1,5 @@
 {
+  "mod_sets.rules.restart": "更改此页任一选项后，都需要重启游戏才能生效。",
   "mod_sets.editor.mode": "规则编辑模式",
   "mod_sets.editor.label": "说明 · %s",
   "mod_sets.editor.toggle": "开关 · %s",

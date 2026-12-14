@@ -3,7 +3,6 @@ package settingdust.mod_sets.minecraft
 import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import me.fzzyhmstrs.fzzy_config.config.ConfigGroup
-import me.fzzyhmstrs.fzzy_config.annotations.Action
 import me.fzzyhmstrs.fzzy_config.validation.ValidatedField
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
 import me.fzzyhmstrs.fzzy_config.util.Translatable
@@ -166,11 +165,8 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     }
 
     fun entry(scope: RuleUiScope, entry: EntryCreator, text: Component, description: Component?) {
-        val actions = if (entry is PlayerRule && entry is ValidatedField<*>) {
-            playerRules?.bind(scope.value, entry)
-            setOf(Action.RESTART)
-        } else emptySet()
-        entry.createEntry(withText(scope, text, description, actions)).forEach(result::add)
+        if (entry is PlayerRule && entry is ValidatedField<*>) playerRules?.bind(scope.value, entry)
+        entry.createEntry(withText(scope, text, description)).forEach(result::add)
     }
 
     private fun propertyEntry(scope: RuleUiScope, field: EntryCreator, text: Component, description: Component?) {
@@ -223,14 +219,14 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
     }
 
     private fun withText(
-        scope: RuleUiScope, name: Component, description: Component?, actions: Set<Action> = emptySet()
+        scope: RuleUiScope, name: Component, description: Component?
     ) = EntryCreator.CreatorContext(
         scope.value,
         LinkedList(groups),
         context.client,
         Translatable.createResult(name, description),
         emptyList(),
-        actions,
+        emptySet(),
         context.misc,
     )
 

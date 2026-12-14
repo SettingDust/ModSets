@@ -1,5 +1,6 @@
 package settingdust.mod_sets.minecraft
 
+import net.minecraft.ChatFormatting
 import me.fzzyhmstrs.fzzy_config.api.ConfigApi
 import me.fzzyhmstrs.fzzy_config.config.Config
 import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
@@ -62,4 +63,15 @@ object RuleTabs {
         if (overflow) add(end.coerceAtMost(pages.lastIndex), Component.literal("›"), visible + 1, 20, end < pages.size)
         return selectedButton
     }
+
+    @JvmStatic fun showRestart(scope: String): Boolean =
+        scope.startsWith("${ModSets.ID}.") &&
+            ModSetsIngameConfig.rulePages().any { (it as Config).translationKey() == scope } &&
+            !ModSetsCommonConfig.instance.editMode.get()
+
+    @JvmStatic fun restartTooltip(original: java.util.function.Function<Boolean, Component>) =
+        java.util.function.Function<Boolean, Component> { active ->
+            if (active) original.apply(true)
+            else Component.translatable("mod_sets.rules.restart").withStyle(ChatFormatting.RED)
+        }
 }
