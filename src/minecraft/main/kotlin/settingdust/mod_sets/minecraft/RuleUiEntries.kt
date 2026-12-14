@@ -91,8 +91,8 @@ internal class LabelRuleEntry(text: Component, description: Component?) : Valida
         applyText(text, description)
     }
 
-    override fun widgetEntry(choicePredicate: ChoiceValidator<String>): AbstractWidget =
-        CustomButtonWidget.builder(Component.empty()) {}.width(110).active(false).build()
+    override fun contentBuilder(context: EntryCreator.CreatorContext) =
+        UnaryOperator.identity<ConfigEntry.ContentBuilder>()
 }
 
 internal class StaticBooleanRuleEntry(value: Boolean, text: Component, description: Component?) :
@@ -292,16 +292,19 @@ open class TickBoxBoolean(value: Boolean) : ValidatedBoolean(value) {
         TickBoxFactory.create(::get) { setAndUpdate(!get()) }
 }
 
+internal interface PlayerRule {
+    fun refresh()
+    fun applyTo(disabled: MutableSet<String>)
+}
+
 internal class BooleanRuleEntry(private val id: String, text: Component, description: Component?) :
-    TickBoxBoolean(RuleUiState.targetEnabled(id)) {
+    TickBoxBoolean(RuleUiState.targetEnabled(id)), PlayerRule {
     init {
         applyText(text, description)
     }
 
-    override fun get(): Boolean = RuleUiState.targetEnabled(id)
-    override fun setAndUpdate(input: Boolean) {
-        RuleUiState.targetEnabled(id, input)
-    }
+    override fun refresh() = set(RuleUiState.targetEnabled(id))
+    override fun applyTo(disabled: MutableSet<String>) = RuleUiState.setTargetEnabled(id, get(), disabled)
 }
 
 internal class CyclingRuleEntry(private val targets: List<String>, text: Component, description: Component?) :
@@ -312,15 +315,18 @@ internal class CyclingRuleEntry(private val targets: List<String>, text: Compone
         { value, _ -> Component.literal(value) },
         { _, _ -> Component.empty() },
         WidgetType.CYCLING
-    ) {
+    ), PlayerRule {
     init {
         applyText(text, description)
     }
 
-    override fun get(): String = RuleUiState.selectedTarget(targets) ?: targets.first()
+    override fun refresh() = set(RuleUiState.selectedTarget(targets) ?: targets.first())
+
     override fun setAndUpdate(input: String) {
-        RuleUiState.selectedTarget(targets, input)
+        if (RuleUiState.sharedModIds(targets).isEmpty()) super.setAndUpdate(input)
     }
+
+    override fun applyTo(disabled: MutableSet<String>) = RuleUiState.select(targets, get(), disabled)
 }
 
 private fun stringChecker(suggestions: (() -> List<String>)?, validator: ((String) -> Boolean)?): EntryChecker<String> =

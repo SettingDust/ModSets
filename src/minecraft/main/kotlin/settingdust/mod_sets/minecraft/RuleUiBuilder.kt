@@ -3,6 +3,8 @@ package settingdust.mod_sets.minecraft
 import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import me.fzzyhmstrs.fzzy_config.config.ConfigGroup
+import me.fzzyhmstrs.fzzy_config.annotations.Action
+import me.fzzyhmstrs.fzzy_config.validation.ValidatedField
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
 import me.fzzyhmstrs.fzzy_config.util.Translatable
 import me.fzzyhmstrs.fzzy_config.screen.entry.ConfigEntry
@@ -20,6 +22,7 @@ import java.util.*
 
 class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private var editSession: RuleEditSession? = null) {
     private val result = mutableListOf<EntryCreator.Creator>()
+    internal var playerRules: ModSetsRulesEntryCreator? = null
     private val groups = LinkedList(context.groups)
     fun build(): List<EntryCreator.Creator> = result
 
@@ -162,8 +165,13 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         if (isEditMode()) entry(scope, LabelRuleEntry(Component.literal(value), description), name, description)
     }
 
-    fun entry(scope: RuleUiScope, entry: EntryCreator, text: Component, description: Component?) =
-        entry.createEntry(withText(scope, text, description)).forEach(result::add)
+    fun entry(scope: RuleUiScope, entry: EntryCreator, text: Component, description: Component?) {
+        val actions = if (entry is PlayerRule && entry is ValidatedField<*>) {
+            playerRules?.bind(scope.value, entry)
+            setOf(Action.RESTART)
+        } else emptySet()
+        entry.createEntry(withText(scope, text, description, actions)).forEach(result::add)
+    }
 
     private fun propertyEntry(scope: RuleUiScope, field: EntryCreator, text: Component, description: Component?) {
         field.createEntry(withText(scope, text, description)).forEach { creator ->
@@ -214,13 +222,15 @@ class RuleUiBuilder(private val context: EntryCreator.CreatorContext, private va
         return validateComponentInput(input).valid
     }
 
-    private fun withText(scope: RuleUiScope, name: Component, description: Component?) = EntryCreator.CreatorContext(
+    private fun withText(
+        scope: RuleUiScope, name: Component, description: Component?, actions: Set<Action> = emptySet()
+    ) = EntryCreator.CreatorContext(
         scope.value,
         LinkedList(groups),
         context.client,
         Translatable.createResult(name, description),
         emptyList(),
-        emptySet(),
+        actions,
         context.misc,
     )
 

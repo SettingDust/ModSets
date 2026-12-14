@@ -4,8 +4,10 @@ import com.google.common.collect.HashMultimap
 import com.google.common.collect.Multimap
 import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
+import net.minecraft.network.chat.Component
 import org.apache.commons.io.FilenameUtils
 import settingdust.mod_sets.ModSets
+import settingdust.mod_sets.data.ModSetsDisabledMods
 import settingdust.mod_sets.minecraft.data.ModSet
 import settingdust.mod_sets.minecraft.data.rule.RuleEditSession
 import settingdust.mod_sets.minecraft.data.rule.RuleFileMigrator
@@ -21,6 +23,7 @@ object ModSetsIngameConfig {
     private val modSetsPath = configPath.resolve("modsets.json")
     private val rulesPath = configPath.resolve("rules")
     private val modSets = HashMap<String, ModSet>()
+    private val individualMods = HashMap<String, ModSet>()
     private val modSetsByMod = HashMultimap.create<String, ModSet>()
     private val definedModSets = HashMap<String, ModSet>()
     private val rules = HashMap<String, RuleSetDefinition>()
@@ -32,6 +35,15 @@ object ModSetsIngameConfig {
     internal fun rulePages(): List<ModSetsRulesConfig> = rulesConfigs.orEmpty()
 
     @JvmStatic fun modSets(): Map<String, ModSet> = modSets
+
+    internal fun resolveTarget(id: String): ModSet? {
+        modSets[id]?.let { return it }
+        individualMods[id]?.let { return it }
+        // A disabled mod is absent from the loader, even after re-enabling it until restart.
+        if (id !in ModSetsDisabledMods.disabledMods() && !LoaderAdapter.get().isModLoaded(id)) return null
+        return ModSet(Component.literal(id), Component.empty(), setOf(id)).also { individualMods[id] = it }
+    }
+
     @JvmStatic fun rules(): Map<String, RuleSetDefinition> = rules
     @JvmStatic fun modSetsByMod(): Multimap<String, ModSet> = modSetsByMod
     @JvmStatic fun getModSetOrThrow(name: String): ModSet = modSets[name] ?: throw IllegalArgumentException("No mod set named $name")
@@ -49,6 +61,7 @@ object ModSetsIngameConfig {
             }
         }.onFailure { ModSets.LOGGER.error("Fail to load mod sets", it) }
         modSets.clear()
+        individualMods.clear()
         modSets.putAll(definedModSets)
         ModSetLoadCallback.EVENT.invoker.onLoad()
         modSetsByMod.clear()

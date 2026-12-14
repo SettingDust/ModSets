@@ -13,7 +13,16 @@ internal object RuleEntryRenderer {
     fun RuleEntryDefinition.render(builder: RuleUiBuilder, scope: RuleUiScope) {
         when (this) {
             is LabelRuleEntryDefinition -> builder.entry(scope, LabelRuleEntry(text, description), text, description)
-            is ToggleRuleEntryDefinition -> builder.entry(scope, BooleanRuleEntry(target, text, description), text, description)
+            is ToggleRuleEntryDefinition -> {
+                if (ModSetsIngameConfig.resolveTarget(target) == null) {
+                    val message = Component.translatableWithFallback(
+                        "mod_sets.rule.toggle.missing", "%s: missing target %s", text, target
+                    )
+                    builder.label(scope, message, description)
+                } else {
+                    builder.entry(scope, BooleanRuleEntry(target, text, description), text, description)
+                }
+            }
             is ChoiceRuleEntryDefinition -> {
                 val shared = RuleUiState.sharedModIds(targets)
                 if (shared.isEmpty()) {
@@ -37,12 +46,12 @@ internal object RuleEntryRenderer {
 
 private fun RuleUiBuilder.modSetGroupTarget(scope: RuleUiScope, target: String, showMods: Boolean) {
     modSetToggle(scope, target)
-    if (showMods) ModSetsIngameConfig.modSets()[target]?.mods?.filter { it != target }
+    if (showMods) ModSetsIngameConfig.resolveTarget(target)?.mods?.filter { it != target }
         ?.forEach { modSetToggle(scope, it) }
 }
 
 private fun RuleUiBuilder.modSetToggle(scope: RuleUiScope, target: String) {
-    val modSet = ModSetsIngameConfig.modSets()[target] ?: return
+    val modSet = ModSetsIngameConfig.resolveTarget(target) ?: return
     entry(
         scope.child(target),
         BooleanRuleEntry(target, modSet.text, modSet.description),

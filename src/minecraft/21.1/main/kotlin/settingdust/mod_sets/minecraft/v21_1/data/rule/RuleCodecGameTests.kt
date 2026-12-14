@@ -7,6 +7,9 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
+import me.fzzyhmstrs.fzzy_config.annotations.Action
+import me.fzzyhmstrs.fzzy_config.updates.BaseUpdateManager
+import settingdust.mod_sets.minecraft.ModSetsRulesEntryCreator
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator.CreatorContextMisc
 import me.fzzyhmstrs.fzzy_config.util.Translatable
 import net.minecraft.gametest.framework.GameTest
@@ -583,10 +586,16 @@ object RuleCodecGameTests {
         val title = Component.literal("Choice")
         val empty = Component.empty()
         val choice = ChoiceRuleEntryDefinition(title, empty, listOf("left", "right"))
+        val manager = BaseUpdateManager()
+        val page = ModSetsRulesEntryCreator("overlap").apply {
+            setEntryKey("rule")
+            setUpdateManager(manager)
+        }
         val entries = listOf(choice, ToggleRuleEntryDefinition(title, empty, "other"))
         fun playerRows(rules: List<RuleEntryDefinition> = entries) = RuleUiBuilder(creatorContext()).apply {
+            playerRules = page
             entries(RuleUiScope.root("rule"), rules)
-        }.build()
+        }.build().also { page.pushState() }
         try {
             testCommonConfig(false).refreshRulesConfigsAfterClientUpdate()
             modSets["left"] = ModSet(title, empty, setOf("left_mod", "shared_mod"))
@@ -594,8 +603,8 @@ object RuleCodecGameTests {
             modSets["other"] = ModSet(title, empty, setOf("other_mod"))
             disabled.clear()
             val staleChoice = playerRows().ruleField<CyclingRuleEntry>("rule.entry_0")
-            if (staleChoice.get() != "left" || disabled != setOf("right_mod")) {
-                throw GameTestAssertException("Disjoint choices should normalize to the first enabled target")
+            if (staleChoice.get() != "left" || disabled.isNotEmpty()) {
+                throw GameTestAssertException("Reading a choice must not disable its alternatives")
             }
             modSets["right"] = ModSet(title, empty, setOf("right_mod", "shared_mod"))
             disabled.add("unrelated_mod")
@@ -609,8 +618,18 @@ object RuleCodecGameTests {
             if (disabled != before || !disabledFileBytes().contentEquals(beforeFile)) {
                 throw GameTestAssertException("Rendering, reading or clicking a conflicting choice changed disabled mods")
             }
-            rows.ruleField<BooleanRuleEntry>("rule.entry_1").setAndUpdate(false)
-            if (disabled != before + "other_mod") throw GameTestAssertException("Unrelated toggle was not usable")
+            val toggle = rows.ruleField<BooleanRuleEntry>("rule.entry_1")
+            toggle.setAndUpdate(false)
+            check(manager.changeCount() == 1 && manager.getUpdate("rule") === page)
+            check(manager.hasChangeHistory() && Action.RESTART in page.changeActions())
+            check(disabled == before && disabledFileBytes().contentEquals(beforeFile))
+            manager.revertLast()
+            check(toggle.get() && !manager.hasChanges() && page.changeActions().isEmpty())
+            toggle.setAndUpdate(false)
+            page.saveChanges()
+            manager.flush()
+            page.pushState()
+            check(disabled == before + "other_mod" && !toggle.peekState())
             testCommonConfig(true).refreshRulesConfigsAfterClientUpdate()
             RuleSetDefinition.writeJson(ruleFile, RuleSetDefinition(title, empty, entries))
             ModSetsIngameConfig.scanRulesForTest(ruleDir)
@@ -623,6 +642,11 @@ object RuleCodecGameTests {
             targetList.setAndUpdate(listOf(targetList.get().first(), "fixed"))
             val repaired = playerRows(RuleSetDefinition.readJson(ruleFile).entries).ruleField<CyclingRuleEntry>("rule.entry_0")
             repaired.setAndUpdate("fixed")
+            check(manager.changeCount() == 1 && disabled == before + "other_mod")
+            manager.revert()
+            check(!manager.hasChanges() && repaired.get() == "left")
+            repaired.setAndUpdate("fixed")
+            page.saveChanges()
             if (repaired.get() != "fixed" || disabled != setOf("left_mod", "shared_mod", "other_mod", "unrelated_mod")) {
                 throw GameTestAssertException("Disjoint selection should enable the selected set and disable only alternatives")
             }

@@ -23,7 +23,8 @@ Mod Sets lets modpack authors put optional mods on an in-game settings page. For
 
 1. Open the Mod Sets configuration screen. On Fabric, select **Mod Sets** in Mod Menu and open its settings.
 2. Open the page for the feature you want to change. Turn a feature on or off, or select one of the alternatives your pack offers.
-3. Save your choices and restart Minecraft. Mod Sets records disabled mod IDs in `config/mod_sets/disabled_mods.json` and skips those mods on the next launch.
+3. Open **Changes** to review or undo edits on this page. Save to apply them, or choose **Done** to save pending changes across tabs.
+4. Restart Minecraft. Mod Sets records disabled mod IDs in `config/mod_sets/disabled_mods.json` and skips those mods on the next launch.
 
 ## Modpack setup
 

@@ -110,6 +110,20 @@ public final class ModSetsGameTestCases {
             var expected = Set.of("modsets_test_unrelated", left, shared);
             check(right.equals(state.selectedTarget(targets)) && disabled.equals(expected),
                 "Selecting a disjoint target must disable only its alternatives and preserve unrelated IDs");
+
+            String direct = "fzzy_config";
+            check(state.targetEnabled(direct), "A loaded mod ID should not require a named set");
+            state.targetEnabled(direct, false);
+            check(disabled.contains(direct) && !state.targetEnabled(direct), "Direct toggle did not disable");
+            state.targetEnabled(direct, true);
+            check(disabled.equals(expected) && state.targetEnabled(direct), "Direct toggle did not restore state");
+
+            String absent = "modsets_test_disabled_at_startup";
+            disabled.add(absent);
+            state.targetEnabled(absent, true);
+            check(state.targetEnabled(absent) && disabled.equals(expected), "Disabled mod cannot be re-enabled");
+            sets.put(direct, modSet(left));
+            check(!state.targetEnabled(direct), "A named set must override a matching mod ID");
         } finally {
             sets.clear();
             sets.putAll(originalSets);

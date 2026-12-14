@@ -53,7 +53,7 @@ private fun RuleUiBuilder.editTarget(scope: RuleUiScope, target: String) {
 private fun RuleUiBuilder.editTargets(scope: RuleUiScope, targets: List<String>) {
     if (!ModSetsCommonConfig.instance.editMode.get() || !ModSetsCommonConfig.instance.showInternalIds.get()) return
     editTargets(scope, targets, Component.empty())
-    if (ModSetsCommonConfig.instance.showMissingTargets.get()) targets.filter { it !in ModSetsIngameConfig.modSets() }
+    if (ModSetsCommonConfig.instance.showMissingTargets.get()) targets.filter { ModSetsIngameConfig.resolveTarget(it) == null }
         .forEach {
             entry(
                 scope.child("missing").child(it),
@@ -68,7 +68,7 @@ private fun RuleUiBuilder.editTargets(scope: RuleUiScope, targets: List<String>)
 }
 
 private fun missingTargetDescription(target: String): Component? =
-    if (ModSetsCommonConfig.instance.showMissingTargets.get() && target !in ModSetsIngameConfig.modSets()) {
+    if (ModSetsCommonConfig.instance.showMissingTargets.get() && ModSetsIngameConfig.resolveTarget(target) == null) {
         Component.literal("No mod set with this id is loaded.")
     } else {
         null

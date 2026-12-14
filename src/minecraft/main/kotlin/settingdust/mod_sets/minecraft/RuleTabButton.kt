@@ -9,12 +9,19 @@ fun interface RuleTabButtonFactory {
     fun create(label: Component, width: Int, selected: Boolean, open: Runnable): RuleTabButton
 }
 
-abstract class RuleTabButton(label: Component, width: Int, private val selected: Boolean, private val open: Runnable) :
-    TabButton(TabManager({}, {}), GridLayoutTab(label), width, HEIGHT) {
+abstract class RuleTabButton private constructor(
+    private val manager: TabManager, private val page: GridLayoutTab, width: Int,
+    private val selected: Boolean, private val open: Runnable
+) : TabButton(manager, page, width, HEIGHT) {
+    constructor(label: Component, width: Int, selected: Boolean, open: Runnable) :
+        this(TabManager({}, {}), GridLayoutTab(label), width, selected, open)
+
     final override fun isSelected(): Boolean = selected
 
     protected fun selectTab() {
-        if (!selected) open.run()
+        if (selected) return
+        manager.setCurrentTab(page, true)
+        open.run()
     }
 
     companion object {
