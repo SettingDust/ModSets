@@ -1,77 +1,72 @@
 package settingdust.mod_sets.minecraft
 
-import net.minecraft.ChatFormatting
 import me.fzzyhmstrs.fzzy_config.api.ConfigApi
 import me.fzzyhmstrs.fzzy_config.config.Config
 import me.fzzyhmstrs.fzzy_config.screen.widget.custom.CustomButtonWidget
+import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.components.Tooltip
-import net.minecraft.client.gui.layouts.GridLayout
-import net.minecraft.client.gui.layouts.HeaderAndFooterLayout
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import settingdust.mod_sets.ModSets
+import settingdust.mod_sets.util.ServiceLoaderUtil
 
-interface RuleTabScreen {
-    fun modSetsParent(): Screen?
-    fun modSetsScope(): String
+fun interface RuleScreenFactory {
+    fun create(scope: String): Screen
 }
 
 object RuleTabs {
-    private fun pages(): List<Config> {
+    @JvmStatic fun pages(): List<Config> {
         val rules = ModSetsIngameConfig.rulePages().map { it as Config }.sortedBy { it.translationKey() }
         val common = ModSetsCommonConfig.instance
         return if (common.developerMode.get()) rules + (common as Config) else rules
     }
 
-    @JvmStatic fun initialScope(scope: String): String =
-        if (scope == ModSets.ID) pages().firstOrNull()?.translationKey() ?: scope else scope
-
-    @JvmStatic fun parent(scope: String, previous: Screen?): Screen? {
-        if (previous !is RuleTabScreen || !scope.startsWith("${ModSets.ID}.")) return previous
-        val scopes = pages().map { it.translationKey() }
-        return if (scope in scopes && previous.modSetsScope() in scopes) previous.modSetsParent() else previous
+    private val provider by lazy {
+        val factory = ServiceLoaderUtil.findService(RuleScreenFactory::class.java)
+        ConfigApi.registerScreenProvider(ModSets.ID) { _, scope ->
+            val pages = pages()
+            val page = if (scope == ModSets.ID) pages.firstOrNull() else pages.find { it.translationKey() == scope }
+            page?.let { factory.create(it.translationKey()) }
+        }
     }
 
-    @JvmStatic fun addHeader(scope: String, width: Int, header: HeaderAndFooterLayout, factory: RuleTabButtonFactory): RuleTabButton? {
-        if (!scope.startsWith("${ModSets.ID}.")) return null
-        val pages = pages()
+    fun register() {
+        if (pages().isNotEmpty()) provider
+    }
+
+    fun header(pages: List<Config>, scope: String, width: Int, factory: RuleTabButtonFactory,
+               select: (String) -> Unit, add: (AbstractWidget) -> Unit): RuleTabButton {
         val selected = pages.indexOfFirst { it.translationKey() == scope }
-        if (selected < 0) return null
-        header.setHeaderHeight(RuleTabButton.HEIGHT)
-        val row = header.addToHeader(GridLayout())
         val available = (width - 16).coerceAtLeast(70)
-        val visible = ((available - 44) / 84).coerceIn(1, pages.size)
-        val start = (selected / visible) * visible
+        val overflow = pages.size * 84 > available
+        val arrows = if (overflow) 44 else 0
+        val visible = ((available - arrows) / 84).coerceIn(1, pages.size)
+        val start = selected / visible * visible
         val end = minOf(start + visible, pages.size)
-        val overflow = visible < pages.size
-        val tabWidth = ((available - (if (overflow) 44 else 0)) / visible).coerceIn(20, 140)
-        fun add(index: Int, label: Component, column: Int, size: Int, enabled: Boolean) {
-            val button = CustomButtonWidget.builder(label) { ConfigApi.openScreen(pages[index].translationKey()) }
-                .size(size, 20).active(enabled).tooltip(label).build()
-            row.addChild(button, 0, column)
+        val tabWidth = ((available - arrows) / visible).coerceIn(20, 140)
+        val left = (width - (end - start) * tabWidth) / 2
+        fun arrow(label: String, index: Int, x: Int) {
+            val button = CustomButtonWidget.builder(Component.literal(label)) { select(pages[index].translationKey()) }
+                .size(20, 20).active(index in pages.indices).build()
+            button.x = x
+            button.y = 2
+            add(button)
         }
-        if (overflow) add((start - 1).coerceAtLeast(0), Component.literal("‹"), 0, 20, start > 0)
-        var selectedButton: RuleTabButton? = null
+        if (overflow) {
+            arrow("‹", start - 1, left - 22)
+            arrow("›", end, left + (end - start) * tabWidth + 2)
+        }
+        lateinit var current: RuleTabButton
         for (index in start until end) {
             val page = pages[index]
             val label = page.translation("Common")
-            val button = factory.create(label, tabWidth, index == selected) { ConfigApi.openScreen(page.translationKey()) }
+            val button = factory.create(label, tabWidth, index == selected) { select(page.translationKey()) }
+            button.x = left + (index - start) * tabWidth
+            button.y = 0
             button.setTooltip(Tooltip.create(label))
-            row.addChild(button, 0, index - start + 1)
-            if (index == selected) selectedButton = button
+            add(button)
+            if (index == selected) current = button
         }
-        if (overflow) add(end.coerceAtMost(pages.lastIndex), Component.literal("›"), visible + 1, 20, end < pages.size)
-        return selectedButton
+        return current
     }
-
-    @JvmStatic fun showRestart(scope: String): Boolean =
-        scope.startsWith("${ModSets.ID}.") &&
-            ModSetsIngameConfig.rulePages().any { (it as Config).translationKey() == scope } &&
-            !ModSetsCommonConfig.instance.editMode.get()
-
-    @JvmStatic fun restartTooltip(original: java.util.function.Function<Boolean, Component>) =
-        java.util.function.Function<Boolean, Component> { active ->
-            if (active) original.apply(true)
-            else Component.translatable("mod_sets.rules.restart").withStyle(ChatFormatting.RED)
-        }
 }

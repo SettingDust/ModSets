@@ -67,6 +67,7 @@ object ModSetsIngameConfig {
         modSetsByMod.clear()
         modSets.values.forEach { modSet -> modSet.mods.forEach { modSetsByMod.put(it, modSet) } }
         refreshRulesConfigsIfNeeded(false)
+        if (LoaderAdapter.get().isClient) RuleTabs.register()
     }
 
     @JvmStatic
