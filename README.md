@@ -19,6 +19,8 @@ Mod Sets lets modpack authors put optional mods on an in-game settings page. For
 | 26.3.x | ✓ | — | ✓ |
 | 26.4.x | ✓ | — | ✓ |
 
+The 26.x adapters allow later 26.x releases to load, starting at 26.1 and excluding 27. This does not establish compatibility with unlisted versions.
+
 ## Choosing mods in a pack
 
 1. Open the Mod Sets configuration screen. On Fabric, select **Mod Sets** in Mod Menu and open its settings.

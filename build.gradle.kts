@@ -339,6 +339,11 @@ cloche {
         }
     }
 
+    val fabric26Range = ">=26.1 <27"
+    // Cloche does not track values captured by withJson as task inputs.
+    tasks.matching { it.name == "generateFabric261ModJson" }.configureEach {
+        inputs.property("modSetsMinecraftRange", fabric26Range)
+    }
     val fabric261 = fabric("fabric:26.1") {
         dependsOn(common261, minecraft261, fabricCommon)
         mixins.from("src/minecraft/26.1/main/resources/$id.minecraft.26_1.mixins.json")
@@ -355,7 +360,7 @@ cloche {
             withJson { withContents {
                 @Suppress("UNCHECKED_CAST")
                 val depends = getValue("depends") as MutableMap<String, Any?>
-                depends["minecraft"] = ">=26.1 <26.5"
+                depends["minecraft"] = fabric26Range
             } }
         }
     }
@@ -515,7 +520,7 @@ cloche {
             ) }
             metadataSource = neoforgeMinecraft211
             minimumLoader = "1"
-            compatibility = MinecraftRange("1.21", "26.5", endExclusive = true)
+            compatibility = MinecraftRange("1.21", "27", endExclusive = true)
             val dependencyOwner = id
             val neoIconPath = "assets/$dependencyOwner/icon.png"
             metadata { withToml { withContents {
@@ -767,13 +772,23 @@ cloche {
         configureClient("26.1.2", "neoforgeContainer")
         configureNeoGameTests("26.1.2", 25, neoforgeMinecraft261, neoforgeBootstrap261)
     }
-    fabric("version:fabric:26.3") {
+    val fabric263 = fabric("version:fabric:26.3") {
         configureClient("26.3")
         configureGameTests("26.3", 25, fabric261)
     }
     neoforge("version:neoforge:26.3") {
         configureClient("26.3")
         configureNeoGameTests("26.3", 25, neoforgeMinecraft261, neoforgeBootstrap261)
+    }
+
+    // The 26.x jars share a screen factory. Only the Gui provider needs newer Minecraft APIs.
+    val guiOwner = sourceSets.create("guiScreenOwner") {
+        kotlin.srcDir("src/minecraft/26.3/main/kotlin")
+        compileClasspath = fabric263.sourceSet.compileClasspath + fabric261.sourceSet.output.classesDirs
+        bytecode(25)
+    }
+    listOf(fabric261, neoforgeMinecraft261).forEach { target ->
+        tasks.named<Jar>(target.jarTaskName) { from(guiOwner.output) }
     }
 
     // Version targets run the packaged mod; only production targets contribute to the common API stub.

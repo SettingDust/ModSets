@@ -293,12 +293,14 @@ open class TickBoxBoolean(value: Boolean) : ValidatedBoolean(value) {
 }
 
 internal interface PlayerRule {
+    val ruleTargets: List<String>
     fun refresh()
     fun applyTo(disabled: MutableSet<String>)
 }
 
 internal class BooleanRuleEntry(private val id: String, text: Component, description: Component?) :
     TickBoxBoolean(RuleUiState.targetEnabled(id)), PlayerRule {
+    override val ruleTargets = listOf(id)
     init {
         applyText(text, description)
     }
@@ -316,6 +318,7 @@ internal class CyclingRuleEntry(private val targets: List<String>, text: Compone
         { _, _ -> Component.empty() },
         WidgetType.CYCLING
     ), PlayerRule {
+    override val ruleTargets get() = targets
     init {
         applyText(text, description)
     }
