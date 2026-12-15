@@ -1,3 +1,15 @@
+## [2.2.9] - 2026-12-15
+### :sparkles: New Features
+- [`4d41056`](https://github.com/SettingDust/ModSets/commit/4d410560244c9c18a281ed22d577523f70e9d47d) - **ui**: add a dedicated ModSets config screen *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`a6ad905`](https://github.com/SettingDust/ModSets/commit/a6ad9050b3df664507b488d5e89cf481eafc419d) - expose rule screens to FancyMenu *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+### :bug: Bug Fixes
+- [`1ac5737`](https://github.com/SettingDust/ModSets/commit/1ac57379bf68b3bae7de6f8325620a16f301fc7f) - **ui**: preserve edit order across config tabs *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+### :recycle: Refactors
+- [`11ef1df`](https://github.com/SettingDust/ModSets/commit/11ef1dfe8c0716c783633242697a113050394829) - select typed screen owners by version range *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [2.2.8] - 2026-12-14
 ### :bug: Bug Fixes
 - [`eb8e88c`](https://github.com/SettingDust/ModSets/commit/eb8e88cbb8d60df4538da1adfe10fb20ac98d86c) - show one restart hint next to Changes *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -348,3 +360,4 @@
 [2.2.6]: https://github.com/SettingDust/ModSets/compare/2.2.4...2.2.6
 [2.2.7]: https://github.com/SettingDust/ModSets/compare/2.2.6...2.2.7
 [2.2.8]: https://github.com/SettingDust/ModSets/compare/2.2.7...2.2.8
+[2.2.9]: https://github.com/SettingDust/ModSets/compare/2.2.8...2.2.9
