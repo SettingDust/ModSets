@@ -29,6 +29,16 @@ public final class ModSetsGameTestCases {
         if (!passed) throw new IllegalStateException(message);
     }
 
+    public static void checkModernVersionAdapter() {
+        String version = System.getProperty("modsets.gametest.minecraft");
+        var expected = switch (version) {
+            case "26.1.2" -> MinecraftVersion.V261;
+            case "26.3", "26.4" -> MinecraftVersion.V262;
+            default -> throw new AssertionError("Unexpected modern test target " + version);
+        };
+        versionAdapterCreatesMinecraftIdentifiers(version, expected);
+    }
+
     public static void versionAdapterCreatesMinecraftIdentifiers(String expectedVersion, MinecraftVersion expectedAdapter) {
         var version = MinecraftVersion.getCurrentVersionName();
         check(expectedVersion.equals(version), "Expected Minecraft " + expectedVersion + ", got " + version);
@@ -51,8 +61,14 @@ public final class ModSetsGameTestCases {
             check(MinecraftVersion.select("26.2.1", ranges, r -> r) == newer, "Exact override leaked");
             check(MinecraftVersion.select("26.10", ranges, r -> r) == newer, "Numeric ordering failed");
         }
-        check(MinecraftVersion.of("26.10") == MinecraftVersion.V261, "Future 26.x rejected");
-        check(!MinecraftVersion.V261.matches("27"), "Exclusive upper bound ignored");
+        check(MinecraftVersion.of("26.1.2") == MinecraftVersion.V261, "Old screen baseline lost");
+        for (String release : List.of("26.2", "26.2.0", "26.3", "26.4", "26.10")) {
+            check(MinecraftVersion.of(release) == MinecraftVersion.V262, "Wrong screen baseline for " + release);
+            check(MinecraftVersion.V26.matches(release) && !MinecraftVersion.V261.matches(release),
+                "Overlapping screen baselines for " + release);
+        }
+        check(!MinecraftVersion.V26.matches("27") && !MinecraftVersion.V262.matches("27"), "Exclusive upper bound ignored");
+        check(!MinecraftVersion.V262.matches("26.3-pre1"), "Pre-release treated as stable");
     }
 
     public static void legacyRuleMigrationPreservesFirstBackup() {

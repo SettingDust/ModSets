@@ -7,7 +7,10 @@ import java.util.function.Function;
 public enum MinecraftVersion {
     V1201(Range.exact("1.20.1")),
     V1211(Range.between("1.21", "1.22")),
-    V261(Range.between("26.1", "27"));
+    V261(Range.between("26.1", "26.2")),
+    V262(Range.between("26.2", "27"));
+
+    public static final Range V26 = Range.between("26.1", "27");
 
     private final Range range;
 
@@ -15,12 +18,16 @@ public enum MinecraftVersion {
         this.range = range;
     }
 
+    public Range getRange() {
+        return range;
+    }
+
     public String getVersionPrefix() {
         return range.start.toString();
     }
 
     public boolean matches(String versionName) {
-        return range.contains(parse(versionName));
+        return range.matches(versionName);
     }
 
     public boolean isCurrent() {
@@ -47,8 +54,12 @@ public enum MinecraftVersion {
         return select(versionName, List.of(values()), v -> v.range);
     }
 
+    private static boolean isRelease(String name) {
+        return name != null && name.matches("[0-9]+(?:[.][0-9]+)*");
+    }
+
     private static Version parse(String name) {
-        if (!name.matches("[0-9]+(?:[.][0-9]+)*")) {
+        if (!isRelease(name)) {
             throw new IllegalArgumentException("Expected a Minecraft release version: " + name);
         }
         return Version.parse(name);
@@ -74,6 +85,16 @@ public enum MinecraftVersion {
             return new Range(start, endExclusive, false);
         }
 
+        public boolean matches(String name) {
+            return isRelease(name) && contains(Version.parse(name));
+        }
+
+        public void requireCurrent() {
+            if (!matches(getCurrentVersionName())) {
+                throw new IllegalStateException("Expected Minecraft " + this + ", got " + getCurrentVersionName());
+            }
+        }
+
         private boolean contains(Version version) {
             int order = version.compareTo(start);
             if (exact) return order == 0;
@@ -92,13 +113,15 @@ public enum MinecraftVersion {
     }
 
     /** Choose the latest applicable baseline, independently of service registration order. */
-    public static <T> T select(String name, List<T> candidates, Function<T, Range> rangeOf) {
+    public static <T> T select(String name, Iterable<T> candidates, Function<T, Range> rangeOf) {
+        var ranges = new java.util.ArrayList<java.util.Map.Entry<T, Range>>();
         Version version = parse(name);
         T winner = null;
         Range best = null;
         boolean tied = false;
         for (T candidate : candidates) {
             Range range = rangeOf.apply(candidate);
+            ranges.add(java.util.Map.entry(candidate, range));
             if (!range.contains(version)) continue;
             int priority = best == null ? 1 : range.priorityAgainst(best);
             if (priority > 0) {
@@ -109,8 +132,8 @@ public enum MinecraftVersion {
                 tied = true;
             }
         }
-        if (best == null) throw new IllegalArgumentException("No adapter for Minecraft " + name + ": " + candidates);
-        if (tied) throw new IllegalStateException("Ambiguous adapters for Minecraft " + name + ": " + candidates);
+        if (best == null) throw new IllegalArgumentException("No adapter for Minecraft " + name + ": " + ranges);
+        if (tied) throw new IllegalStateException("Ambiguous adapters for Minecraft " + name + ": " + ranges);
         return winner;
     }
 

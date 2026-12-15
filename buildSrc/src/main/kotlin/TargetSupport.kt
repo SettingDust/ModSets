@@ -44,9 +44,6 @@ fun MinecraftTarget.languageSupport(
     languageLoaderVersion: String? = null,
 ) {
     val kotlin = project.plugins.hasPlugin("org.jetbrains.kotlin.jvm")
-    if (this is FabricTarget && kotlin) {
-        metadata.languageAdapters.convention(mapOf("kotlin" to "net.fabricmc.language.kotlin.KotlinAdapter"))
-    }
     if (this is ForgeLikeTarget) {
         metadata.modLoader.convention(if (kotlin) "klf" else "javafml")
         metadata.loaderVersion.convention(project.provider {

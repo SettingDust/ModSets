@@ -11,7 +11,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class ModSetsCommonConfig : Config(Identifier.fromNamespaceAndPath(ModSets.ID, "common")), CommonModSetsCommonConfig {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     override var badgeInModMenu = TickBoxBoolean(true)

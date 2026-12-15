@@ -9,7 +9,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class TickBoxFactory : TickBoxFactory {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     override fun create(checked: () -> Boolean, toggle: () -> Unit): Button =

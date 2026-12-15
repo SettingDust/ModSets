@@ -12,7 +12,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 import settingdust.mod_sets.util.ServiceLoaderUtil
 
 class RuleScreenFactory : settingdust.mod_sets.minecraft.RuleScreenFactory {
-    init { MinecraftVersion.V261.requireCurrent() }
+    init { MinecraftVersion.V26.requireCurrent() }
 
     override val screenIdentifier = RuleScreen::class.java.name
     override fun currentScreen(): Screen? = screenOwner.current(Minecraft.getInstance())
