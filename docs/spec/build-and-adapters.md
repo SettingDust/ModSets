@@ -8,15 +8,17 @@ ModSets 使用 Gradle Kotlin DSL 和 Cloche 构建下表中的六个发行目标
 | 1.21.1 | Fabric、NeoForge | 21 |
 | 26.1.2 | Fabric、NeoForge | 25 |
 
-Minecraft 26.x 正式版从 26.1 起、27 之前共用 26.1 适配器。放宽加载范围仅允许后续小版本尝试运行，不表示已实测。1.20.1 只匹配该版本，1.21 系列匹配 [1.21, 1.22)。
+Minecraft 1.20.1 只匹配该版本，1.21 系列匹配 [1.21, 1.22)。26.x 共用代码按 V26 范围 [26.1, 27) 加载，屏幕 API 分为 V261 和 V262 两个基线。允许后续小版本加载不表示已实测。
 
 `MinecraftVersion.select` 按数字段比较正式版，接受精确版本、含下界不含上界的区间或只有下界的范围。先过滤不匹配的候选，再取起始版本最高者；起点相同时精确版本优先。最高优先级仍并列或没有候选时失败，不依赖服务注册顺序。
 
-26.x 的配置页工厂共用，父页面读写由 `ScreenOwner` 服务负责。`Minecraft` 实现从 26.1 起适用，`Gui` 实现从 26.2 起优先，二者均不跨入 27。后者在独立源码集中用 26.3 的 API 编译。Fabric 和 NeoForge 各自的 26.x 包都要包含两个实现。关闭配置页时应返回打开它之前的页面，包括没有父页面的情况。
+26.x 配置页通过 `ScreenOwner` 读取和恢复父页面。`Minecraft` 实现仅用于 [26.1, 26.2)，`Gui` 实现用于 [26.2, 27)，缺失对应实现时必须报错。后者在独立源码集中用 26.3 的 API 编译。Fabric 和 NeoForge 各自的 26.x 包都要包含两个实现。关闭配置页时应返回打开它之前的页面，包括没有父页面的情况。
 
 ## 依赖和源码归属
 
 根构建用 `MultiversionDependencies` 按 Minecraft 和加载器解析目标依赖，不另设 Gradle 版本目录。各目标随后把依赖交给实际使用它的配置，例如旧 Forge 系目标的 `legacyClasspath`。公共源码能从 API 桩编译时，Fzzy Config 和 Preloading Tricks 的实际制品应接在具体目标上。
+
+生产目标按编译版本从 `bootstrapSources` 和 `minecraftSources` 选择源码。Fabric 组合两组，Forge 与 NeoForge 分开编译。NeoForge 合包按游戏版本升序处理实际成员，复用编译时的选择结果。共享类由首个提供该源码集的成员打包，后续成员按包路径和 `SourceFile` 去重。Kotlin 内联类的 `SourceFile` 可能指向标准库，此时根据 `EnclosingMethod` 的外层类判断源码归属。服务描述符单独合并。
 
 不依赖 Minecraft 的公共代码不得引用游戏的资源标识类型。Minecraft 适配器使用 `settingdust.mod_sets.minecraft` 包；涉及具体版本的 Fzzy 配置与游戏 API 放在相应版本的源码目录。Minecraft 实现使用 Kotlin，Mixin 类可以保留 Java。Kotlin 遇到同名类型时优先使用导入别名。
 

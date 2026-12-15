@@ -19,6 +19,8 @@ fun MinecraftTarget.developmentTarget(
 ) {
     val owner = project.standardPackaging.development
     owner.declare(this).configure()
+    val decompileTaskName = decompileMinecraftTaskName
+    project.tasks.matching { it.name == decompileTaskName }.configureEach { enabled = false }
     if (this is ForgeLikeTarget) {
         NativeProducerAccess.configureRuns(this) { env("MOD_CLASSES", "") }
         preloadingTricks?.let {
