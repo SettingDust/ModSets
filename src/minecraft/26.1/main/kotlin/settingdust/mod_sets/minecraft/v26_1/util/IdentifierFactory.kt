@@ -7,7 +7,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class IdentifierFactory : IdentifierFactory {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     @Suppress("USELESS_CAST")

@@ -5,6 +5,6 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class MinecraftAdapter : MinecraftAdapter {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 }

@@ -8,7 +8,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class TextureProviderFactory : TextureProviderFactory {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     override fun create(provider: (Boolean) -> CommonIdentifier): TextureProvider =

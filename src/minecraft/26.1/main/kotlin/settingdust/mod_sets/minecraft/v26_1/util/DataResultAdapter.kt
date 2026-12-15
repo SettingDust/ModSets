@@ -6,7 +6,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class DataResultAdapter : DataResultAdapter {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     override fun <R, E : Throwable> getOrThrow(result: DataResult<R>, exceptionFactory: (String) -> E): R =

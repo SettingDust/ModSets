@@ -7,7 +7,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class RuleEntryCodecAdapter : RuleEntryCodecAdapter {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     override val codec: Codec<RuleEntryDefinition> = Codec.STRING.dispatch(

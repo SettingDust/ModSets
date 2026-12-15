@@ -7,7 +7,7 @@ import java.util.function.Supplier
 
 class CodecAdapter : CodecAdapter {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     override fun <T> lazyInitialized(codec: Supplier<Codec<T>>): Codec<T> = Codec.lazyInitialized(codec)

@@ -15,7 +15,7 @@ public final class VersionMixinPlugin implements IMixinConfigPlugin {
         String version = LoadingModList.get().getModFileById("minecraft").versionString();
         String config = switch (MinecraftVersion.of(version)) {
             case V1211 -> "21_1";
-            case V261 -> "26_1";
+            case V261, V262 -> "26_1";
             default -> throw new IllegalStateException("Unsupported NeoForge Minecraft version " + version);
         };
         // Selection has finished iterating the configuration set when Mixin calls getMixins.

@@ -13,7 +13,7 @@ class ModSetsRulesConfig @JvmOverloads constructor(private val ruleId: String = 
     Config(Identifier.fromNamespaceAndPath(ModSets.ID, CommonModSetsRulesConfig.configPath(ruleId.ifEmpty { "rules" }))),
     CommonModSetsRulesConfig {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     var rule = ModSetsRulesEntryCreator(ruleId)

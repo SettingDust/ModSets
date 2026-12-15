@@ -8,7 +8,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class ModSetsNeoForgeEntrypoint : Entrypoint {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
         @Suppress("RedundantRequireNotNullCall")
         requireNotNull(MOD_BUS)
     }

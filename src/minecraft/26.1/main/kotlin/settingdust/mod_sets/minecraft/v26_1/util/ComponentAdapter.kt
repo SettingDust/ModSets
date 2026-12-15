@@ -8,7 +8,7 @@ import settingdust.mod_sets.util.MinecraftVersion
 
 class ComponentAdapter : ComponentAdapter {
     init {
-        MinecraftVersion.V261.requireCurrent()
+        MinecraftVersion.V26.requireCurrent()
     }
 
     override val codec: Codec<Component> = ComponentSerialization.CODEC
