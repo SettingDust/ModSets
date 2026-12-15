@@ -32,6 +32,12 @@ The 26.x adapters allow later 26.x releases to load, starting at 26.1 and exclud
 
 Each JSON file directly inside `config/mod_sets/rules/` creates a settings page. A rule on that page can target a single mod by its mod ID, all the mods in a subfolder of `mods/` by the folder name, or a set you name yourself. A named set takes precedence if its name matches a mod ID or folder name.
 
+### FancyMenu (optional)
+
+Use `mod_sets` as the screen identifier to open the first available tab. To open a specific page, use its configuration key: for example, `config/mod_sets/rules/navigation.json` maps to `mod_sets.rules/navigation`. Restart after adding new page files so FancyMenu can register their identifiers.
+
+FancyMenu 3.9.7 and later can supply a parent screen. Older versions with the Supplier API return to the screen that was active when the page opened.
+
 ### A map switch
 
 Suppose your pack includes Xaero’s Minimap and Xaero’s World Map, and you want players to switch both together. Define a set called `maps` in `config/mod_sets/modsets.json` using the IDs of the installed mods.

@@ -36,4 +36,7 @@ public interface LoaderAdapter {
     }
 
     boolean isModLoaded(String modId);
+
+    /** Loader-reported version, or null when the mod is absent. */
+    String modVersion(String modId);
 }

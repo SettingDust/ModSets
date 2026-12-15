@@ -8,10 +8,13 @@ import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import settingdust.mod_sets.ModSets
+import settingdust.mod_sets.util.LoaderAdapter
 import settingdust.mod_sets.util.ServiceLoaderUtil
 
-fun interface RuleScreenFactory {
-    fun create(scope: String): Screen
+interface RuleScreenFactory {
+    val screenIdentifier: String
+    fun currentScreen(): Screen?
+    fun create(scope: String, parent: Screen? = currentScreen()): Screen
 }
 
 object RuleTabs {
@@ -24,10 +27,17 @@ object RuleTabs {
     private val provider by lazy {
         val factory = ServiceLoaderUtil.findService(RuleScreenFactory::class.java)
         ConfigApi.registerScreenProvider(ModSets.ID) { _, scope ->
-            val pages = pages()
-            val page = if (scope == ModSets.ID) pages.firstOrNull() else pages.find { it.translationKey() == scope }
-            page?.let { factory.create(it.translationKey()) }
+            resolve(scope)?.let { factory.create(it) }
         }
+        LoaderAdapter.get().modVersion("fancymenu")?.let { version ->
+            FancyMenuIntegration.register(version, factory, pages().map { it.translationKey() })
+        }
+    }
+
+    internal fun resolve(scope: String): String? {
+        val pages = pages()
+        val page = if (scope == ModSets.ID) pages.firstOrNull() else pages.find { it.translationKey() == scope }
+        return page?.translationKey()
     }
 
     fun register() {

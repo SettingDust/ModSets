@@ -46,6 +46,12 @@ val fzzy = multiversionDependencies.create("fzzyConfig") {
     })
 }
 
+val fancyMenu = multiversionDependencies.create("fancymenu") {
+    group = "maven.modrinth"
+    version = "3.11.2"
+    resolve(version = { loader, mc -> "$version-$mc-${loader.name}" })
+}
+
 val forgeKff = multiversionDependencies.create("forgeKff") {
     group = "thedarkcolour"
     artifact = "kotlinforforge"
@@ -195,6 +201,7 @@ fun MinecraftTarget.configurePlatform(mc: String) {
                     modRuntimeOnly(modMenu.resolve(this@configurePlatform, project))
                 } else {
                     modImplementation(fzzy.resolve(this@configurePlatform, project))
+                    modCompileOnly(fancyMenu.resolve(this@configurePlatform, project))
                     compileOnly("$preloading@jar")
                 }
             }
@@ -227,6 +234,7 @@ fun MinecraftTarget.configurePlatform(mc: String) {
                         // The Forge distribution nests the JAR that exposes MOD_BUS to the compiler.
                         if (this@configurePlatform is ForgeTarget) compileOnly("dev.nyon:KotlinLangForge:${kotlinForge.resolve(this@configurePlatform, project).version}@jar")
                         modImplementation(fzzyConfig)
+                        modCompileOnly(fancyMenu.resolve(this@configurePlatform, project))
                         if (this@configurePlatform is ForgeTarget) modRuntimeOnly(forgeKff.resolve(project))
                     }
                 }

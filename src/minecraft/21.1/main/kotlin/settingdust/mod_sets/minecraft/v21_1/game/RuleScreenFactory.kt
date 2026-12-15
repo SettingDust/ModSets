@@ -13,11 +13,12 @@ import settingdust.mod_sets.util.MinecraftVersion
 class RuleScreenFactory : settingdust.mod_sets.minecraft.RuleScreenFactory {
     init { MinecraftVersion.V1211.requireCurrent() }
 
-    override fun create(scope: String): Screen = RuleScreen(scope)
+    override val screenIdentifier = RuleScreen::class.java.name
+    override fun currentScreen(): Screen? = Minecraft.getInstance().screen
+    override fun create(scope: String, parent: Screen?): Screen = RuleScreen(scope, parent)
 }
 
-private class RuleScreen(scope: String) : ModSetsConfigScreen(scope, ::RulePageTab) {
-    private val parent = Minecraft.getInstance().screen
+private class RuleScreen(scope: String, private val parent: Screen?) : ModSetsConfigScreen(scope, ::RulePageTab) {
 
     override fun returnToParent() = Minecraft.getInstance().setScreen(parent)
 
