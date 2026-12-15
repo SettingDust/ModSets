@@ -31,6 +31,10 @@ private class RuleScreen(scope: String) : ModSetsConfigScreen(scope, ::RulePageT
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean =
         shortcut(keyCode, hasControlDown(), hasShiftDown(), hasAltDown()) || super.keyPressed(keyCode, scanCode, modifiers)
 
+    override fun onClick(mouseX: Double, mouseY: Double, button: Int): Boolean =
+        clickContext(mouseX, mouseY, button, hasControlDown(), hasShiftDown(), hasAltDown()) ||
+            super.onClick(mouseX, mouseY, button)
+
     override fun renderContents(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         super.renderContents(context, mouseX, mouseY, delta)
         (selectedTab as RulePageTab).drawBar(context, width)

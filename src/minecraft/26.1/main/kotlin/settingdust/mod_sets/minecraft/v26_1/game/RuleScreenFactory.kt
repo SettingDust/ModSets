@@ -37,6 +37,10 @@ private class RuleScreen(scope: String) : ModSetsConfigScreen(scope, ::RulePageT
     override fun keyPressed(input: net.minecraft.client.input.KeyEvent): Boolean =
         shortcut(input.key(), input.hasControlDown(), input.hasShiftDown(), input.hasAltDown()) || super.keyPressed(input)
 
+    override fun onClick(click: net.minecraft.client.input.MouseButtonEvent, doubled: Boolean): Boolean =
+        clickContext(click.x, click.y, click.button(), click.hasControlDown(), click.hasShiftDown(), click.hasAltDown()) ||
+            super.onClick(click, doubled)
+
     override fun renderContents(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
         super.renderContents(context, mouseX, mouseY, delta)
         (selectedTab as RulePageTab).drawBar(context, width)

@@ -10,6 +10,7 @@ import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
 import me.fzzyhmstrs.fzzy_config.annotations.Action
 import me.fzzyhmstrs.fzzy_config.updates.BaseUpdateManager
 import settingdust.mod_sets.minecraft.ModSetsRulesEntryCreator
+import settingdust.mod_sets.minecraft.PendingRuleChanges
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator.CreatorContextMisc
 import me.fzzyhmstrs.fzzy_config.util.Translatable
 import net.minecraft.gametest.framework.GameTest
@@ -650,6 +651,7 @@ object RuleCodecGameTests {
             if (repaired.get() != "fixed" || disabled != setOf("left_mod", "shared_mod", "other_mod", "unrelated_mod")) {
                 throw GameTestAssertException("Disjoint selection should enable the selected set and disable only alternatives")
             }
+            checkCrossPageChanges(disabled)
         } finally {
             modSets.clear()
             modSets.putAll(originalSets)
@@ -661,6 +663,58 @@ object RuleCodecGameTests {
             originalConfig.refreshRulesConfigsAfterClientUpdate()
         }
         helper.succeed()
+    }
+
+    private fun checkCrossPageChanges(disabled: MutableSet<String>) {
+        val changes = PendingRuleChanges()
+        val targets = listOf("left", "fixed", "other")
+        fun tab(id: String): Triple<ModSetsRulesEntryCreator, BaseUpdateManager, CyclingRuleEntry> {
+            val page = ModSetsRulesEntryCreator(id)
+            val manager = BaseUpdateManager()
+            val row = CyclingRuleEntry(targets, Component.literal(id), null)
+            page.setEntryKey(id)
+            page.setUpdateManager(manager)
+            changes.attach(page)
+            page.bind("$id.choice", row)
+            page.pushState()
+            return Triple(page, manager, row)
+        }
+        disabled.clear()
+        disabled.addAll(setOf("right_mod", "other_mod", "unrelated_mod"))
+        val initial = disabled.toSet()
+        val (a, managerA, first) = tab("a")
+        val (b, managerB, second) = tab("b")
+        second.setAndUpdate("fixed")
+        first.setAndUpdate("other")
+        managerA.revertLast()
+        check(disabled == initial && !managerA.hasChanges())
+        b.saveChanges()
+        managerB.flush()
+        b.pushState()
+        check(first.get() == "fixed" && !first.peekState())
+        first.setAndUpdate("other")
+        second.setAndUpdate("left")
+        b.saveChanges()
+        managerB.flush()
+        b.pushState()
+        check(disabled == initial && first.get() == "left" && !managerA.hasChanges())
+        first.setAndUpdate("fixed")
+        second.setAndUpdate("other")
+        a.saveChanges()
+        managerA.flush()
+        a.pushState()
+        check(second.get() == "other" && managerB.hasChanges())
+        managerB.revert()
+        check(second.get() == "fixed" && !managerB.hasChanges())
+        second.setAndUpdate("left")
+        first.setAndUpdate("other")
+        val (replacement, nextManager, migrated) = tab("b")
+        changes.transfer(b, replacement)
+        check(migrated.get() == "left" && nextManager.hasChanges())
+        changes.saveAll()
+        a.saveChanges()
+        replacement.saveChanges()
+        check(disabled == setOf("left_mod", "shared_mod", "right_mod", "unrelated_mod"))
     }
 
     private inline fun <reified T> List<EntryCreator.Creator>.ruleField(scope: String): T {
