@@ -15,4 +15,7 @@ class LoaderAdapter : LoaderAdapter {
     override fun gameDir(): Path = FabricLoader.getInstance().gameDir
 
     override fun isModLoaded(modId: String) = FabricLoader.getInstance().isModLoaded(modId)
+
+    override fun modVersion(modId: String): String? = FabricLoader.getInstance().getModContainer(modId)
+        .map { it.metadata.version.friendlyString }.orElse(null)
 }

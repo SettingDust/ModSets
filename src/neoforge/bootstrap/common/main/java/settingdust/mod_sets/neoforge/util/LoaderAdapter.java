@@ -26,4 +26,11 @@ public class LoaderAdapter implements settingdust.mod_sets.util.LoaderAdapter {
     public boolean isModLoaded(String modId) {
         return LoadingModList.get().getModFileById(modId) != null;
     }
+
+    @Override
+    public String modVersion(String modId) {
+        return LoadingModList.get().getMods().stream()
+            .filter(mod -> modId.equals(mod.getModId()))
+            .map(mod -> mod.getVersion().toString()).findFirst().orElse(null);
+    }
 }

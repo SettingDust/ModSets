@@ -10,6 +10,7 @@ import me.fzzyhmstrs.fzzy_config.entry.EntryCreator
 import me.fzzyhmstrs.fzzy_config.annotations.Action
 import me.fzzyhmstrs.fzzy_config.updates.BaseUpdateManager
 import settingdust.mod_sets.minecraft.ModSetsRulesEntryCreator
+import settingdust.mod_sets.minecraft.FancyMenuIntegration
 import settingdust.mod_sets.minecraft.PendingRuleChanges
 import me.fzzyhmstrs.fzzy_config.entry.EntryCreator.CreatorContextMisc
 import me.fzzyhmstrs.fzzy_config.util.Translatable
@@ -48,6 +49,21 @@ import java.util.Comparator
 import java.util.LinkedList
 
 object RuleCodecGameTests {
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun fancyMenuAliasesAndApiBoundary(helper: GameTestHelper) {
+        val scope = "mod_sets.rules/navigation"
+        val aliases = FancyMenuIntegration.identifiers("example.RuleScreen", listOf(scope, scope))
+        if (aliases != mapOf("mod_sets" to "mod_sets", "example.RuleScreen" to "mod_sets", scope to scope)) {
+            throw GameTestAssertException("FancyMenu aliases should resolve to the root or exact page")
+        }
+        if (listOf("3.9.6", "3.8.0", "unknown").any(FancyMenuIntegration::supportsContext) ||
+            !listOf("3.9.7", "3.9.14", "3.10.0", "3.11.2+fabric").all(FancyMenuIntegration::supportsContext)) {
+            throw GameTestAssertException("Only FancyMenu 3.9.7+ provides a construction context")
+        }
+        helper.succeed()
+    }
+
     @GameTest(template = "empty")
     @JvmStatic
     fun ruleSetCodecRoundtrips(helper: GameTestHelper) {
