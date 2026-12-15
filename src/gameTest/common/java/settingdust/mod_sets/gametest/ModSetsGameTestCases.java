@@ -34,10 +34,25 @@ public final class ModSetsGameTestCases {
         check(expectedVersion.equals(version), "Expected Minecraft " + expectedVersion + ", got " + version);
         var adapter = MinecraftVersion.getCurrent();
         check(adapter == expectedAdapter, "Expected adapter " + expectedAdapter + " for " + version + ", got " + adapter);
+        checkVersionSelection();
         var id = CommonIdentifier.of("mod_sets", "tests/adapter");
         check("mod_sets".equals(id.namespace()) && "tests/adapter".equals(id.path()),
             "Identifier factory or Minecraft identifier mixin lost the namespace/path");
         check(id.equals(CommonIdentifier.parse("mod_sets:tests/adapter")), "Parsing must round-trip");
+    }
+
+    private static void checkVersionSelection() {
+        var base = MinecraftVersion.Range.between("26.1", "27");
+        var newer = MinecraftVersion.Range.since("26.2");
+        var patch = MinecraftVersion.Range.exact("26.2");
+        for (var ranges : List.of(List.of(base, newer, patch), List.of(patch, newer, base))) {
+            check(MinecraftVersion.select("26.1.2", ranges, r -> r) == base, "Selected a future implementation");
+            check(MinecraftVersion.select("26.2", ranges, r -> r) == patch, "Exact override lost");
+            check(MinecraftVersion.select("26.2.1", ranges, r -> r) == newer, "Exact override leaked");
+            check(MinecraftVersion.select("26.10", ranges, r -> r) == newer, "Numeric ordering failed");
+        }
+        check(MinecraftVersion.of("26.10") == MinecraftVersion.V261, "Future 26.x rejected");
+        check(!MinecraftVersion.V261.matches("27"), "Exclusive upper bound ignored");
     }
 
     public static void legacyRuleMigrationPreservesFirstBackup() {
