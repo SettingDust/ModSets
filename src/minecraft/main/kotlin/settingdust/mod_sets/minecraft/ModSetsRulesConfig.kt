@@ -27,6 +27,10 @@ interface ModSetsRulesConfig {
             "rules/" + ruleId.lowercase().replace(unsafePathCharacters, "_")
 
         @JvmStatic
+        fun ruleScope(ruleId: String): String =
+            settingdust.mod_sets.ModSets.ID + "." + configPath(ruleId)
+
+        @JvmStatic
         fun ruleText(ruleId: String): MutableComponent =
             ModSetsIngameConfig.rules()[ruleId]?.text?.copy() ?: Component.literal(ruleId)
 

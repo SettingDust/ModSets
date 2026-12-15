@@ -13,14 +13,23 @@ import settingdust.mod_sets.util.MinecraftVersion
 class RuleScreenFactory : settingdust.mod_sets.minecraft.RuleScreenFactory {
     init { MinecraftVersion.V261.requireCurrent() }
 
-    override fun create(scope: String): Screen = RuleScreen(scope)
+    override fun create(scope: String): Screen = create(scope, currentParent())
+
+    override fun create(scope: String, parent: Screen?): Screen = RuleScreen(scope, parent)
+
+    override fun screenIdentifier(): String = RuleScreen::class.java.name
 }
 
-private class RuleScreen(scope: String) : ModSetsConfigScreen(scope, ::RulePageTab) {
+private fun currentParent(): Screen? {
+    val gui = Minecraft.getInstance().gui
+    val current = gui.javaClass.methods.firstOrNull { it.name == "screen" && it.parameterCount == 0 }
+    return if (current == null) Minecraft.getInstance().screen else current.invoke(gui) as Screen?
+}
+
+private class RuleScreen(scope: String, private val parent: Screen?) : ModSetsConfigScreen(scope, ::RulePageTab) {
     // In 26.3 screen ownership moved to Gui. This adapter also runs on 26.1.
     private val gui = Minecraft.getInstance().gui
     private val current = gui.javaClass.methods.firstOrNull { it.name == "screen" && it.parameterCount == 0 }
-    private val parent = if (current == null) Minecraft.getInstance().screen else current.invoke(gui) as Screen?
 
     override fun returnToParent() {
         if (current == null) Minecraft.getInstance().setScreen(parent)

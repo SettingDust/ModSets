@@ -77,6 +77,10 @@ Each entry has `text` and can include a `description`. Both fields accept plain 
 
 [JSON schema for editors](rules.schema.json)
 
+### FancyMenu
+
+Use FancyMenu's **Open Screen or Custom GUI** action to open Mod Sets directly. Use `mod_sets` for the first rule page, or a rule page scope such as `mod_sets.rules/navigation` to open that page directly. The rule scope comes from `config/mod_sets/rules/<rule-id>.json`: `navigation.json` becomes `mod_sets.rules/navigation`, and `visuals.json` becomes `mod_sets.rules/visuals`. At runtime, Mod Sets logs every resolved FancyMenu scope.
+
 ![Example of a Mod Sets rule page](https://github.com/SettingDust/ModSets/raw/main/img_1.png)
 
 ### Editing and distributing a pack

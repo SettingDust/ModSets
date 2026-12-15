@@ -422,6 +422,8 @@ object RuleCodecGameTests {
     @JvmStatic
     fun ruleConfigPathIsDeterministicAndSafe(helper: GameTestHelper) {
         if (ModSetsRulesConfig.configPath("visual") != "rules/visual") throw GameTestAssertException("Generated rule config path should preserve authored rule namespace")
+        if (ModSetsRulesConfig.ruleScope("utilities") != "mod_sets.rules/utilities") throw GameTestAssertException("A generic rule ID should preserve the slash in its Fzzy scope")
+        if (ModSetsRulesConfig.ruleScope("Fancy Rule:Pack") != "mod_sets.rules/fancy_rule_pack") throw GameTestAssertException("Sanitized rule IDs should preserve the slash in their Fzzy scope")
         if (ModSetsRulesConfig.configPath("Client/Perf") != "rules/client/perf") throw GameTestAssertException("Rule config path should preserve safe path segments in authored rule namespace")
         if (ModSetsRulesConfig.configPath("Fancy Rule:Pack") != "rules/fancy_rule_pack") throw GameTestAssertException("Rule config path should sanitize unsafe path characters")
         helper.succeed()
@@ -433,6 +435,16 @@ object RuleCodecGameTests {
         val config = GameModSetsRulesConfig("missing_rule")
         if (!config.hasTranslation()) throw GameTestAssertException("Generated rule config should advertise dynamic translation")
         if (config.translation(null).string != "missing_rule") throw GameTestAssertException("Generated rule config should use rule id fallback for display name")
+        helper.succeed()
+    }
+
+    @GameTest(template = "empty")
+    @JvmStatic
+    fun fancyMenuIdentifiersIncludeRootConcreteAndRuleScopes(helper: GameTestHelper) {
+        val identifiers = settingdust.mod_sets.minecraft.RuleTabs.fancyMenuIdentifierScopes(setOf("mod_sets.rules/navigation"))
+        if (identifiers["mod_sets"] != "mod_sets") throw GameTestAssertException("FancyMenu root scope should open mod_sets")
+        if (!identifiers.keys.any { it.endsWith(".game.RuleScreen") }) throw GameTestAssertException("FancyMenu concrete RuleScreen alias was not registered")
+        if (identifiers["mod_sets.rules/navigation"] != "mod_sets.rules/navigation") throw GameTestAssertException("FancyMenu rule scope alias should preserve the Fzzy translation key")
         helper.succeed()
     }
 
