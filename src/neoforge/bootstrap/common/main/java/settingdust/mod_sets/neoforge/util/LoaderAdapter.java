@@ -23,6 +23,11 @@ public class LoaderAdapter implements settingdust.mod_sets.util.LoaderAdapter {
     }
 
     @Override
+    public String serviceModuleName(Path file) throws java.io.IOException {
+        return NeoForgeAdapter.get().serviceModuleName(file);
+    }
+
+    @Override
     public boolean isModLoaded(String modId) {
         return LoadingModList.get().getModFileById(modId) != null;
     }

@@ -26,11 +26,31 @@ The 26.x adapters allow later 26.x releases to load, starting at 26.1 and exclud
 1. Open the Mod Sets configuration screen. On Fabric, select **Mod Sets** in Mod Menu and open its settings.
 2. Open the page for the feature you want to change. Turn a feature on or off, or select one of the alternatives your pack offers.
 3. Open **Changes** to review or undo edits on this page. Save to apply them, or choose **Done** to save pending changes across tabs.
-4. Restart Minecraft. Mod Sets records disabled mod IDs in `config/mod_sets/disabled_mods.json` and skips those mods on the next launch.
+4. Restart Minecraft. Mod Sets records disabled mod IDs and service targets in `config/mod_sets/disabled_mods.json` and skips them on the next launch.
 
 ## Modpack setup
 
 Each JSON file directly inside `config/mod_sets/rules/` creates a settings page. A rule on that page can target a single mod by its mod ID, all the mods in a subfolder of `mods/` by the folder name, or a set you name yourself. A named set takes precedence if its name matches a mod ID or folder name.
+
+### Early services in subfolders (Forge and NeoForge)
+
+Mod Sets discovers mod locators, dependency locators and NeoForge mod file readers in JARs directly inside non-hidden subfolders such as `mods/rendering/`. Forge and NeoForge on ModLauncher also support `ITransformationService`. On NeoForge 1.21.1, Preloading Tricks can run `GraphicsBootstrapper` providers before the window opens, even if the JAR declares no other service. No file list is required.
+
+Package ordinary mods inside a service JAR using JarJar. The loader discovers the nested mods from the enabled service JAR, not by loading the outer JAR as an ordinary mod. Disabling the service excludes that source of nested mods.
+
+To disable a service, copy the exact `module:` target from the startup log. Use it as a toggle target or include it alongside mod IDs in `modsets.json`:
+
+```json
+{
+  "rendering": {
+    "mods": ["example", "module:com.example.bootstrap"]
+  }
+}
+```
+
+Turn the switch off, save and restart. Mod Sets skips the whole matching service JAR, not just one provider. Disabling a mod ID alone does not stop its service. If the module name comes from the filename, check the log again after renaming or updating the JAR.
+
+This does not affect JARs directly in `mods/` or services added independently by other loaders. NeoForge 26.x uses native FML discovery; a ModLauncher transformation or graphics bootstrap declaration alone does not qualify a JAR as an early service there.
 
 ### FancyMenu (optional)
 

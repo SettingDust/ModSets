@@ -23,6 +23,11 @@ public class LoaderAdapter implements settingdust.mod_sets.util.LoaderAdapter {
     }
 
     @Override
+    public String serviceModuleName(Path file) {
+        return cpw.mods.jarhandling.JarMetadata.fromFileName(file, java.util.Set.of(), java.util.List.of()).name();
+    }
+
+    @Override
     public boolean isModLoaded(String modId) {
         return LoadingModList.get().getModFileById(modId) != null;
     }

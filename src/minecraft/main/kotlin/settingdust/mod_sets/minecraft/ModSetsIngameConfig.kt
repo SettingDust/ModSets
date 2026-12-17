@@ -40,7 +40,8 @@ object ModSetsIngameConfig {
         modSets[id]?.let { return it }
         individualMods[id]?.let { return it }
         // A disabled mod is absent from the loader, even after re-enabling it until restart.
-        if (id !in ModSetsDisabledMods.disabledMods() && !LoaderAdapter.get().isModLoaded(id)) return null
+        val isEarlyServiceModule = id.startsWith("module:") && id.length > "module:".length
+        if (id !in ModSetsDisabledMods.disabledMods() && !isEarlyServiceModule && !LoaderAdapter.get().isModLoaded(id)) return null
         return ModSet(Component.literal(id), Component.empty(), setOf(id)).also { individualMods[id] = it }
     }
 

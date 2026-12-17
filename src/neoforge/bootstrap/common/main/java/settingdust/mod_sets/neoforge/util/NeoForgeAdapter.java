@@ -14,4 +14,5 @@ public interface NeoForgeAdapter {
         return getInstance();
     }
     Dist getDist();
+    String serviceModuleName(java.nio.file.Path file) throws java.io.IOException;
 }

@@ -157,6 +157,14 @@ public final class ModSetsGameTestCases {
             state.targetEnabled(direct, true);
             check(disabled.equals(expected) && state.targetEnabled(direct), "Direct toggle did not restore state");
 
+            String module = "module:example.Bootstrap";
+            check(state.targetEnabled(module), "A module target must not require a loaded mod ID");
+            state.targetEnabled(module, false);
+            check(!state.targetEnabled(module) && disabled.contains(module) && Files.readString(file).contains(module),
+                "The module target must be saved with its prefix and case intact");
+            state.targetEnabled(module, true);
+            check(state.targetEnabled(module) && disabled.equals(expected), "Module toggle did not restore state");
+
             String absent = "modsets_test_disabled_at_startup";
             disabled.add(absent);
             state.targetEnabled(absent, true);

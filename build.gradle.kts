@@ -24,7 +24,7 @@ repositories {
     exclusiveContent {
         // The published aggregate contains the Java-17 API and all loader bootstraps.
         // Its common Gradle variant advertises JVM 25; use the actual distribution, not that variant.
-        forRepository { maven("https://raw.githubusercontent.com/SettingDust/maven/main/repository/") { metadataSources { artifact() } } }
+        forRepository { mavenLocal { metadataSources { artifact() } } }
         filter { includeModule("settingdust.preloading_tricks", "PreloadingTricks") }
     }
     maven("https://maven.terraformersmc.com/") { content { includeGroup("com.terraformersmc") } }
@@ -66,7 +66,7 @@ fun ExternalModuleDependency.coordinate() = "$group:$name:$version"
 
 val preloading = multiversionDependencies.create("PreloadingTricks") {
     group = "settingdust.preloading_tricks"
-    version = "3.8.0"
+    version = "3.9.0-1-g232d02b.dirty"
 }.resolve(project).coordinate()
 // Fabric must see the published distribution with its nested libraries intact; its
 // normal mod classpath strips includes. Let Fabric Loader discover this one JAR directly.
@@ -821,3 +821,20 @@ cloche {
         it.dependsOn.remove(rootCommon)
     }
 }
+
+// Exercise the exact production scanner without resolving a Minecraft runtime.
+val compileSubfolderModsTest by tasks.registering(JavaCompile::class) {
+    source("src/common/common/main/java/settingdust/mod_sets/SubfolderMods.java", "src/standaloneTest/java")
+    classpath = files()
+    destinationDirectory.set(layout.buildDirectory.dir("classes/subfolderModsTest"))
+    options.release.set(17)
+}
+
+val subfolderModsTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Check subfolder service discovery and disabled module routing."
+    classpath = files(compileSubfolderModsTest.flatMap { it.destinationDirectory })
+    mainClass.set("settingdust.mod_sets.SubfolderModsTest")
+}
+
+tasks.named("check") { dependsOn(subfolderModsTest) }
