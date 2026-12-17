@@ -24,7 +24,7 @@ repositories {
     exclusiveContent {
         // The published aggregate contains the Java-17 API and all loader bootstraps.
         // Its common Gradle variant advertises JVM 25; use the actual distribution, not that variant.
-        forRepository { mavenLocal { metadataSources { artifact() } } }
+        forRepository { maven("https://raw.githubusercontent.com/SettingDust/preloading-tricks/maven/") { metadataSources { artifact() } } }
         filter { includeModule("settingdust.preloading_tricks", "PreloadingTricks") }
     }
     maven("https://maven.terraformersmc.com/") { content { includeGroup("com.terraformersmc") } }
@@ -66,7 +66,7 @@ fun ExternalModuleDependency.coordinate() = "$group:$name:$version"
 
 val preloading = multiversionDependencies.create("PreloadingTricks") {
     group = "settingdust.preloading_tricks"
-    version = "3.9.0-1-g232d02b.dirty"
+    version = "4.0.0"
 }.resolve(project).coordinate()
 // Fabric must see the published distribution with its nested libraries intact; its
 // normal mod classpath strips includes. Let Fabric Loader discover this one JAR directly.
