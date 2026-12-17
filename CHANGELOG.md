@@ -1,3 +1,12 @@
+## [2.2.11] - 2026-12-17
+### :sparkles: New Features
+- [`d050dd0`](https://github.com/SettingDust/ModSets/commit/d050dd06ec28475d83d7a43fe225128b4c0ab465) - load early services from mod subfolders *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+### :bug: Bug Fixes
+- [`ea13ec2`](https://github.com/SettingDust/ModSets/commit/ea13ec2c49b83254ca053294ebeb4caeac7d7d33) - sync overlapping mod set toggles *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`9971777`](https://github.com/SettingDust/ModSets/commit/9971777e414cec58868293faff45292b616bc9a1) - register NeoForge mixins statically *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [2.2.10] - 2026-12-17
 ### :boom: BREAKING CHANGES
 - due to [`b1ca1a1`](https://github.com/SettingDust/ModSets/commit/b1ca1a122ef44c97b0ba2a7ed040d0ce8df515a7) - split Minecraft 26.x screen baselines *(commit by [@SettingDust](https://github.com/SettingDust))*:
@@ -376,3 +385,4 @@
 [2.2.8]: https://github.com/SettingDust/ModSets/compare/2.2.7...2.2.8
 [2.2.9]: https://github.com/SettingDust/ModSets/compare/2.2.8...2.2.9
 [2.2.10]: https://github.com/SettingDust/ModSets/compare/2.2.9...2.2.10
+[2.2.11]: https://github.com/SettingDust/ModSets/compare/2.2.10...2.2.11
