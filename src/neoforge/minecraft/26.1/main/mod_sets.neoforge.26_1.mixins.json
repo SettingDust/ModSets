@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "plugin": "settingdust.mod_sets.neoforge.minecraft.VersionMixinPlugin$Modern",
+  "minVersion": "0.8",
+  "package": "settingdust.mod_sets.minecraft.v26_1.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["IdentifierMixin"],
+  "client": ["AbstractWidgetAccessor", "ConfigEntryInvoker"]
+}

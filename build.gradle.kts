@@ -160,7 +160,7 @@ val mixinExtrasForge = multiversionDependencies.create("mixinextras-forge") {
 // Cloche supplies these exact registered mixin configs both as generated copies and source resources.
 // The same Preloading SPI line is present in both common and Fabric resources.
 tasks.withType<ProcessResources>().configureEach {
-    filesMatching(listOf("mod_sets.minecraft.*.mixins.json", "mod_sets.neoforge.mixins.json",
+    filesMatching(listOf("mod_sets.minecraft.*.mixins.json",
         "META-INF/services/settingdust.preloading_tricks.api.PreloadingEntrypoint")) {
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     }
@@ -427,13 +427,12 @@ cloche {
     val neoforgeMinecraftCommon = common("neoforge:minecraft:common") {
         sourceSet.bytecode(21)
         dependsOn(minecraft)
-
-        mixins.from(file("src/neoforge/minecraft/common/main/resources/$id.neoforge.mixins.json"))
     }
 
     val neoforgeMinecraft211 = neoforge("neoforge:minecraft:21.1") {
         val mc = "1.21.1"
         dependsOn(*minecraftSources.forVersion(mc).toTypedArray(), neoforgeMinecraftCommon)
+        mixins.from("src/neoforge/minecraft/21.1/main/$id.neoforge.21_1.mixins.json")
         configurePlatform(mc)
 
         metadata {
@@ -462,6 +461,7 @@ cloche {
     val neoforgeMinecraft261 = neoforge("neoforge:minecraft:26.1") {
         val mc = "26.1.2"
         dependsOn(*minecraftSources.forVersion(mc).toTypedArray(), neoforgeMinecraftCommon)
+        mixins.from("src/neoforge/minecraft/26.1/main/$id.neoforge.26_1.mixins.json")
         configurePlatform(mc)
 
         metadata {
@@ -496,7 +496,12 @@ cloche {
         tasks.named<Jar>(member.jarTaskName) {
             excludeClassesFrom(commonMain.sourceSet)
             exclude(bootstrapResources)
+            if (member is NeoforgeTarget) exclude("$id.minecraft.*.mixins.json", "$id.neoforge.mixins.json")
         }
+    }
+
+    tasks.matching { it.name == "finalSourcesJar" }.configureEach {
+        (this as Jar).from(neoforgeMinecraft211.mixins, neoforgeMinecraft261.mixins)
     }
 
     packaging(dev = true) {
