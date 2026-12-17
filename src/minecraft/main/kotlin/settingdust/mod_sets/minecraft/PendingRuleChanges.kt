@@ -34,9 +34,9 @@ internal class PendingRuleChanges {
     fun record(page: ModSetsRulesEntryCreator, field: ValidatedField<*>) {
         edits.removeAll { it.field === field }
         if (!field.peekState()) return
-        val ids = (field as PlayerRule).ruleTargets.flatMapTo(mutableSetOf()) {
-            ModSetsIngameConfig.resolveTarget(it)?.mods.orEmpty()
-        }
+        val rule = field as PlayerRule
+        val ids = if (rule is GroupBooleanRuleEntry) rule.ruleIds.toMutableSet() else
+            rule.ruleTargets.flatMapTo(mutableSetOf()) { ModSetsIngameConfig.resolveTarget(it)?.mods.orEmpty() }
         edits.add(Change(page, field, ids))
     }
 
@@ -48,8 +48,13 @@ internal class PendingRuleChanges {
             val target = replacements[source.getEntryKey()] ?: continue
             if (source.javaClass != target.javaClass ||
                 (source as PlayerRule).ruleTargets != (target as PlayerRule).ruleTargets) continue
-            target.trySet(source.get())
-            if (target.get() != source.get()) continue
+            if (source is GroupBooleanRuleEntry && target is GroupBooleanRuleEntry) {
+                if (source.ruleIds != target.ruleIds) continue
+                target.setAndUpdate(source.requested ?: continue)
+            } else {
+                target.trySet(source.get())
+                if (target.get() != source.get()) continue
+            }
             edits.removeAll { it.field === target }
             edit.owner = new
             edit.field = target
@@ -90,15 +95,19 @@ internal class PendingRuleChanges {
     }
 
     private fun rebaseOtherPages(saved: ModSetsRulesEntryCreator) {
-        val pending = edits.mapTo(mutableSetOf()) { it.field }
+        val pending = edits.associate { it.field to it.field.get() }
+        val groups = edits.mapNotNull { edit ->
+            val row = edit.field as? GroupBooleanRuleEntry ?: return@mapNotNull null
+            row to (row.requested ?: return@mapNotNull null)
+        }
         for (page in pages) {
             if (page === saved) continue
             for (field in page.fields) {
-                val value = field.get()
                 (field as PlayerRule).refresh()
                 field.pushState()
-                if (field in pending) field.trySetQuiet(value)
+                if (field !is GroupBooleanRuleEntry && field in pending) field.trySetQuiet(pending.getValue(field))
             }
         }
+        for ((row, value) in groups) row.replay(value)
     }
 }

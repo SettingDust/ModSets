@@ -20,6 +20,8 @@ import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.network.chat.Component
 import settingdust.mod_sets.data.ModSetsDisabledMods
 import settingdust.mod_sets.minecraft.BooleanRuleEntry
+import settingdust.mod_sets.minecraft.GroupBooleanRuleEntry
+import settingdust.mod_sets.minecraft.data.rule.ModSetGroupRuleEntryDefinition
 import settingdust.mod_sets.minecraft.CyclingRuleEntry
 import settingdust.mod_sets.minecraft.LabelRuleEntry
 import settingdust.mod_sets.util.LoaderAdapter
@@ -668,6 +670,7 @@ object RuleCodecGameTests {
                 throw GameTestAssertException("Disjoint selection should enable the selected set and disable only alternatives")
             }
             checkCrossPageChanges(disabled)
+            checkModSetGroup(disabled, modSets, title, empty, ::disabledFileBytes)
         } finally {
             modSets.clear()
             modSets.putAll(originalSets)
@@ -679,6 +682,74 @@ object RuleCodecGameTests {
             originalConfig.refreshRulesConfigsAfterClientUpdate()
         }
         helper.succeed()
+    }
+
+    private fun checkModSetGroup(
+        disabled: MutableSet<String>,
+        modSets: MutableMap<String, ModSet>,
+        title: Component,
+        empty: Component,
+        disabledFileBytes: () -> ByteArray?
+    ) {
+        modSets["left"] = ModSet(title, empty, setOf("left_mod", "shared_mod"))
+        modSets["right"] = ModSet(title, empty, setOf("shared_mod", "right_mod"))
+        disabled.clear()
+        disabled.addAll(setOf("left_mod", "shared_mod", "right_mod", "unrelated_mod"))
+        val manager = BaseUpdateManager()
+        val page = ModSetsRulesEntryCreator("group").apply {
+            setEntryKey("group")
+            setUpdateManager(manager)
+        }
+        val definition = ModSetGroupRuleEntryDefinition(
+            title, empty, listOf("left", "right", "left", "right_mod"), false, true
+        )
+        val builder = RuleUiBuilder(creatorContext()).apply {
+            playerRules = page
+            entries(RuleUiScope.root("rule"), listOf(definition))
+        }
+        builder.build()
+        page.pushState()
+        val rows = page.fields.filterIsInstance<GroupBooleanRuleEntry>().associateBy { it.ruleTargets.single() }
+        check(page.fields.size == rows.size)
+        check(rows.keys == setOf("left", "right", "left_mod", "shared_mod", "right_mod"))
+        val left = rows.getValue("left")
+        val right = rows.getValue("right")
+        val shared = rows.getValue("shared_mod")
+        val rightMod = rows.getValue("right_mod")
+        val beforeFile = disabledFileBytes()
+        left.setAndUpdate(true)
+        right.setAndUpdate(false)
+        check(manager.changeCount() == 2 && Action.RESTART in page.changeActions())
+        manager.revert()
+        check(!manager.hasChanges() && rows.values.none { it.get() })
+        manager.flush()
+        left.setAndUpdate(true)
+        check(left.get() && right.get() && rows.getValue("left_mod").get() && shared.get())
+        right.setAndUpdate(false)
+        check(left.get() && !right.get() && !shared.get() && !rows.getValue("right_mod").get())
+        rightMod.setAndUpdate(true)
+        check(right.get() && rightMod.get())
+        manager.revertLast()
+        check(!right.get() && !rightMod.get() && left.get())
+        check(disabled == setOf("left_mod", "shared_mod", "right_mod", "unrelated_mod"))
+        check(disabledFileBytes().contentEquals(beforeFile))
+        page.saveChanges()
+        manager.flush()
+        page.pushState()
+        check(disabled == setOf("shared_mod", "right_mod", "unrelated_mod"))
+        shared.setAndUpdate(true)
+        check(left.get() && right.get() && shared.get())
+        page.saveChanges()
+        manager.flush()
+        page.pushState()
+        check(disabled == setOf("right_mod", "unrelated_mod"))
+        left.setAndUpdate(false)
+        shared.setAndUpdate(true)
+        check(left.get() && right.get() && !rows.getValue("left_mod").get())
+        page.saveChanges()
+        manager.flush()
+        page.pushState()
+        check(disabled == setOf("left_mod", "right_mod", "unrelated_mod"))
     }
 
     private fun checkCrossPageChanges(disabled: MutableSet<String>) {
