@@ -326,10 +326,12 @@ internal class CyclingRuleEntry(private val targets: List<String>, text: Compone
     override fun refresh() = set(RuleUiState.selectedTarget(targets) ?: targets.first())
 
     override fun setAndUpdate(input: String) {
-        if (RuleUiState.sharedModIds(targets).isEmpty()) super.setAndUpdate(input)
+        if (RuleUiState.duplicateChoiceIds(targets).isEmpty()) super.setAndUpdate(input)
     }
 
-    override fun applyTo(disabled: MutableSet<String>) = RuleUiState.select(targets, get(), disabled)
+    override fun applyTo(disabled: MutableSet<String>) {
+        RuleUiState.select(targets, get(), disabled)
+    }
 }
 
 private fun stringChecker(suggestions: (() -> List<String>)?, validator: ((String) -> Boolean)?): EntryChecker<String> =

@@ -77,11 +77,13 @@ For a page with compass switches and a choice of block tooltip mods, use [the fu
 | --- | --- | --- |
 | `label` | A line of explanatory text. | `text` |
 | `toggle` | One switch for a mod or set. | `target` |
-| `choice` | A selector that enables one option and disables the others. | `targets` |
+| `choice` | A selector that enables the selected mods and disables only those exclusive to unselected options. | `targets` |
 | `mod_set_group` | A group of switches for the listed targets. | `targets`, `collapsed`, `showMods` |
 | `config_group` | A collapsible section containing other entries. | `entries`, `collapsed` |
 
-Each entry has `text` and can include a `description`. Both fields accept plain strings or Minecraft text components, such as `{"text": "Navigation", "color": "green"}`. For a `choice`, use options with no mod IDs in common. If both options need the same library, keep it enabled outside the choice.
+Each entry has `text` and can include a `description`. Both fields accept plain strings or Minecraft text components, such as `{"text": "Navigation", "color": "green"}`.
+
+A `choice` can offer `sodium`, `vectors`, and a named set `sodium-vectors` containing both. Selecting the set enables both mods; selecting `sodium` enables only Sodium. Options can share mods, but two options with exactly the same mod IDs cannot be distinguished.
 
 [JSON schema for editors](rules.schema.json)
 

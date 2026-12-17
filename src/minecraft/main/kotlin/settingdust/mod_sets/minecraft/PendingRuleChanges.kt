@@ -73,7 +73,7 @@ internal class PendingRuleChanges {
             val rule = edit.field as PlayerRule
             // A definition may have changed while this page was suspended. Never
             // interpret a rejected choice or missing target as “enable everything”.
-            if (RuleUiState.sharedModIds(rule.ruleTargets).isNotEmpty()) continue
+            if (RuleUiState.duplicateChoiceIds(rule.ruleTargets).isNotEmpty()) continue
             val selection = result.intersect(edit.ids).toMutableSet()
             rule.applyTo(selection)
             result.removeAll(edit.ids)

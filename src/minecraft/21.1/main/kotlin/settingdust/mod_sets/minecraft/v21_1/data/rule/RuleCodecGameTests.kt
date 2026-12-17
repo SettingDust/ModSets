@@ -588,7 +588,7 @@ object RuleCodecGameTests {
 
     @GameTest(template = "empty")
     @JvmStatic
-    fun overlappingChoiceIsReadOnlyAndRepairable(helper: GameTestHelper) {
+    fun identicalChoiceIsReadOnlyAndRepairable(helper: GameTestHelper) {
         val modSets = ModSetsIngameConfig.modSets() as MutableMap<String, ModSet>
         val originalSets = modSets.toMap()
         val disabledFile = LoaderAdapter.get().configDirectory.resolve("disabled_mods.json")
@@ -623,7 +623,7 @@ object RuleCodecGameTests {
             if (staleChoice.get() != "left" || disabled.isNotEmpty()) {
                 throw GameTestAssertException("Reading a choice must not disable its alternatives")
             }
-            modSets["right"] = ModSet(title, empty, setOf("right_mod", "shared_mod"))
+            modSets["right"] = ModSet(title, empty, setOf("shared_mod", "left_mod"))
             disabled.add("unrelated_mod")
             val before = disabled.toSet()
             val beforeFile = disabledFileBytes()

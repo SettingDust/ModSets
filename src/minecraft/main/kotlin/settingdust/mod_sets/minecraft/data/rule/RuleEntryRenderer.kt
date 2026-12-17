@@ -24,12 +24,13 @@ internal object RuleEntryRenderer {
                 }
             }
             is ChoiceRuleEntryDefinition -> {
-                val shared = RuleUiState.sharedModIds(targets)
-                if (shared.isEmpty()) {
+                val duplicates = RuleUiState.duplicateChoiceIds(targets)
+                if (duplicates.isEmpty()) {
                     builder.entry(scope, CyclingRuleEntry(targets, text, description), text, description)
                 } else {
                     val message = Component.translatableWithFallback(
-                        "mod_sets.rule.choice.shared_mods", "%s: targets share mod IDs: %s", text, shared.joinToString()
+                        "mod_sets.rule.choice.duplicate_mods", "%s: options have identical mod IDs: %s",
+                        text, duplicates.joinToString()
                     )
                     builder.label(scope, message, description)
                 }

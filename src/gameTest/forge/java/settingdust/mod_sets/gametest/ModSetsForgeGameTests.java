@@ -33,8 +33,8 @@ public final class ModSetsForgeGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void choiceRejectsOverlapAndAcceptsDisjointTargets(GameTestHelper helper) {
-        ModSetsGameTestCases.choiceRejectsOverlapAndAcceptsDisjointTargets();
+    public static void choiceSupportsOverlappingPresets(GameTestHelper helper) {
+        ModSetsGameTestCases.choiceSupportsOverlappingPresets();
         helper.succeed();
     }
 }

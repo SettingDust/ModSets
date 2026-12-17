@@ -17,8 +17,8 @@ public class ModSetsGameTests {
     }
 
     @GameTest
-    public void choiceRejectsOverlapAndAcceptsDisjointTargets(GameTestHelper helper) {
-        ModSetsGameTestCases.choiceRejectsOverlapAndAcceptsDisjointTargets();
+    public void choiceSupportsOverlappingPresets(GameTestHelper helper) {
+        ModSetsGameTestCases.choiceSupportsOverlappingPresets();
         helper.succeed();
     }
 }

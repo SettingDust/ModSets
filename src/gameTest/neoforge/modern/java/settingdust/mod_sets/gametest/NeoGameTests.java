@@ -20,8 +20,8 @@ public final class NeoGameTests {
             ModSetsGameTestCases.legacyRuleMigrationPreservesFirstBackup();
             helper.succeed();
         });
-        tests.register("choice_rejects_overlap_and_accepts_disjoint_targets", () -> helper -> {
-            ModSetsGameTestCases.choiceRejectsOverlapAndAcceptsDisjointTargets();
+        tests.register("choice_supports_overlapping_presets", () -> helper -> {
+            ModSetsGameTestCases.choiceSupportsOverlappingPresets();
             helper.succeed();
         });
         tests.register(bus);

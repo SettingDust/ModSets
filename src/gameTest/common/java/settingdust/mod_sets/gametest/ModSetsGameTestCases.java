@@ -106,7 +106,7 @@ public final class ModSetsGameTestCases {
         }
     }
 
-    public static void choiceRejectsOverlapAndAcceptsDisjointTargets() {
+    public static void choiceSupportsOverlappingPresets() {
         try {
             checkChoiceState();
         } catch (IOException e) {
@@ -126,15 +126,23 @@ public final class ModSetsGameTestCases {
         byte[] originalFile = bytesIfPresent(file);
         try {
             sets.put(left, modSet(left, shared));
-            sets.put(right, modSet(right, shared));
+            sets.put(right, modSet(shared, left));
             disabled.clear();
             disabled.add("modsets_test_unrelated");
             var before = Set.copyOf(disabled);
             var state = RuleUiState.INSTANCE;
-            check(state.selectedTarget(targets) == null, "Overlapping targets must not have a selection");
+            check(state.selectedTarget(targets) == null, "Identical options must not have a selection");
             state.selectedTarget(targets, right);
             check(disabled.equals(before) && Arrays.equals(bytesIfPresent(file), originalFile),
-                "Reading or selecting an overlapping choice changed the disabled list");
+                "Reading or selecting identical options changed the disabled list");
+
+            sets.put(right, modSet(right, shared));
+            state.selectedTarget(targets, left);
+            check(disabled.equals(Set.of("modsets_test_unrelated", right)) && left.equals(state.selectedTarget(targets)),
+                "A later alternative disabled the selected shared member");
+            state.selectedTarget(targets, right);
+            check(disabled.equals(Set.of("modsets_test_unrelated", left)) && right.equals(state.selectedTarget(targets)),
+                "Shared members must not make the first option appear selected");
 
             sets.put(right, modSet(right));
             state.selectedTarget(targets, right);
@@ -155,6 +163,19 @@ public final class ModSetsGameTestCases {
             check(state.targetEnabled(absent) && disabled.equals(expected), "Disabled mod cannot be re-enabled");
             sets.put(direct, modSet(left));
             check(!state.targetEnabled(direct), "A named set must override a matching mod ID");
+
+            String both = "modsets_test_both";
+            sets.put(left, modSet(left));
+            sets.put(both, modSet(left, right));
+            var presets = List.of(left, right, both);
+            for (String option : List.of(both, left, right, both)) {
+                state.selectedTarget(presets, option);
+                var remaining = new java.util.HashSet<>(expected);
+                remaining.add(right);
+                remaining.removeAll(sets.get(option).getMods());
+                check(disabled.equals(remaining) && option.equals(state.selectedTarget(presets)),
+                    "Failed to round-trip preset " + option);
+            }
         } finally {
             sets.clear();
             sets.putAll(originalSets);

@@ -11,31 +11,38 @@ object RuleUiState {
         ModSetsDisabledMods.save()
     }
 
-    internal fun sharedModIds(targets: List<String>): Set<String> {
-        val seen = mutableSetOf<String>()
-        val shared = sortedSetOf<String>()
+    internal fun duplicateChoiceIds(targets: List<String>): Set<String> {
+        val seen = mutableSetOf<Set<String>>()
+        val duplicates = sortedSetOf<String>()
         for (target in targets) {
-            for (id in ModSetsIngameConfig.resolveTarget(target)?.mods.orEmpty()) if (!seen.add(id)) shared.add(id)
+            val ids = ModSetsIngameConfig.resolveTarget(target)?.mods ?: continue
+            if (!seen.add(ids)) duplicates.addAll(ids)
         }
-        return shared
+        return duplicates
     }
 
     fun selectedTarget(targets: List<String>): String? {
-        if (sharedModIds(targets).isNotEmpty()) return null
-        return targets.firstOrNull(::targetEnabled)
+        if (duplicateChoiceIds(targets).isNotEmpty()) return null
+        val enabled = targets.flatMapTo(mutableSetOf()) { ModSetsIngameConfig.resolveTarget(it)?.mods.orEmpty() }
+        enabled.removeAll(ModSetsDisabledMods.disabledMods())
+        // Prefer an exact preset; keep the old fallback for partially configured packs.
+        return targets.firstOrNull { ModSetsIngameConfig.resolveTarget(it)?.mods == enabled }
+            ?: targets.firstOrNull(::targetEnabled)
             ?: targets.firstOrNull { !ModSetsIngameConfig.resolveTarget(it)?.mods.isNullOrEmpty() }
             ?: targets.firstOrNull()
     }
 
     fun selectedTarget(targets: List<String>, target: String) {
-        if (target !in targets || sharedModIds(targets).isNotEmpty()) return
-        select(targets, target, ModSetsDisabledMods.disabledMods())
-        ModSetsDisabledMods.save()
+        if (select(targets, target, ModSetsDisabledMods.disabledMods())) ModSetsDisabledMods.save()
     }
 
-    internal fun select(targets: List<String>, target: String, disabled: MutableSet<String>) {
-        if (target !in targets || sharedModIds(targets).isNotEmpty()) return
-        targets.forEach { setTargetEnabled(it, it == target, disabled) }
+    internal fun select(targets: List<String>, target: String, disabled: MutableSet<String>): Boolean {
+        if (target !in targets || duplicateChoiceIds(targets).isNotEmpty()) return false
+        val selected = ModSetsIngameConfig.resolveTarget(target)?.mods ?: return false
+        // Apply the selected set last so shared members win regardless of option order.
+        targets.forEach { disabled.addAll(ModSetsIngameConfig.resolveTarget(it)?.mods.orEmpty()) }
+        disabled.removeAll(selected)
+        return true
     }
 
     internal fun setTargetEnabled(id: String, enabled: Boolean, disabled: MutableSet<String> = ModSetsDisabledMods.disabledMods()) {

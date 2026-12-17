@@ -20,8 +20,8 @@ public class ModSetsGameTests {
     }
 
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
-    public void choiceRejectsOverlapAndAcceptsDisjointTargets(GameTestHelper helper) {
-        ModSetsGameTestCases.choiceRejectsOverlapAndAcceptsDisjointTargets();
+    public void choiceSupportsOverlappingPresets(GameTestHelper helper) {
+        ModSetsGameTestCases.choiceSupportsOverlappingPresets();
         helper.succeed();
     }
 }
